@@ -1,0 +1,15 @@
+#!name=腾讯视频开屏拦截
+#!desc=基于抓包对比的腾讯视频开屏拦截规则
+
+[MITM]
+hostname = %APPEND% iacc.qq.com,iacc.stgw.qq.com,rdelivery.qq.com,api6.poll.video.qq.com,adsmind.gdtimg.com,isrpt-vn.gdt.qq.com
+auto-quic-block = true
+
+[Rule]
+DOMAIN,iacc.qq.com,REJECT
+DOMAIN,iacc.stgw.qq.com,REJECT
+DOMAIN,rdelivery.qq.com,REJECT
+DOMAIN,api6.poll.video.qq.com,REJECT
+DOMAIN-SUFFIX,poll.video.qq.com,REJECT
+DOMAIN,adsmind.gdtimg.com,REJECT
+DOMAIN,isrpt-vn.gdt.qq.com,REJECT
