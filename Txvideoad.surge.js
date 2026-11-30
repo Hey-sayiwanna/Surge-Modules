@@ -350,7 +350,15 @@
     }
     return level;
   }
+  let IS_IPAD = false;
   function adBlock(b, k) { return k.some(x => x.f === 4 && x.w === 2 && anyName(b, x.vs, x.e) === "AdFeedInfo"); }
+  function ipadAdCard(b, k) {
+    return k.some(x => (x.f === 3 || x.f === 4) && x.w === 2 && AD_ANY.indexOf(anyName(b, x.vs, x.e)) >= 0);
+  }
+  function ipadAdOnlyAtPath(b, kids) {
+    const l = blocksAt(b, kids);
+    return l.length > 0 && l.every(k => ipadAdCard(b, k));
+  }
   function adAtPath(b, kids) { return blocksAt(b, kids).some(k => adBlock(b, k)); }
   function adOnlyAtPath(b, kids) {
     const l = blocksAt(b, kids);
@@ -377,6 +385,10 @@
     if ((!f1 || f1.e === f1.vs || AD_MODULE_IDS.indexOf(ascii(b, f1.vs, f1.e)) >= 0) && has("AdFeedInfo", x.vs, x.e) && adAtPath(b, kids)) return true;
     const f6 = kids.find(k => k.f === 6 && k.w === 2);
     if (f6 && FEED_MODULE_TAGS.indexOf(ascii(b, f6.vs, f6.e)) >= 0 && has("AdFeedInfo", x.vs, x.e) && adOnlyAtPath(b, kids)) return true;
+    if (IS_IPAD) {
+      if (ipadAdOnlyAtPath(b, kids)) return true;
+      if (x.f === 1 && ipadAdCard(b, kids)) return true;
+    }
     return false;
   }
   function tabFix(b, x) {
@@ -792,6 +804,10 @@
   }
   function main() {
     const url = ($request && $request.url) || "", host = (url.split("/")[2] || "").split(":")[0];
+    const reqHeaders = $request && $request.headers;
+    const reqUa = getHeaderCaseInsensitive(reqHeaders, "user-agent");
+    const reqCookie = getHeaderCaseInsensitive(reqHeaders, "cookie");
+    IS_IPAD = /\biPad\b/i.test(reqUa) || /(?:^|;\s*)qad_device_platform=4(?:;|$)/.test(reqCookie);
     const isResp = typeof $response !== "undefined" && $response !== null;
     try {
       if (!isResp) {
