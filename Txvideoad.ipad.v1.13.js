@@ -1,4 +1,4 @@
-/* Txvideoad.ipad.v1.9.js（在 v1.6 基础上只改开屏：不放广告，但保留约 1 秒正常启动画面，挡住底栏加载） */
+/* Txvideoad.ipad.v1.13.js（v1.12 + 底栏包与首页包同步放行：底栏包先到时扣住，等首页包到了再放，最多 1.5 秒） */
 (() => {
 if (typeof $response === "undefined" || !$response) { $done({}); return; }
 const _raw0 = $response.bodyBytes !== undefined ? $response.bodyBytes : $response.body;
@@ -19,6 +19,22 @@ const _url = (typeof $request !== "undefined" && $request && $request.url) || ""
 const _host = (_url.split("/")[2] || "").split(":")[0];
 if (_host === "i.video.qq.com") {
 if (_b0[0] === 0x09 && _b0[1] === 0x30) {
+const _hs0 = 16 + ((_b0[8] << 8) | _b0[9]);
+if (_b0.length < 8192 && _hasAscii(_b0, _hs0, Math.min(_b0.length, _hs0 + 300), "GetTabListRsp") && _hasAscii(_b0, _hs0, _b0.length, "sp_bottomtab")) {
+const HOLD_MAX = 1500, AFTER_HOME = 200, t0 = Date.now();
+const _rd = () => { try { return Number($persistentStore.read("txhd_home_ts") || 0); } catch (err) { return 0; } };
+const _ok = h => h >= t0 - HOLD_MAX && Date.now() >= h + AFTER_HOME;
+const _tick = () => {
+if (_ok(_rd()) || Date.now() - t0 >= HOLD_MAX) { $done({}); return; }
+setTimeout(_tick, 40);
+};
+if (typeof setTimeout !== "function" || typeof $persistentStore === "undefined") { $done({}); return; }
+_tick();
+return;
+}
+if (_b0.length > 50000 && _hasAscii(_b0, Math.max(_hs0, _b0.length - 40000), _b0.length, "ChannelTopBarInfo")) {
+try { $persistentStore.write(String(Date.now()), "txhd_home_ts"); } catch (err) {}
+}
 if (_b0.length < 4500) { $done({}); return; }
 const _hl = (_b0[8] << 8) | _b0[9], _hs = 16 + _hl;
 if (_b0.length - _hs < 64) { $done({}); return; }
@@ -48,6 +64,12 @@ $done({}); return;
 }
 } else if (_host === "bypass.video.qq.com") {
 if (_b0[0] !== 0x1f && _b0[0] !== 0x0a) { $done({}); return; }
+} else if (_host === "config.ab.qq.com") {
+if (!/\/tab\/GetTabRemoteConfig(?:\?|$)/.test(_url)) { $done({}); return; }
+const _h = ($request && $request.headers) || {};
+let _ua = "";
+for (const k in _h) if (k.toLowerCase() === "user-agent") { _ua = String(_h[k] || ""); break; }
+if (!/live4iphone|qqlive/i.test(_ua)) { $done({}); return; }
 } else {
 $done({}); return;
 }
@@ -655,6 +677,40 @@ if (o.wvpConfig && typeof o.wvpConfig === "object") o.wvpConfig.enableLandingPag
 const edits = new Map(); edits.set(jf, jStrEnc(1, utf8(JSON.stringify(o))));
 return jRebuild(b, s, e, fs, edits);
 }
+function onAbConfig(raw) {
+let u8 = raw, gz = false;
+if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+const top = parse(u8, 0, u8.length);
+if (!top || !top.some(x => x.f === 1 && x.w === 0 && x.v === 100) || !top.some(x => x.f === 3 && x.w === 2)) return null;
+const KEY = "simple_mode_config", kb = utf8(KEY);
+let out = null, found = false;
+for (const x of top) {
+if (x.f !== 3 || x.w !== 2 || find(u8, kb, x.vs, x.e) < 0) continue;
+const ef = parse(u8, x.vs, x.e), k = ef && ef.find(z => z.f === 1 && z.w === 2), v = ef && ef.find(z => z.f === 2 && z.w === 2);
+if (!k || !v || ascii(u8, k.vs, k.e) !== KEY) continue;
+found = true;
+const vf = parse(u8, v.vs, v.e), j = vf && vf.find(z => z.f === 1 && z.w === 2);
+if (!j) return null;
+let o; try { o = JSON.parse(text(u8, j.vs, j.e)); } catch (err) { return null; }
+if (!o || typeof o !== "object") return null;
+const lc = o.launch_config && typeof o.launch_config === "object" ? o.launch_config : {};
+if (o.enable === 1 && lc.enable === 1 && lc.delay_create_tab_enable === 1) return null;
+o.enable = 1; lc.enable = 1; lc.delay_create_tab_enable = 1;
+if (typeof lc.delay_create_tab_whitelist !== "string") lc.delay_create_tab_whitelist = "";
+o.launch_config = lc;
+const vm = new Map(); vm.set(j, lenField(1, utf8(JSON.stringify(o))));
+const em = new Map(); em.set(v, lenField(2, rebuild(u8, v.vs, v.e, vf, vm)));
+const ed = new Map(); ed.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
+out = rebuild(u8, 0, u8.length, top, ed);
+break;
+}
+if (!found) {
+const js = JSON.stringify({ enable: 1, launch_config: { enable: 1, delay_create_tab_enable: 1, delay_create_tab_whitelist: "" }, feature_config: { enable: 0, tab_bar_cut_enable: 0, tab_bar_cut_whitelist: "" } });
+out = concat([u8, lenField(3, concat([lenField(1, kb), lenField(2, concat([lenField(1, utf8(js)), ev(16), ev(11276), lenField(4, kb)]))]))]);
+}
+if (!out) return null;
+return gz ? gzip(out) : out;
+}
 function onJce(b) {
 const n = b.length;
 if (n < 100 || b[0] !== 0x13 || u32(b, 1) !== n || b[n - 1] !== 0x03) return null;
@@ -685,6 +741,7 @@ let r = null;
 if (_host === "i.video.qq.com") r = onTrpcResponse(_b0);
 else if (_host === "iacc.qq.com") r = onJce(_b0);
 else if (_host === "bypass.video.qq.com") r = onRawPbResponse(_b0);
+else if (_host === "config.ab.qq.com") r = onAbConfig(_b0);
 if (!r) { $done({}); return; }
 $done(typeof $task !== "undefined" ? { bodyBytes: toBuf(r) } : { body: r });
 } catch (e) {
