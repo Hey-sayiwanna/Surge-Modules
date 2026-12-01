@@ -1,6 +1,25 @@
-/* Txvideoad.ipad.v1.14.js（v1.12 + 冷启动首页包延后放行：以启动时第一个请求 rdelivery sdkconfig 为起点，扣到 home_hold 毫秒后再放，让 App 先自行显示黑底骨架；只扣启动后第一个首页包，底栏包不扣） */
+/* Txvideoad.ipad.v1.16.js（v1.15 改：冷启动开屏页“绑住”——让广告 SDK 冷启动时向服务器实时选单（返回空单、不出广告），并把这条选单回复扣到启动起点 + splash_hold 毫秒（默认 2000）再放，开屏页一直挡到底栏变深色；ab_hold 默认改 0） */
 (() => {
 let _done = o => $done(o);
+function _holdUntil(name, def, usedKey, fallback) {
+const _now = Date.now();
+const _m = new RegExp("(?:^|&)" + name + "=(\\d{1,5})(?:&|$)").exec(typeof $argument === "string" ? $argument : "");
+const _hold = _m ? Math.min(6000, Number(_m[1])) : def;
+if (!(_hold > 0) || typeof setTimeout !== "function") return;
+let _lt = 0, _used = "";
+try { _lt = Number($persistentStore.read("txhd_launch_ts") || 0); _used = String($persistentStore.read(usedKey) || ""); } catch (err) { return; }
+let _target = 0;
+if (_lt > 0 && _now - _lt >= 0 && _now - _lt < 8000) {
+if (_used === String(_lt)) return;
+try { $persistentStore.write(String(_lt), usedKey); } catch (err) {}
+_target = _lt + _hold;
+} else if (fallback > 0) {
+_target = _now + Math.max(0, _hold - fallback);
+}
+if (!(_target > _now)) return;
+const _real = _done;
+_done = o => setTimeout(() => _real(o), Math.max(0, _target - Date.now()));
+}
 if (typeof $request !== "undefined" && $request && /^https?:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get/.test($request.url || "")) {
 const _rh = $request.headers || {};
 let _rua = "";
@@ -29,16 +48,7 @@ if (_host === "i.video.qq.com") {
 if (_b0[0] === 0x09 && _b0[1] === 0x30) {
 const _hs0 = 16 + ((_b0[8] << 8) | _b0[9]);
 if (_b0.length > 50000 && _hasAscii(_b0, Math.max(_hs0, _b0.length - 40000), _b0.length, "ChannelTopBarInfo")) {
-const _now = Date.now();
-let _lt = 0; try { _lt = Number($persistentStore.read("txhd_launch_ts") || 0); } catch (err) {}
-const _m = /(?:^|&)home_hold=(\d{1,5})(?:&|$)/.exec(typeof $argument === "string" ? $argument : "");
-const _hold = _m ? Math.min(6000, Number(_m[1])) : 3200;
-const _target = _lt + _hold;
-if (_lt > 0 && _now - _lt < 8000) { try { $persistentStore.write("0", "txhd_launch_ts"); } catch (err) {} }
-if (_hold > 0 && _lt > 0 && _now - _lt < 8000 && _target > _now && typeof setTimeout === "function") {
-const _real = _done;
-_done = o => setTimeout(() => _real(o), Math.max(0, _target - Date.now()));
-}
+_holdUntil("home_hold", 0, "txhd_home_used", 0);
 }
 if (_b0.length < 4500) { _done({}); return; }
 const _hl = (_b0[8] << 8) | _b0[9], _hs = 16 + _hl;
@@ -67,6 +77,7 @@ const _cmd = (_b0[8] << 16) | (_b0[9] << 8) | _b0[10];
 if (_cmd !== 129196 && _cmd !== 129513 && _cmd !== 129279) {
 _done({}); return;
 }
+if (_cmd === 129279) _holdUntil("splash_hold", 2000, "txhd_splash_used", 0);
 } else if (_host === "bypass.video.qq.com") {
 if (_b0[0] !== 0x1f && _b0[0] !== 0x0a) { _done({}); return; }
 } else if (_host === "config.ab.qq.com") {
@@ -75,6 +86,7 @@ const _h = ($request && $request.headers) || {};
 let _ua = "";
 for (const k in _h) if (k.toLowerCase() === "user-agent") { _ua = String(_h[k] || ""); break; }
 if (!/live4iphone|qqlive/i.test(_ua)) { _done({}); return; }
+_holdUntil("ab_hold", 0, "txhd_ab_used", 800);
 } else {
 _done({}); return;
 }
@@ -650,6 +662,10 @@ const fs = jFields(b, s, e), edits = new Map();
 for (const x of fs) if ((x.tag === 2 || x.tag === 3 || x.tag === 4) && x.t === 9 && jInt(b, x.vs) > 0) edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
 return edits.size ? jRebuild(b, s, e, fs, edits) : null;
 }
+function _splashHoldMs() {
+const m = /(?:^|&)splash_hold=(\d{1,5})(?:&|$)/.exec(typeof $argument === "string" ? $argument : "");
+return m ? Math.min(6000, Number(m[1])) : 2000;
+}
 function fixAdSdkConfig(b, s, e) {
 const fs = jFields(b, s, e), jf = fs.find(x => x.tag === 1 && (x.t === 6 || x.t === 7));
 if (!jf) return null;
@@ -657,10 +673,11 @@ const js = jUtf8Str(b, jf); if (!js) return null;
 let o; try { o = JSON.parse(js); } catch (err) { return null; }
 if (!o || typeof o !== "object" || !o.splashConfig) return null;
 const sp = o.splashConfig;
+const _sh = _splashHoldMs();
 sp.splashAdClose = false;
-sp.coldLaunchAdTotalTimeoutIntervalMS = 1000;
+sp.coldLaunchAdTotalTimeoutIntervalMS = _sh > 0 ? _sh + 2000 : 1000;
 sp.hotLaunchAdTotalTimeoutIntervalMS = 0;
-sp.splashRealtimePollTimeout = 0;
+sp.splashRealtimePollTimeout = _sh > 0 ? _sh + 1500 : 0;
 sp.hotSplashRealtimePollTimeout = 0;
 sp.splashPreloadTimeout = 0;
 sp.splashCpmMaxRetrytimes = 0;
@@ -668,8 +685,8 @@ sp.splashRealtimePollMaxRetryTimes = 0;
 sp.splashPreloadRetryTimes = 0;
 sp.enableHotLaunchSplashAd = false;
 sp.isLandscapeHotStartSplashOpen = false;
-sp.enableNoCacheOnlineSelect = false;
-sp.isSupportOnlineSelectCPD = false;
+sp.enableNoCacheOnlineSelect = _sh > 0;
+sp.isSupportOnlineSelectCPD = _sh > 0;
 sp.isSupportMergeLongTermSplashAd = false;
 sp.disableLocalOrderSelection = true;
 sp.isQuicNetworkFrame = false;
