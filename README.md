@@ -37,10 +37,6 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoH
 
 ## 三、更新日志
 
-### v7 · 2026-12-01
-
-- 修复 iPad 冷启动底栏白屏：响应脚本改用 JSC 引擎，不再排队等 WebView。
-
 ### v1.6.0 · 2026-12-01
 
 - 根治冷启动底栏白屏复发并大幅提速起播：彻底移除 iPad 端 `i.video.qq.com` 请求级脚本拦截与 `config.ab.qq.com` 冗余规则，消除发包前跨进程排队等待；按会员免前贴片原则跳过起播贴片无效拆包，并为接口与视频流 CDN 建立免 DNS 直连快速通道、秒断超时黑洞域名。

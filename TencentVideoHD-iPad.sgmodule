@@ -1,5 +1,5 @@
-#!name=腾讯视频 HD 去广告（iPad 极速专享版）v7
-#!desc=专为 iPad 腾讯视频 HD (QQLiveHD) 极速定制（v7）：彻底移除 i.video.qq.com 请求级脚本阻塞与 config.ab 冗余拦截，根治冷启动底栏白屏；遵循 VIP 极简提速原则跳过前贴片无效拆包，仅精准净化暂停广告、开屏超时与页面/二创广告；内置腾讯视频 API 与流媒体直连免 DNS 快速通道。手机端请使用 iOS 版模块。
+#!name=腾讯视频 HD 去广告（iPad 极速专享版）v1.7
+#!desc=专为 iPad 腾讯视频 HD (QQLiveHD) 极速定制（v1.7）：彻底移除 i.video.qq.com 请求级脚本阻塞与 config.ab 冗余拦截，根治冷启动底栏白屏；遵循 VIP 极简提速原则跳过前贴片无效拆包，仅精准净化暂停广告、开屏超时与页面/二创广告；内置腾讯视频 API 与流媒体直连免 DNS 快速通道。手机端请使用 iOS 版模块。
 #!arguments=drop_more:1
 #!arguments-desc=drop_more: 是否隐藏个人中心底部“更多功能”区域（1=隐藏，0=保留）
 
@@ -48,7 +48,8 @@ DOMAIN,galileotelemetry.tencent.com,DIRECT
 ^https?:\/\/[^\/]+\.l\.qq\.com\/ data-type=text data="{}" status-code=200 header="Content-Type:application/json"
 
 [Script]
-TxVideoHD-Binary-Resp = type=http-response,pattern=^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|bypass\.video\.qq\.com\/[^?]*)(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=4194304,timeout=8,engine=jsc,argument="drop_more={{drop_more}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.ipad.js?v=20261201ipad8,script-update-interval=86400
+TxVideoHD-Navi-Tag = type=http-request,pattern=^https?:\/\/i\.video\.qq\.com\/$,requires-body=1,binary-body-mode=1,max-size=1048576,timeout=3,engine=jsc,script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad-navi.ipad.v1.7.js,script-update-interval=86400
+TxVideoHD-Binary-Resp = type=http-response,pattern=^https?:\/\/(?:i\.video\.qq\.com\/(?!\?tvskip=)|iacc\.qq\.com\/|bypass\.video\.qq\.com\/[^?]*)(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=4194304,timeout=8,argument="drop_more={{drop_more}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.ipad.js?v=20261201ipad8,script-update-interval=86400
 
 [MITM]
 hostname = %APPEND% i.video.qq.com,iacc.qq.com,bypass.video.qq.com,*.l.qq.com
