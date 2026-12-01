@@ -350,7 +350,7 @@
     }
     return level;
   }
-  function adBlock(b, k) { return k.some(x => x.f === 4 && x.w === 2 && anyName(b, x.vs, x.e) === "AdFeedInfo"); }
+  function adBlock(b, k) { return k.some(x => (x.f === 3 || x.f === 4) && x.w === 2 && AD_ANY.indexOf(anyName(b, x.vs, x.e)) >= 0); }
   function adAtPath(b, kids) { return blocksAt(b, kids).some(k => adBlock(b, k)); }
   function adOnlyAtPath(b, kids) {
     const l = blocksAt(b, kids);
@@ -372,11 +372,12 @@
     if (f1 && f2 && f2.e - f2.vs > 3 && f2.e - f2.vs < 64) {
       const t = ascii(b, f2.vs, f2.e), id = ascii(b, f1.vs, f1.e);
       if (t && id && DROP_MODULES.indexOf(t) >= 0 && /\.\d+\.\d+$/.test(id)) return true;
-      if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id))) return true;
+      if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$|^mod_ad|adfeed$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id) || /^(?:ad_block_|mod_ad)/.test(id))) return true;
+      if (id && /^(?:ad_block_\d+|mod_adfeed)$/.test(id) && has("AdFeedInfo", x.vs, x.e)) return true;
     }
     if ((!f1 || f1.e === f1.vs || AD_MODULE_IDS.indexOf(ascii(b, f1.vs, f1.e)) >= 0) && has("AdFeedInfo", x.vs, x.e) && adAtPath(b, kids)) return true;
-    const f6 = kids.find(k => k.f === 6 && k.w === 2);
-    if (f6 && FEED_MODULE_TAGS.indexOf(ascii(b, f6.vs, f6.e)) >= 0 && has("AdFeedInfo", x.vs, x.e) && adOnlyAtPath(b, kids)) return true;
+    if (adOnlyAtPath(b, kids)) return true;
+    if (x.f === 1 && adBlock(b, kids)) return true;
     return false;
   }
   function tabFix(b, x) {
@@ -454,6 +455,8 @@
       if (f5) {
         const edits = new Map();
         for (const x of top) if (x.w === 2 && x !== f5 && find(b, AD_FEED, x.vs, x.e) >= 0) edits.set(x, DROP);
+        const cf5 = clean(b, f5.vs, f5.e, 1);
+        if (cf5) edits.set(f5, lenField(5, cf5));
         if (edits.size) return rebuild(b, s, e, top, edits);
       }
     }
