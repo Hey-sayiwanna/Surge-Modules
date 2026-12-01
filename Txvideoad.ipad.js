@@ -1,5 +1,5 @@
 /*
- * Txvideoad.ipad.js (v1.2)
+ * Txvideoad.ipad.js (v1.3)
  * Dedicated binary response cleaner for Tencent Video HD on iPad (Surge / QX)
  * - Patches iacc JCE cmd=129513 Ad SDK config (splashAdClose=true, 0ms cold/hot splash timeout, no QUIC splash hang)
  * - Instant <0.01ms fast-exit for tiny tRPC packets (<48B) & navigation bar packets (eliminates JSC queue jam & bottom tab white flash)
@@ -424,18 +424,25 @@
     MARK = {}; ALL = [];
     for (let k = 0; k < MARKER_BYTES.length; k++) {
       const m = MARKER_BYTES[k][0], nb = MARKER_BYTES[k][1], arr = [];
-      const isShortAd = m === "_ad";
-      for (let p = s; (p = find(b, nb, p, e)) >= 0; p += nb.length) {
-        if (isShortAd) {
-          // Ignore false-positive substrings like jump_add_extra_info, long_press_adjust_*, ep_list_ad, mod_trailer_ad
+      if (m === "_ad") {
+        // Anchor on 'd' (0x64) after '_a' instead of '_' (0x5f) to skip ~2400 underscore false hits in 172KB MVL feeds
+        for (let q = s + 2; (q = b.indexOf(0x64, q)) >= 0 && q < e; q++) {
+          if (b[q - 2] !== 0x5f || b[q - 1] !== 0x61) continue;
+          const p = q - 2;
           const nxt = p + 3 < e ? b[p + 3] : 0;
           if (isIdentTail(nxt)) continue;
           if (p >= s + 4 && b[p - 3] === 0x69 && b[p - 2] === 0x73 && b[p - 1] === 0x74) continue; // "ist_ad"
           if (p >= s + 4 && b[p - 3] === 0x6c && b[p - 2] === 0x65 && b[p - 1] === 0x72) continue; // "ler_ad"
           if (nxt === 0x5f && p + 7 < e && b[p + 4] === 0x73 && b[p + 5] === 0x73 && b[p + 6] === 0x70) continue; // "_ad_ssp"
+          arr.push(p);
+          ALL.push(p);
+          q += 2;
         }
-        arr.push(p);
-        ALL.push(p);
+      } else {
+        for (let p = s; (p = find(b, nb, p, e)) >= 0; p += nb.length) {
+          arr.push(p);
+          ALL.push(p);
+        }
       }
       MARK[m] = arr;
     }
@@ -921,7 +928,12 @@
     try {
       if (host === "i.video.qq.com") r = onTrpcResponse(b);
       else if (host === "iacc.qq.com") r = onJce(b);
-      else if (host === "config.ab.qq.com") r = onAbConfig(b);
+      else if (host === "config.ab.qq.com") {
+        const hs = ($request && $request.headers) || {};
+        let ua = "";
+        for (const hk of Object.keys(hs)) { if (hk.toLowerCase() === "user-agent") { ua = String(hs[hk] || ""); break; } }
+        if (!ua || /live4iphone|qqlive/i.test(ua)) r = onAbConfig(b);
+      }
       doneBinary(r);
     } catch (e) {
       console.log("txvideo-ipad-clean: " + e);
