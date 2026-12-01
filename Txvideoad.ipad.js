@@ -342,6 +342,7 @@
   const B_LIVEMSG = utf8("livemsg");
   const B_ADSPLASH = utf8("ad_splash");
   const B_SPASERVER = utf8("SpaServerData");
+  const B_PB_ADFEED = utf8("type.googleapis.com/com.tencent.qqlive.protocol.pb.AdFeedInfo");
   const B_GZ_MAGIC = new Uint8Array([0x1f, 0x8b, 0x08]);
   let MARK = {}, ALL = [];
   function indexMarkers(b, s, e) {
@@ -399,6 +400,7 @@
       if (t && id && DROP_MODULES.indexOf(t) >= 0 && /\.\d+\.\d+$/.test(id)) return true;
       if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$|^mod_ad|adfeed$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id) || /^(?:ad_block_|mod_ad)/.test(id))) return true;
       if (id && /^(?:ad_block_\d+|mod_adfeed)$/.test(id) && has("AdFeedInfo", x.vs, x.e)) return true;
+      if (x.f === 1 && t && id !== null && /^[a-z0-9_]+$/i.test(t) && has("AdFeedInfo", x.vs, x.e) && !kids.some(z => z.f === 4 && z.w === 2) && find(b, B_PB_ADFEED, x.vs, x.e) >= 0) return true;
     }
     if ((!f1 || f1.e === f1.vs || AD_MODULE_IDS.indexOf(ascii(b, f1.vs, f1.e)) >= 0) && has("AdFeedInfo", x.vs, x.e) && adAtPath(b, kids)) return true;
     if (adOnlyAtPath(b, kids)) return true;
@@ -849,7 +851,7 @@
       if (b && b.length) {
         if (host === "i.video.qq.com") r = onTrpcResponse(b);
         else if (host === "iacc.qq.com") r = onJce(b);
-        else if ((host === "config.ab.qq.com" || host === "tab.video.qq.com") && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) {
+        else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) {
           const ua = getHeaderCaseInsensitive($request && $request.headers, "user-agent");
           if (!ua || /live4iphone|qqlive/i.test(ua)) r = onAbConfig(b);
         }

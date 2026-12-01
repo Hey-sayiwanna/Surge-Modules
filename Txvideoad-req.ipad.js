@@ -1,8 +1,8 @@
 /*
  * Txvideoad-req.ipad.js
  * Lightweight tRPC request short-circuit handler for Tencent Video iPad HD (Surge)
- * Inspects only the tRPC frame header and returns an instant local empty tRPC frame (<0.2ms)
- * for known ad/popup/pendant RPCs, avoiding upstream timeouts and vb_net retry storms.
+ * Inspects only the tRPC frame header and returns an instant local tRPC ret=10404 error frame (<0.2ms)
+ * matching real upstream Xet behavior, preventing ret=0 empty-popup white flashes and retry storms.
  */
 (() => {
   const BLOCK_SET = new Set([
@@ -21,8 +21,14 @@
     "/trpc.video_pay_ffgn.vipcenter.VCUpgradeDialogService/getUpgradeDialogData",
     "/trpc.activity.memberExperience.ActivityTcp/getHomeGrowPopupUrl",
     "/trpc.reward_ad_ssp.reward_judgment.pendant/GetRewardPendant",
+    "/trpc.reward_ad_ssp.reward_ad_ssp_service.adService/GetFollowHeartRewardAdInfo",
+    "/trpc.reward_ad_ssp.reward_judgment.reward_free_mode/GetRewardEntranceInfo",
     "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData"
   ]);
+
+  // Field 4: ret = 10404 (0x20, 0xa4, 0x51 = ERR_FUNC_NOT_FOUND), matching real Tencent gateway Xet response
+  // so client popup/splash controllers enter onError instead of rendering an empty white WebView/banner on ret=0.
+  const RET_ERR_10404 = new Uint8Array([0x20, 0xa4, 0x51]);
 
   // Minimal valid qqlive_rsp_head trans_info entry (field 8): \n\x0fqqlive_rsp_head\x12\x02B\x00
   const RSP_TRANS_INFO = new Uint8Array([
@@ -69,10 +75,10 @@
     return null;
   }
 
-  function buildEmptyTrpcRsp(reqU8, reqId) {
+  function buildErrorTrpcRsp(reqU8, reqId) {
     const idTag = reqId > 0 ? ev(24) : new Uint8Array(0);
     const idVal = reqId > 0 ? ev(reqId) : new Uint8Array(0);
-    const hl = idTag.length + idVal.length + RSP_TRANS_INFO.length;
+    const hl = idTag.length + idVal.length + RET_ERR_10404.length + RSP_TRANS_INFO.length;
     const total = 16 + hl;
     const out = new Uint8Array(total);
     out[0] = 0x09;
@@ -93,6 +99,7 @@
       out.set(idTag, p); p += idTag.length;
       out.set(idVal, p); p += idVal.length;
     }
+    out.set(RET_ERR_10404, p); p += RET_ERR_10404.length;
     out.set(RSP_TRANS_INFO, p);
     return out;
   }
@@ -155,7 +162,7 @@
     const isQX = typeof $task !== "undefined";
 
     if (!disableFastMock && !isQX) {
-      const rspBytes = buildEmptyTrpcRsp(u8, reqId);
+      const rspBytes = buildErrorTrpcRsp(u8, reqId);
       $done({
         response: {
           status: 200,
