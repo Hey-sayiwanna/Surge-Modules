@@ -1,12 +1,14 @@
 /*
- * Txvideoad.surge.js
- * Upstream logic: TG@ZenMoFiShi (TxvideoAD.snippet / Txvideoad.js, 2026-11-03)
- * Surge adaptation: Dual support for Surge ($request.body / $response.body Uint8Array)
- * and Quantumult X (bodyBytes ArrayBuffer), plus Surge module arguments.
+ * Txvideoad.ipad.js (v1.2)
+ * Dedicated binary response cleaner for Tencent Video HD on iPad (Surge / QX)
+ * - Patches iacc JCE cmd=129513 Ad SDK config (splashAdClose=true, 0ms cold/hot splash timeout, no QUIC splash hang)
+ * - Instant <0.01ms fast-exit for tiny tRPC packets (<48B) & navigation bar packets (eliminates JSC queue jam & bottom tab white flash)
+ * - Strips detail/player dual-slot game/ad banner (InnerAdOperateCarouselExtraInfo / InnerAdItem / AdFeedInfo in all combinations)
+ * - Strips MVL home/channel feed ads, horizontal scroll mixed ads, pre-roll/mid-roll/pause JCE ads, and teenager/operator popups
  */
 (() => {
   function parseArgs(raw) {
-    const out = { cut_tabs: "0", drop_more: "1" };
+    const out = { drop_more: "1" };
     if (typeof raw !== "string" || !raw) return out;
     for (const part of raw.split("&")) {
       const eq = part.indexOf("=");
@@ -15,62 +17,125 @@
     return out;
   }
   const ARGS = parseArgs(typeof $argument !== "undefined" ? $argument : "");
-  const ENABLE_CUT_TABS = ARGS.cut_tabs === "1" || ARGS.cut_tabs === "true";
   const ENABLE_DROP_MORE = ARGS.drop_more !== "0" && ARGS.drop_more !== "false";
 
-  const TAB_DROP_KEYS = ENABLE_CUT_TABS ? ["smallvideo_entrance", "goods_entrance"] : [];
-  const TAB_DROP_TITLES = ENABLE_CUT_TABS ? ["短剧", "好物"] : [];
-  const TAB_CUT_WHITELIST = "0;2;4";
-  const AD_ANY = ["AdResponseInfo", "InnerAdPromotionEventList", "InnerAdCommonPromotionEventActivityList", "LoadingConfig", "PreloadResourceInfo", "AdFeedInfo"];
+  const AD_ANY = [
+    "AdResponseInfo",
+    "InnerAdPromotionEventList",
+    "InnerAdCommonPromotionEventActivityList",
+    "InnerAdItem",
+    "InnerAdOperateCarouselExtraInfo",
+    "LoadingConfig",
+    "PreloadResourceInfo",
+    "AdFeedInfo",
+    "AdFocusPoster",
+    "AdFeedVideoPoster",
+    "AdFeedImagePoster"
+  ];
   const DROP_MODULES = ENABLE_DROP_MORE ? ["user_center_more_function"] : [];
   const AD_MODULE_IDS = ["outerPaster"];
-  const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
-  const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES);
-  const BLOCK_FUNCS = [
-    "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
-    "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
-    "/trpc.business_inside_video.ad_ssp_time_point.push_ad_point/GetPushAd",
-    "/trpc.business_inside_video.ad_ssp_time_point.push_ad_point/GetPushAdPoint",
-    "/trpc.business_inside_video.ad_ssp_widget.Widget/GetSpeedPanelAd",
-    "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetSlotAdData",
-    "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetSearchAdData",
-    "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetDownloadAdData",
-    "/trpc.business_feeds.video_ad_ssp_feeds.Independent/GetAds",
-    "/trpc.business_feeds.video_ad_ssp_feeds.Independent/GetUnifiedRefreshAds",
-    "/trpc.vipcontent.promotional_slot.PromotionalSlot/InPlayTouchpoints",
-    "/trpc.vip_ad_promotion.promotion.PromotionHub/GetPromotionHub",
-    "/trpc.video_pay_ffgn.vipcenter.VCUpgradeDialogService/getUpgradeDialogData",
-    "/trpc.activity.memberExperience.ActivityTcp/getHomeGrowPopupUrl",
-    "/trpc.reward_ad_ssp.reward_judgment.pendant/GetRewardPendant",
-    "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData"
-  ];
+  const MARKERS = [
+    "AdFeedInfo",
+    "AdResponseInfo",
+    "InnerAd",
+    "LoadingConfig",
+    "PreloadResourceInfo",
+    "_ad",
+    "adfeed",
+    "ad_block_",
+    "mod_ad",
+    "teenager_popup_ctrl"
+  ].concat(DROP_MODULES);
+
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
-  // 播放器贴片广告(前贴/中插)，body tag2 为广告单列表
-  const JCE_ROLL_ADS = [129278, 130273];
-  // 暂停广告，body tag1.tag1 为包着广告单列表的 simple list
   const JCE_PAUSE_AD = 129196;
+  const JCE_ROLL_AD_1 = 129278;
   const JCE_SPLASH = 129279;
+  const JCE_AD_CONFIG = 129513;
+  const JCE_ROLL_AD_2 = 130273;
   const DROP = {};
 
   function utf8(s) {
-    const e = encodeURIComponent(s), a = [];
-    for (let i = 0; i < e.length; i++) {
-      if (e[i] === "%") { a.push(parseInt(e.substr(i + 1, 2), 16)); i += 2; }
-      else a.push(e.charCodeAt(i));
+    const n = s.length;
+    let cap = n * 3;
+    const out = new Uint8Array(cap);
+    let p = 0;
+    for (let i = 0; i < n; i++) {
+      let c = s.charCodeAt(i);
+      if (c < 0x80) {
+        out[p++] = c;
+      } else if (c < 0x800) {
+        out[p++] = 0xc0 | (c >> 6);
+        out[p++] = 0x80 | (c & 63);
+      } else if (c >= 0xd800 && c <= 0xdbff && i + 1 < n) {
+        const c2 = s.charCodeAt(i + 1);
+        if (c2 >= 0xdc00 && c2 <= 0xdfff) {
+          c = 0x10000 + (((c & 0x3ff) << 10) | (c2 & 0x3ff));
+          i++;
+          out[p++] = 0xf0 | (c >> 18);
+          out[p++] = 0x80 | ((c >> 12) & 63);
+          out[p++] = 0x80 | ((c >> 6) & 63);
+          out[p++] = 0x80 | (c & 63);
+        } else {
+          out[p++] = 0xe0 | (c >> 12);
+          out[p++] = 0x80 | ((c >> 6) & 63);
+          out[p++] = 0x80 | (c & 63);
+        }
+      } else {
+        out[p++] = 0xe0 | (c >> 12);
+        out[p++] = 0x80 | ((c >> 6) & 63);
+        out[p++] = 0x80 | (c & 63);
+      }
     }
-    return new Uint8Array(a);
+    return out.subarray(0, p);
   }
+
   function text(b, s, e) {
-    let r = "";
-    for (let i = s; i < e; i++) r += "%" + (b[i] < 16 ? "0" : "") + b[i].toString(16);
-    try { return decodeURIComponent(r); } catch (x) { return null; }
+    const codes = [];
+    const chunks = [];
+    let i = s;
+    while (i < e) {
+      const c0 = b[i++];
+      if (c0 < 0x80) {
+        codes.push(c0);
+      } else if ((c0 & 0xe0) === 0xc0) {
+        if (i >= e) return null;
+        const c1 = b[i++];
+        if ((c1 & 0xc0) !== 0x80) return null;
+        codes.push(((c0 & 0x1f) << 6) | (c1 & 0x3f));
+      } else if ((c0 & 0xf0) === 0xe0) {
+        if (i + 1 >= e) return null;
+        const c1 = b[i++], c2 = b[i++];
+        if ((c1 & 0xc0) !== 0x80 || (c2 & 0xc0) !== 0x80) return null;
+        codes.push(((c0 & 0x0f) << 12) | ((c1 & 0x3f) << 6) | (c2 & 0x3f));
+      } else if ((c0 & 0xf8) === 0xf0) {
+        if (i + 2 >= e) return null;
+        const c1 = b[i++], c2 = b[i++], c3 = b[i++];
+        if ((c1 & 0xc0) !== 0x80 || (c2 & 0xc0) !== 0x80 || (c3 & 0xc0) !== 0x80) return null;
+        const cp = (((c0 & 0x07) << 18) | ((c1 & 0x3f) << 12) | ((c2 & 0x3f) << 6) | (c3 & 0x3f)) - 0x10000;
+        codes.push(0xd800 | (cp >> 10), 0xdc00 | (cp & 0x3ff));
+      } else {
+        return null;
+      }
+      if (codes.length >= 2048) {
+        chunks.push(String.fromCharCode.apply(null, codes));
+        codes.length = 0;
+      }
+    }
+    if (codes.length) chunks.push(String.fromCharCode.apply(null, codes));
+    return chunks.length === 1 ? chunks[0] : chunks.join("");
   }
+
   function ascii(b, s, e) {
     let r = "";
-    for (let i = s; i < e; i++) { if (b[i] < 32 || b[i] > 126) return null; r += String.fromCharCode(b[i]); }
+    for (let i = s; i < e; i++) {
+      if (b[i] < 32 || b[i] > 126) return null;
+      r += String.fromCharCode(b[i]);
+    }
     return r;
   }
+
   function concat(parts) {
     let n = 0;
     for (const p of parts) n += p.length;
@@ -79,6 +144,7 @@
     for (const p of parts) { o.set(p, k); k += p.length; }
     return o;
   }
+
   function find(h, n, s, e) {
     const f = n[0], m = n.length, lim = e - m;
     if (lim < s) return -1;
@@ -91,17 +157,17 @@
     }
     return -1;
   }
+
   function u32(b, p) { return ((b[p] << 24) >>> 0) + (b[p + 1] << 16) + (b[p + 2] << 8) + b[p + 3]; }
   function put32(b, p, v) { b[p] = (v >>> 24) & 255; b[p + 1] = (v >>> 16) & 255; b[p + 2] = (v >>> 8) & 255; b[p + 3] = v & 255; }
   function toU8(x) {
     if (!x) return null;
-    const tag = Object.prototype.toString.call(x);
-    if (tag === "[object Uint8Array]") return x;
-    if (tag === "[object ArrayBuffer]") return new Uint8Array(x);
+    if (x instanceof Uint8Array) return x;
+    if (x instanceof ArrayBuffer) return new Uint8Array(x);
     if (ArrayBuffer.isView(x)) return new Uint8Array(x.buffer, x.byteOffset, x.byteLength);
     return null;
   }
-  function toBuf(u) { return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength); }
+  function toBuf(u) { return u.buffer.slice(u.byteOffset, u.byteLength + u.byteOffset); }
 
   const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
   const LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
@@ -211,7 +277,8 @@
             const dist = DB[ds] + bits(DE[ds]);
             if (dist > op) throw new Error("inflate back");
             room(len);
-            if (dist >= len) { out.copyWithin(op, op - dist, op - dist + len); op += len; } else { for (let i = 0; i < len; i++, op++) out[op] = out[op - dist]; }
+            if (dist >= len) { out.copyWithin(op, op - dist, op - dist + len); op += len; }
+            else { for (let i = 0; i < len; i++, op++) out[op] = out[op - dist]; }
           }
         }
       } else throw new Error("inflate type");
@@ -325,7 +392,18 @@
   }
 
   const TYPE = utf8("type.googleapis.com/");
-  let ANYV = 0;
+  const B_GETTABLIST = utf8("pb.GetTabListRsp");
+  const B_PBCHANNELLIST = utf8("pb.PBChannelListResponse");
+  const B_LIVEMSG = utf8("livemsg");
+  const B_ADSPLASH = utf8("ad_splash");
+  const B_SPASERVER = utf8("SpaServerData");
+  const B_PB_ADFEED = utf8("type.googleapis.com/com.tencent.qqlive.protocol.pb.AdFeedInfo");
+  const B_CAROUSEL_EXTRA = utf8("InnerAdOperateCarouselExtraInfo");
+  const B_GZ_MAGIC = new Uint8Array([0x1f, 0x8b, 0x08]);
+  const PC_PAGE = utf8("personal_center_page");
+  const AD_FEED = utf8("pb.AdFeed");
+  let MARKER_BYTES = null;
+
   function anyName(b, s, e) {
     if (b[s] !== 0x0a) return null;
     const l = rv(b, s + 1, e);
@@ -334,22 +412,31 @@
     if (find(b, TYPE, p, p + TYPE.length) !== p) return null;
     const t = ascii(b, p, p + l);
     if (!t) return null;
-    ANYV = p + l;
     return t.slice(Math.max(t.lastIndexOf("."), t.lastIndexOf("/")) + 1);
   }
 
-  const MARKER_BYTES = MARKERS.map(m => [m, utf8(m)]);
-  const B_LIVEMSG = utf8("livemsg");
-  const B_ADSPLASH = utf8("ad_splash");
-  const B_SPASERVER = utf8("SpaServerData");
-  const B_PB_ADFEED = utf8("type.googleapis.com/com.tencent.qqlive.protocol.pb.AdFeedInfo");
-  const B_GZ_MAGIC = new Uint8Array([0x1f, 0x8b, 0x08]);
   let MARK = {}, ALL = [];
+  function isIdentTail(c) {
+    return (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57);
+  }
   function indexMarkers(b, s, e) {
+    if (!MARKER_BYTES) MARKER_BYTES = MARKERS.map(m => [m, utf8(m)]);
     MARK = {}; ALL = [];
     for (let k = 0; k < MARKER_BYTES.length; k++) {
       const m = MARKER_BYTES[k][0], nb = MARKER_BYTES[k][1], arr = [];
-      for (let p = s; (p = find(b, nb, p, e)) >= 0; p += nb.length) { arr.push(p); ALL.push(p); }
+      const isShortAd = m === "_ad";
+      for (let p = s; (p = find(b, nb, p, e)) >= 0; p += nb.length) {
+        if (isShortAd) {
+          // Ignore false-positive substrings like jump_add_extra_info, long_press_adjust_*, ep_list_ad, mod_trailer_ad
+          const nxt = p + 3 < e ? b[p + 3] : 0;
+          if (isIdentTail(nxt)) continue;
+          if (p >= s + 4 && b[p - 3] === 0x69 && b[p - 2] === 0x73 && b[p - 1] === 0x74) continue; // "ist_ad"
+          if (p >= s + 4 && b[p - 3] === 0x6c && b[p - 2] === 0x65 && b[p - 1] === 0x72) continue; // "ler_ad"
+          if (nxt === 0x5f && p + 7 < e && b[p + 4] === 0x73 && b[p + 5] === 0x73 && b[p + 6] === 0x70) continue; // "_ad_ssp"
+        }
+        arr.push(p);
+        ALL.push(p);
+      }
       MARK[m] = arr;
     }
     if (ALL.length > 1) ALL.sort((x, y) => x - y);
@@ -376,16 +463,23 @@
     }
     return level;
   }
-  function adBlock(b, k) { return k.some(x => (x.f === 3 || x.f === 4) && x.w === 2 && AD_ANY.indexOf(anyName(b, x.vs, x.e)) >= 0); }
-  function adAtPath(b, kids) { return blocksAt(b, kids).some(k => adBlock(b, k)); }
-  function adOnlyAtPath(b, kids) {
-    const l = blocksAt(b, kids);
-    return l.length > 0 && l.every(k => adBlock(b, k));
-  }
   function wrapsAny(b, k) {
     if (anyName(b, k.vs, k.e)) return true;
     const w = parse(b, k.vs, k.e);
     return !!w && w.some(z => z.f === 2 && z.w === 2 && anyName(b, z.vs, z.e));
+  }
+  function adBlock(b, k) {
+    return k.some(x =>
+      x.w === 2 && (
+        ((x.f === 3 || x.f === 4) && AD_ANY.indexOf(anyName(b, x.vs, x.e)) >= 0) ||
+        (x.f === 10 && has("AdFeedInfo", x.vs, x.e) && wrapsAny(b, x))
+      )
+    );
+  }
+  function adAtPath(b, kids) { return blocksAt(b, kids).some(k => adBlock(b, k)); }
+  function adOnlyAtPath(b, kids) {
+    const l = blocksAt(b, kids);
+    return l.length > 0 && l.every(k => adBlock(b, k));
   }
   function isAdElement(b, x, kids) {
     for (const k of kids) {
@@ -394,54 +488,23 @@
       const t = anyName(b, k.vs, k.e);
       if (t && AD_ANY.indexOf(t) >= 0) return true;
     }
+    // Detail/player bottom-left dual-slot operate carousel banner (games, ads, or mixed)
+    if (x.f === 1 && has("InnerAd", x.vs, x.e) && find(b, B_CAROUSEL_EXTRA, x.vs, x.e) >= 0) return true;
+
     const f1 = kids.find(k => k.f === 1 && k.w === 2), f2 = kids.find(k => k.f === 2 && k.w === 2);
     if (f1 && f2 && f2.e - f2.vs > 3 && f2.e - f2.vs < 64) {
       const t = ascii(b, f2.vs, f2.e), id = ascii(b, f1.vs, f1.e);
       if (t && id && DROP_MODULES.indexOf(t) >= 0 && /\.\d+\.\d+$/.test(id)) return true;
       if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$|^mod_ad|adfeed$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id) || /^(?:ad_block_|mod_ad)/.test(id))) return true;
-      if (id && /^(?:ad_block_\d+|mod_adfeed)$/.test(id) && has("AdFeedInfo", x.vs, x.e)) return true;
+      if (id && /^(?:ad_block_\d+|mod_adfeed)$/.test(id) && (has("AdFeedInfo", x.vs, x.e) || has("InnerAd", x.vs, x.e))) return true;
       if (x.f === 1 && t && id !== null && /^[a-z0-9_]+$/i.test(t) && has("AdFeedInfo", x.vs, x.e) && !kids.some(z => z.f === 4 && z.w === 2) && find(b, B_PB_ADFEED, x.vs, x.e) >= 0) return true;
     }
-    if ((!f1 || f1.e === f1.vs || AD_MODULE_IDS.indexOf(ascii(b, f1.vs, f1.e)) >= 0) && has("AdFeedInfo", x.vs, x.e) && adAtPath(b, kids)) return true;
+    if ((!f1 || f1.e === f1.vs || AD_MODULE_IDS.indexOf(ascii(b, f1.vs, f1.e)) >= 0) && (has("AdFeedInfo", x.vs, x.e) || has("InnerAd", x.vs, x.e)) && adAtPath(b, kids)) return true;
     if (adOnlyAtPath(b, kids)) return true;
     if (x.f === 1 && adBlock(b, kids)) return true;
     return false;
   }
-  function tabFix(b, x) {
-    if (anyName(b, x.vs, x.e) !== "GetTabListRsp") return null;
-    const rest = parse(b, ANYV, x.e);
-    const v = rest && rest.find(r => r.f === 2 && r.w === 2);
-    if (!v) return null;
-    const vf = parse(b, v.vs, v.e);
-    if (!vf) return null;
-    const items = vf.filter(r => r.f === 1 && r.w === 2), drop = new Set();
-    for (const it of items) {
-      const ik = parse(b, it.vs, it.e);
-      if (!ik) return null;
-      let key = "", title = "";
-      for (const r of ik) {
-        if (r.f === 3 && r.w === 2) title = text(b, r.vs, r.e) || "";
-        if (r.f === 22 && r.w === 2) {
-          const rk = parse(b, r.vs, r.e), k1 = rk && rk.find(z => z.f === 1 && z.w === 2);
-          if (k1) key = ascii(b, k1.vs, k1.e) || "";
-        }
-      }
-      if (TAB_DROP_KEYS.indexOf(key) >= 0 || TAB_DROP_TITLES.indexOf(title) >= 0) drop.add(it);
-    }
-    if (!drop.size) return null;
-    const edits = new Map();
-    let idx = 0;
-    for (const it of items) {
-      if (drop.has(it)) { edits.set(it, DROP); continue; }
-      const ik = parse(b, it.vs, it.e), parts = [];
-      if (idx > 0) parts.push(ev(16), ev(idx));
-      for (const r of ik) if (!(r.f === 2 && r.w === 0)) parts.push(b.subarray(r.s, r.e));
-      edits.set(it, lenField(1, concat(parts)));
-      idx++;
-    }
-    const nv = rebuild(b, v.vs, v.e, vf, edits);
-    return lenField(x.f, concat([b.subarray(x.vs, v.s), lenField(2, nv), b.subarray(v.e, x.e)]));
-  }
+
   function clean(b, s, e, depth, preFs) {
     if (depth > 48 || !has(null, s, e)) return null;
     const fs = preFs || parse(b, s, e);
@@ -452,16 +515,12 @@
       const kids = parse(b, x.vs, x.e);
       if (!kids || !kids.length) continue;
       if (isAdElement(b, x, kids)) { edits.set(x, DROP); continue; }
-      if (has("GetTabListRsp", x.vs, x.e)) {
-        const t = tabFix(b, x);
-        if (t) { edits.set(x, t); continue; }
-      }
       const r = clean(b, x.vs, x.e, depth + 1, kids);
       if (r) edits.set(x, lenField(x.f, r));
     }
     return rebuild(b, s, e, fs, edits);
   }
-  const PC_PAGE = utf8("personal_center_page"), AD_FEED = utf8("pb.AdFeed");
+
   function transform(b, s, e) {
     const hasPc = find(b, PC_PAGE, s, e) >= 0;
     if (!ALL.length && !hasPc) return null;
@@ -489,53 +548,40 @@
         if (edits.size) return rebuild(b, s, e, top, edits);
       }
     }
-    return clean(b, s, e, 0);
+    return clean(b, s, e, 0, top);
   }
+
   function trpcFrame(u8) {
     if (u8.length < 16 || u8[0] !== 0x09 || u8[1] !== 0x30) return null;
     const total = u32(u8, 4), hl = (u8[8] << 8) | u8[9];
     if (total !== u8.length || 16 + hl > total) return null;
     return { hs: 16, he: 16 + hl };
   }
+
   function onTrpcResponse(raw) {
     let u8 = raw, gz = false;
-    if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+    if (u8[0] === 0x09 && u8[1] === 0x30) {
+      if (u8.length < 16) return null;
+      const hl = (u8[8] << 8) | u8[9];
+      // Fast-exit tiny responses (e.g. 33x queryAlbumList 3B-9B bodies, heartbeats, flags) in <0.005ms
+      if (u8.length - (16 + hl) < 48) return null;
+    } else if (u8[0] === 0x1f && u8[1] === 0x8b) {
+      u8 = gunzip(u8);
+      gz = true;
+    } else {
+      return null;
+    }
     const fr = trpcFrame(u8);
-    if (!fr) return null;
+    if (!fr || u8.length - fr.he < 48) return null;
+    // Fast-exit navigation responses (bottom tab bar & home channel list) so dark theme binds immediately
+    const headScanEnd = Math.min(u8.length, fr.he + 260);
+    if (find(u8, B_PBCHANNELLIST, fr.he, headScanEnd) >= 0 || find(u8, B_GETTABLIST, fr.he, headScanEnd) >= 0) return null;
+
     indexMarkers(u8, fr.he, u8.length);
     const body = transform(u8, fr.he, u8.length);
     if (!body) return null;
     const out = concat([u8.subarray(0, fr.he), body]);
     put32(out, 4, out.length);
-    return gz ? gzip(out) : out;
-  }
-  function onTrpcRequest(raw) {
-    let u8 = raw, gz = false;
-    if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
-    const fr = trpcFrame(u8);
-    if (!fr) return null;
-    const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
-    const func = fn ? ascii(u8, fn.vs, fn.e) : null;
-    if (ENABLE_CUT_TABS && func && /\/getNaviPage$/.test(func) && find(u8, utf8("page_id"), fr.he, u8.length) >= 0 && find(u8, utf8("bottom"), fr.he, u8.length) >= 0) {
-      const key = utf8("data_identifier"), kp = find(u8, key, fr.he, u8.length);
-      if (kp >= 0) {
-        const out = u8.slice();
-        let p = kp + key.length;
-        while (p < out.length && (out[p] < 48 || out[p] > 57)) p++;
-        const s = p;
-        while (p < out.length && out[p] >= 48 && out[p] <= 57) p++;
-        if (p > s) {
-          const id = utf8(("0000000000000000000" + Date.now()).slice(-(p - s)));
-          if (id.length === p - s) {
-            out.set(id, s);
-            return gz ? gzip(out) : out;
-          }
-        }
-      }
-    }
-    if (!func || BLOCK_FUNCS.indexOf(func) < 0) return null;
-    const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
-    for (let p = fr.hs; (p = find(out, nb, p, fr.he)) >= 0; p += nb.length) out[p] = out[p] === 0x58 ? 0x59 : 0x58;
     return gz ? gzip(out) : out;
   }
 
@@ -619,10 +665,21 @@
     if (v >= -32768 && v <= 32767) return new Uint8Array(jHeadEnc(tag, 1).concat([(v >> 8) & 255, v & 255]));
     return new Uint8Array(jHeadEnc(tag, 2).concat([(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]));
   }
+  function jStrEnc(tag, d) {
+    if (d.length < 256) return concat([new Uint8Array(jHeadEnc(tag, 6).concat([d.length])), d]);
+    const h = new Uint8Array(jHeadEnc(tag, 7).concat([0, 0, 0, 0]));
+    put32(h, h.length - 4, d.length);
+    return concat([h, d]);
+  }
   function jSimpleList(tag, d) { return concat([new Uint8Array(jHeadEnc(tag, 13).concat([0])), jIntEnc(0, d.length), d]); }
   function jStr(b, x) {
     if (x.t === 6) return ascii(b, x.vs + 1, x.e);
     if (x.t === 7) return ascii(b, x.vs + 4, x.e);
+    return null;
+  }
+  function jUtf8Str(b, x) {
+    if (x.t === 6) return text(b, x.vs + 1, x.e);
+    if (x.t === 7) return text(b, x.vs + 4, x.e);
     return null;
   }
   function jRebuild(b, s, e, fields, edits) {
@@ -640,6 +697,7 @@
     parts.push(b.subarray(last, e));
     return concat(parts);
   }
+
   function fixTeenConfig(b, s, e) {
     const fs = jFields(b, s, e);
     const code = fs.find(x => x.tag === 9);
@@ -702,15 +760,74 @@
     if (find(b, B_ADSPLASH, s, e) < 0 && find(b, B_SPASERVER, s, e) < 0) return null;
     const fs = jFields(b, s, e), edits = new Map();
     for (const x of fs) {
-      if ((x.tag === 2 || x.tag === 3 || x.tag === 4) && x.t === 9 && jInt(b, x.vs) > 0) edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
+      if ((x.tag === 2 || x.tag === 3 || x.tag === 4) && x.t === 9 && jInt(b, x.vs) > 0) {
+        edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
+      }
     }
     return edits.size ? jRebuild(b, s, e, fs, edits) : null;
   }
+  function fixAdSdkConfig(b, s, e) {
+    const fs = jFields(b, s, e);
+    const jf = fs.find(x => x.tag === 1 && (x.t === 6 || x.t === 7));
+    if (!jf) return null;
+    const js = jUtf8Str(b, jf);
+    if (!js) return null;
+    let o;
+    try { o = JSON.parse(js); } catch (err) { return null; }
+    if (!o || typeof o !== "object" || !o.splashConfig) return null;
+    const sp = o.splashConfig;
+    sp.splashAdClose = true;
+    sp.coldLaunchAdTotalTimeoutIntervalMS = 0;
+    sp.hotLaunchAdTotalTimeoutIntervalMS = 0;
+    sp.splashRealtimePollTimeout = 0;
+    sp.hotSplashRealtimePollTimeout = 0;
+    sp.splashPreloadTimeout = 0;
+    sp.splashCpmMaxRetrytimes = 0;
+    sp.splashRealtimePollMaxRetryTimes = 0;
+    sp.splashPreloadRetryTimes = 0;
+    sp.enableHotLaunchSplashAd = false;
+    sp.isLandscapeHotStartSplashOpen = false;
+    sp.enableNoCacheOnlineSelect = false;
+    sp.isSupportOnlineSelectCPD = false;
+    sp.isSupportMergeLongTermSplashAd = false;
+    sp.disableLocalOrderSelection = true;
+    sp.isQuicNetworkFrame = false;
+    sp.splashQuicStrategy = 0;
+    if (o.richMediaConfig && typeof o.richMediaConfig === "object") {
+      o.richMediaConfig.splashRichAdTimeoutInterval = 0;
+    }
+    if (o.pendantAdConfig && typeof o.pendantAdConfig === "object") {
+      o.pendantAdConfig.openStatus = false;
+      o.pendantAdConfig.showTimesPerDay = 0;
+      o.pendantAdConfig.openPage = [];
+    }
+    if (o.feedAdConfig && typeof o.feedAdConfig === "object") {
+      o.feedAdConfig.enableFilterCachedFeedsAd = true;
+    }
+    if (o.insideVideoAdConfig && typeof o.insideVideoAdConfig === "object") {
+      o.insideVideoAdConfig.enableVideoCache = false;
+      o.insideVideoAdConfig.maxVideoCacheCount = 0;
+      o.insideVideoAdConfig.maxRewardAdCacheCount = 0;
+    }
+    if (o.wvpConfig && typeof o.wvpConfig === "object") {
+      o.wvpConfig.enableLandingPagePreload = false;
+    }
+    const edits = new Map();
+    edits.set(jf, jStrEnc(1, utf8(JSON.stringify(o))));
+    return jRebuild(b, s, e, fs, edits);
+  }
+
   function onJce(raw) {
     const b = raw, n = b.length;
     if (n < 100 || b[0] !== 0x13 || u32(b, 1) !== n || b[n - 1] !== 0x03) return null;
     const cmd = (b[8] << 16) | (b[9] << 8) | b[10];
-    const fix = cmd === JCE_TEEN_CONFIG ? fixTeenConfig : cmd === JCE_PLAY_TIPS ? fixPlayTips : JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds : cmd === JCE_PAUSE_AD ? fixPauseAd : cmd === JCE_SPLASH ? fixSplash : null;
+    const fix =
+      cmd === JCE_AD_CONFIG ? fixAdSdkConfig :
+      cmd === JCE_TEEN_CONFIG ? fixTeenConfig :
+      cmd === JCE_PLAY_TIPS ? fixPlayTips :
+      (cmd === JCE_ROLL_AD_1 || cmd === JCE_ROLL_AD_2) ? fixRollAds :
+      cmd === JCE_PAUSE_AD ? fixPauseAd :
+      cmd === JCE_SPLASH ? fixSplash : null;
     if (!fix) return null;
     const gz = find(b, B_GZ_MAGIC, 60, Math.min(n, 140));
     if (gz < 4) return null;
@@ -733,28 +850,6 @@
     return out;
   }
 
-  const SIMPLE_KEY = "simple_mode_config";
-  function patchSimpleMode(js) {
-    let o;
-    try { o = JSON.parse(js); } catch (x) { return null; }
-    if (!o || typeof o !== "object" || Array.isArray(o)) return null;
-    const fc = o.feature_config && typeof o.feature_config === "object" ? o.feature_config : {};
-    if (o.enable === 1 && fc.enable === 1 && fc.tab_bar_cut_enable === 1 && fc.tab_bar_cut_whitelist === TAB_CUT_WHITELIST) return null;
-    fc.enable = 1;
-    fc.tab_bar_cut_enable = 1;
-    fc.tab_bar_cut_whitelist = TAB_CUT_WHITELIST;
-    o.enable = 1;
-    o.feature_config = fc;
-    return JSON.stringify(o);
-  }
-
-  function simpleModeJson() {
-    return JSON.stringify({ enable: 1, launch_config: { enable: 1, delay_create_tab_enable: 1, delay_create_tab_whitelist: "" }, feature_config: { enable: 1, tab_bar_cut_enable: 1, tab_bar_cut_whitelist: TAB_CUT_WHITELIST } });
-  }
-  function simpleModeEntry() {
-    const v = concat([lenField(1, utf8(simpleModeJson())), ev(16), ev(11276), lenField(4, utf8(SIMPLE_KEY))]);
-    return concat([lenField(1, utf8(SIMPLE_KEY)), lenField(2, v)]);
-  }
   function patchNoQuic(js) {
     let o;
     try { o = JSON.parse(js); } catch (x) { return null; }
@@ -774,17 +869,19 @@
     o.enableHdns = false;
     return JSON.stringify(o);
   }
-     const AB_PATCH = ENABLE_CUT_TABS
-    ? { simple_mode_config: patchSimpleMode, ios_nx_netframework_compatible: patchNoQuic, ios_nx_netframework_compatible_bbtf: patchNoQuic, network_resolve_config: patchNoPreResolve }
-    : { ios_nx_netframework_compatible: patchNoQuic, ios_nx_netframework_compatible_bbtf: patchNoQuic, network_resolve_config: patchNoPreResolve };
-  const AB_NEEDLES = [utf8(SIMPLE_KEY), utf8("ios_nx_netframework_compatible"), utf8("network_resolve_config")];
+  const AB_PATCH = {
+    ios_nx_netframework_compatible: patchNoQuic,
+    ios_nx_netframework_compatible_bbtf: patchNoQuic,
+    network_resolve_config: patchNoPreResolve
+  };
+  let AB_NEEDLES = null;
   function onAbConfig(raw) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
     const top = parse(u8, 0, u8.length);
     if (!top) return null;
+    if (!AB_NEEDLES) AB_NEEDLES = [utf8("ios_nx_netframework_compatible"), utf8("network_resolve_config")];
     const edits = new Map();
-    let found = false;
     for (const x of top) {
       if (x.f !== 3 || x.w !== 2 || !AB_NEEDLES.some(kb => find(u8, kb, x.vs, x.e) >= 0)) continue;
       const ef = parse(u8, x.vs, x.e);
@@ -793,7 +890,6 @@
       if (!key || !Object.prototype.hasOwnProperty.call(AB_PATCH, key)) continue;
       const vf = parse(u8, v.vs, v.e), j = vf && vf.find(z => z.f === 1 && z.w === 2);
       if (!j) continue;
-      if (key === SIMPLE_KEY) found = true;
       const js = text(u8, j.vs, j.e), nj = js ? AB_PATCH[key](js) : null;
       if (!nj) continue;
       const vm = new Map();
@@ -803,62 +899,32 @@
       em.set(v, lenField(2, nv));
       edits.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
     }
-    let out = rebuild(u8, 0, u8.length, top, edits);
-    if (ENABLE_CUT_TABS && !out && !found && top.some(x => x.f === 1 && x.w === 0 && x.v === 100) && top.some(x => x.f === 3 && x.w === 2)) out = concat([u8, lenField(3, simpleModeEntry())]);
+    const out = rebuild(u8, 0, u8.length, top, edits);
     if (!out) return null;
     return gz ? gzip(out) : out;
   }
 
-  function getHeaderCaseInsensitive(headers, target) {
-    if (!headers || typeof headers !== "object") return "";
-    const low = target.toLowerCase();
-    for (const k of Object.keys(headers)) {
-      if (k.toLowerCase() === low) return String(headers[k] || "");
-    }
-    return "";
-  }
   function doneBinary(r) {
     if (!r) { $done({}); return; }
     const isQX = typeof $task !== "undefined";
     $done(isQX ? { bodyBytes: toBuf(r) } : { body: r });
   }
+
   function main() {
-    const url = ($request && $request.url) || "", host = (url.split("/")[2] || "").split(":")[0];
-    const isResp = typeof $response !== "undefined" && $response !== null;
+    if (typeof $response === "undefined" || !$response) { $done({}); return; }
+    const rawResp = $response.bodyBytes !== undefined ? $response.bodyBytes : $response.body;
+    const b = toU8(rawResp);
+    if (!b || b.length < 16) { $done({}); return; }
+    const url = ($request && $request.url) || "";
+    const host = (url.split("/")[2] || "").split(":")[0];
+    let r = null;
     try {
-      if (!isResp) {
-        const rawBody = $request ? ($request.bodyBytes !== undefined ? $request.bodyBytes : $request.body) : null;
-        const b = host === "i.video.qq.com" ? toU8(rawBody) : null;
-        const r = b && b.length ? onTrpcRequest(b) : null;
-        doneBinary(r);
-        return;
-      }
-      if (host === "rdelivery.qq.com") {
-        if (!ENABLE_CUT_TABS) { $done({}); return; }
-        let s = "";
-        if (typeof $response.body === "string") s = $response.body;
-        else {
-          const ub = toU8($response.bodyBytes !== undefined ? $response.bodyBytes : $response.body);
-          if (ub) s = text(ub, 0, ub.length) || "";
-        }
-        const o = /"tab_gray"\s*:\s*true/.test(s) ? s.replace(/("tab_gray"\s*:\s*)true/, "$1false") : null;
-        $done(o ? { body: o } : {});
-        return;
-      }
-      const rawResp = $response.bodyBytes !== undefined ? $response.bodyBytes : $response.body;
-      const b = toU8(rawResp);
-      let r = null;
-      if (b && b.length) {
-        if (host === "i.video.qq.com") r = onTrpcResponse(b);
-        else if (host === "iacc.qq.com") r = onJce(b);
-        else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) {
-          const ua = getHeaderCaseInsensitive($request && $request.headers, "user-agent");
-          if (!ua || /live4iphone|qqlive/i.test(ua)) r = onAbConfig(b);
-        }
-      }
+      if (host === "i.video.qq.com") r = onTrpcResponse(b);
+      else if (host === "iacc.qq.com") r = onJce(b);
+      else if (host === "config.ab.qq.com") r = onAbConfig(b);
       doneBinary(r);
     } catch (e) {
-      console.log("txvideo-ad-clean: " + e);
+      console.log("txvideo-ipad-clean: " + e);
       $done({});
     }
   }

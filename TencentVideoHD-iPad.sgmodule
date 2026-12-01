@@ -1,5 +1,5 @@
 #!name=腾讯视频 HD 去广告（iPad 极速专享版）
-#!desc=专为 iPad 腾讯视频 HD (QQLiveHD) 定制优化：请求与响应脚本分离、18 个广告与弹窗接口本地 0ms 返回 10404 错误帧（修复启动底部白屏闪动并消除网关超时重试）、补齐 MVL 横滑列表混排广告清洗、4MB 大包支持、移除多余 JSON 域名解密，SIMD 原生扫描提速约 10 倍。手机端请继续使用原版模块。
+#!desc=专为 iPad 腾讯视频 HD (QQLiveHD) 定制优化：接管 iacc 129513 闪屏 SDK 配置关闭冷热启动闪屏等待、超小包与导航包 0ms 秒放消除进首页底栏闪白、清除播放详情页双槽游戏/广告横幅与为你推荐/横滑混排推广、18 个广告弹窗接口本地 10404 极速短路。手机端请继续使用原版模块。
 #!arguments=fast_mock:1,drop_more:1
 #!arguments-desc=fast_mock: 是否对纯广告/弹窗请求启用本地 0ms 极速短路（1=开启本地 10404 短路避免挂起与白屏，0=回退改名转发模式）\ndrop_more: 是否隐藏个人中心底部“更多功能”区域（1=隐藏，0=保留）
 
@@ -11,8 +11,8 @@ DOMAIN,accvideo.wns.qq.com,REJECT
 DOMAIN,disp-qryapi.3g.qq.com,REJECT
 
 [Script]
-TxVideoHD-tRPC-Req = type=http-request,pattern=^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=65536,timeout=5,argument="fast_mock={{fast_mock}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad-req.ipad.js?v=20261201ipad2,script-update-interval=86400
-TxVideoHD-Binary-Resp = type=http-response,pattern=^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=4194304,timeout=8,argument="drop_more={{drop_more}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.ipad.js?v=20261201ipad2,script-update-interval=86400
+TxVideoHD-tRPC-Req = type=http-request,pattern=^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=65536,timeout=5,argument="fast_mock={{fast_mock}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad-req.ipad.js?v=20261201ipad3,script-update-interval=86400
+TxVideoHD-Binary-Resp = type=http-response,pattern=^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=4194304,timeout=8,argument="drop_more={{drop_more}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.ipad.js?v=20261201ipad3,script-update-interval=86400
 
 [MITM]
 hostname = %APPEND% i.video.qq.com,iacc.qq.com,config.ab.qq.com
