@@ -1,1 +1,693 @@
-(()=>{if("undefined"==typeof $response||!$response)return void $done({});const e=void 0!==$response.bodyBytes?$response.bodyBytes:$response.body;if(!e)return void $done({});const n=e instanceof Uint8Array?e:e instanceof ArrayBuffer?new Uint8Array(e):ArrayBuffer.isView(e)?new Uint8Array(e.buffer,e.byteOffset,e.byteLength):null;if(!n||n.length<48)return void $done({});function t(e,n,t,r){const o=r.charCodeAt(0),s=r.length,i=t-s;if(i<n)return!1;let l=n;e:for(;(l=e.indexOf(o,l))>=0&&l<=i;){for(let n=1;n<s;n++)if(e[l+n]!==r.charCodeAt(n)){l++;continue e}return!0}return!1}const r=(("undefined"!=typeof $request&&$request&&$request.url||"").split("/")[2]||"").split(":")[0];if("i.video.qq.com"===r){if(9===n[0]&&48===n[1]){const e=16+(n[8]<<8|n[9]);if(n.length-e<48)return void $done({});const r=Math.min(n.length,e+260);if(t(n,e,r,"pb.GetTabListRsp")||t(n,e,r,"pb.PBChannelListResponse"))return void $done({})}else if(31!==n[0]||139!==n[1])return void $done({})}else if("iacc.qq.com"===r){if(n.length<100||19!==n[0]||3!==n[n.length-1])return void $done({});const e=n[8]<<16|n[9]<<8|n[10];if(129513!==e&&89738!==e&&126577!==e&&129196!==e&&129278!==e&&129279!==e&&130273!==e)return void $done({})}else if("config.ab.qq.com"===r){if(31!==n[0]&&!t(n,0,n.length,"ios_nx_netframework_compatible")&&!t(n,0,n.length,"network_resolve_config"))return void $done({})}else{if("bypass.video.qq.com"!==r)return void $done({});if(31!==n[0]&&10!==n[0])return void $done({})}const o="string"==typeof $argument?$argument:"",s=!/(?:^|&)drop_more=(?:0|false)(?:&|$)/.test(o),i=["AdResponseInfo","InnerAdPromotionEventList","InnerAdCommonPromotionEventActivityList","InnerAdItem","InnerAdOperateCarouselExtraInfo","LoadingConfig","PreloadResourceInfo","AdFeedInfo","AdFocusPoster","AdFeedVideoPoster","AdFeedImagePoster","VIPActivityEntry"],l=s?["user_center_more_function"]:[],f=["AdFeed","AdFocusPoster","AdResponseInfo","InnerAd","VIPActivityEntry","LoadingConfig","PreloadResourceInfo","mod_trailer_ad","mod_recommend_ad","_ad","adfeed","ad_block_","mod_ad","teenager_popup_ctrl"].concat(l),u={};function c(e){const n=e.length,t=new Uint8Array(3*n);let r=0;for(let o=0;o<n;o++){let s=e.charCodeAt(o);if(s<128)t[r++]=s;else if(s<2048)t[r++]=192|s>>6,t[r++]=128|63&s;else if(s>=55296&&s<=56319&&o+1<n){const n=e.charCodeAt(o+1);n>=56320&&n<=57343?(s=65536+((1023&s)<<10|1023&n),o++,t[r++]=240|s>>18,t[r++]=128|s>>12&63,t[r++]=128|s>>6&63,t[r++]=128|63&s):(t[r++]=224|s>>12,t[r++]=128|s>>6&63,t[r++]=128|63&s)}else t[r++]=224|s>>12,t[r++]=128|s>>6&63,t[r++]=128|63&s}return t.subarray(0,r)}function a(e,n,t){const r=[],o=[];let s=n;for(;s<t;){const n=e[s++];if(n<128)r.push(n);else if(192==(224&n)){if(s>=t)return null;const o=e[s++];if(128!=(192&o))return null;r.push((31&n)<<6|63&o)}else if(224==(240&n)){if(s+1>=t)return null;const o=e[s++],i=e[s++];if(128!=(192&o)||128!=(192&i))return null;r.push((15&n)<<12|(63&o)<<6|63&i)}else{if(240!=(248&n))return null;{if(s+2>=t)return null;const o=e[s++],i=e[s++],l=e[s++];if(128!=(192&o)||128!=(192&i)||128!=(192&l))return null;const f=((7&n)<<18|(63&o)<<12|(63&i)<<6|63&l)-65536;r.push(55296|f>>10,56320|1023&f)}}r.length>=2048&&(o.push(String.fromCharCode.apply(null,r)),r.length=0)}return r.length&&o.push(String.fromCharCode.apply(null,r)),1===o.length?o[0]:o.join("")}function d(e,n,t){let r="";for(let o=n;o<t;o++){const n=e[o];if(n<32||n>126)return null;r+=String.fromCharCode(n)}return r}function h(e){let n=0;for(let t=0;t<e.length;t++)n+=e[t].length;const t=new Uint8Array(n);let r=0;for(let n=0;n<e.length;n++)t.set(e[n],r),r+=e[n].length;return t}function p(e,n,t,r){const o=n[0],s=n.length,i=r-s;if(i<t)return-1;let l=t;e:for(;(l=e.indexOf(o,l))>=0&&l<=i;){for(let t=1;t<s;t++)if(e[l+t]!==n[t]){l++;continue e}return l}return-1}function g(e,n){return(e[n]<<24>>>0)+(e[n+1]<<16)+(e[n+2]<<8)+e[n+3]}function v(e,n,t){e[n]=t>>>24&255,e[n+1]=t>>>16&255,e[n+2]=t>>>8&255,e[n+3]=255&t}const y=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258],w=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0],b=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577],A=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13],m=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];function _(e,n){const t=new Uint16Array(16),r=new Uint16Array(16),o=new Uint16Array(n);for(let r=0;r<n;r++)t[e[r]]++;t[0]=0;for(let e=1;e<16;e++)r[e]=r[e-1]+t[e-1];for(let t=0;t<n;t++)e[t]&&(o[r[e[t]]++]=t);const s=new Uint16Array(512);let i=0,l=0;for(let e=1;e<=9;e++){const n=t[e];for(let t=0;t<n;t++){const n=o[l++];let t=0,r=i++;for(let n=0;n<e;n++)t=t<<1|1&r,r>>=1;const f=e<<11|n;for(let n=t;n<512;n+=1<<e)s[n]=f}i<<=1}return{count:t,sym:o,fast:s}}function C(e){if(31!==e[0]||139!==e[1]||8!==e[2])throw new Error("gz");const n=e[3];let t=10;if(4&n&&(t+=2+(e[t]|e[t+1]<<8)),8&n){for(;e[t];)t++;t++}if(16&n){for(;e[t];)t++;t++}2&n&&(t+=2);return function(e,n){let t=n,r=0,o=0,s=0,i=new Uint8Array(4*e.length+4096);function l(e){if(s+e<=i.length)return;let n=2*i.length;for(;n<s+e;)n*=2;const t=new Uint8Array(n);t.set(i.subarray(0,s)),i=t}function f(n){for(;o<n;){if(t>=e.length)throw new Error("eof");r|=e[t++]<<o,o+=8}const s=r&(1<<n)-1;return r>>>=n,o-=n,s}function u(n){for(;o<9&&t<e.length;)r|=e[t++]<<o,o+=8;if(o>=9){const e=n.fast[511&r];if(e){const n=e>>>11;return r>>>=n,o-=n,2047&e}}let s=0,i=0,l=0;for(let e=1;e<16;e++){s|=f(1);const t=n.count[e];if(s-t<i)return n.sym[l+(s-i)];l+=t,i+=t,i<<=1,s<<=1}throw new Error("huff")}let c=null,a=null;for(;;){const n=f(1),d=f(2);if(0===d){r=0,o=0;const n=e[t]|e[t+1]<<8;if(t+=4,t+n>e.length)throw new Error("stored");l(n),i.set(e.subarray(t,t+n),s),s+=n,t+=n}else{if(1!==d&&2!==d)throw new Error("type");{let e,n;if(1===d){if(!c){const e=new Uint8Array(288);for(let n=0;n<288;n++)e[n]=n<144?8:n<256?9:n<280?7:8;c=_(e,288),a=_(new Uint8Array(30).fill(5),30)}e=c,n=a}else{const t=f(5)+257,r=f(5)+1,o=f(4)+4,s=new Uint8Array(19);for(let e=0;e<o;e++)s[m[e]]=f(3);const i=_(s,19),l=new Uint8Array(t+r);for(let e=0;e<t+r;){const n=u(i);if(n<16)l[e++]=n;else{let t,r=0;for(16===n?(r=l[e-1],t=3+f(2)):t=17===n?3+f(3):11+f(7);t--;)l[e++]=r}}e=_(l.subarray(0,t),t),n=_(l.subarray(t),r)}for(;;){let t=u(e);if(t<256)l(1),i[s++]=t;else{if(256===t)break;{t-=257;const e=y[t]+f(w[t]),r=u(n),o=b[r]+f(A[r]);if(l(e),o>=e)i.copyWithin(s,s-o,s-o+e),s+=e;else for(let n=0;n<e;n++,s++)i[s]=i[s-o]}}}}}if(n)break}return{data:i.subarray(0,s),end:t}}(e,t).data}let $=null;function q(e){const n=Math.max(1,Math.ceil(e.length/65535)),t=new Uint8Array(10+5*n+e.length+8);t.set([31,139,8,0,0,0,0,0,0,255]);let r=10;for(let o=0;o<n;o++){const s=65535*o,i=Math.min(65535,e.length-s);t[r++]=o===n-1?1:0,t[r++]=255&i,t[r++]=i>>8,t[r++]=255&~i,t[r++]=~i>>8&255,t.set(e.subarray(s,s+i),r),r+=i}const o=function(e){if(!$){$=new Uint32Array(256);for(let e=0;e<256;e++){let n=e;for(let e=0;e<8;e++)n=1&n?3988292384^n>>>1:n>>>1;$[e]=n>>>0}}let n=4294967295;for(let t=0;t<e.length;t++)n=$[255&(n^e[t])]^n>>>8;return(4294967295^n)>>>0}(e),s=e.length>>>0;return t[r++]=255&o,t[r++]=o>>>8&255,t[r++]=o>>>16&255,t[r++]=o>>>24,t[r++]=255&s,t[r++]=s>>>8&255,t[r++]=s>>>16&255,t[r++]=s>>>24,t}let U=0;function k(e,n,t){let r,o=0,s=1;do{if(n>=t||s>72057594037927940)return-1;r=e[n++],o+=(127&r)*s,s*=128}while(128&r);return U=n,o}function M(e){const n=[];for(;e>=128;)n.push(e%128|128),e=Math.floor(e/128);return n.push(e),new Uint8Array(n)}function P(e,n){return h([M(8*e+2),M(n.length),n])}function I(e,n,t){const r=[];let o=n;for(;o<t;){const n=o,s=k(e,o,t);if(s<8)return null;o=U;const i=s>>>3,l=7&s;if(0===l){const s=k(e,o,t);if(s<0)return null;r.push({f:i,w:l,s:n,vs:o,e:U,v:s}),o=U}else if(1===l||5===l){const e=1===l?8:4;if(o+e>t)return null;r.push({f:i,w:l,s:n,vs:o,e:o+e}),o+=e}else{if(2!==l)return null;{const s=k(e,o,t);if(s<0)return null;if(o=U,o+s>t)return null;r.push({f:i,w:l,s:n,vs:o,e:o+s}),o+=s}}}return r}function S(e,n,t,r,o){const s=[];let i=n,l=!1;for(let n=0;n<r.length;n++){const t=r[n];if(!o.has(t))continue;const f=o.get(t);s.push(e.subarray(i,t.s)),f!==u&&s.push(f),i=t.e,l=!0}return l?(s.push(e.subarray(i,t)),h(s)):null}let O={},x=[],R=null;function E(e){return e>=97&&e<=122||e>=65&&e<=90||e>=48&&e<=57||95===e}function L(e,n,r){R||(R=f.map((e=>[e,c(e)]))),O={},x=[];for(let s=0;s<R.length;s++){const i=R[s][0],l=R[s][1],f=[];if("_ad"===i)for(let s=n+2;(s=e.indexOf(100,s))>=0&&s<r;s++){if(95!==e[s-2]||97!==e[s-1])continue;const i=s-2,l=i+3<r?e[i+3]:0;if((o=l)>=97&&o<=122||o>=65&&o<=90||o>=48&&o<=57)continue;if(i>=n+3&&105===e[i-3]&&115===e[i-2]&&116===e[i-1])continue;if(i>=n+3&&105===e[i-3]&&116===e[i-2]&&104===e[i-1])continue;if(95===l&&i+7<r&&115===e[i+4]&&115===e[i+5]&&112===e[i+6])continue;let u=i;for(;u>n&&i-u<48&&E(e[u-1]);)u--;i-u>=12&&t(e,u,u+12,"view_ad_ssp_")||(f.push(i),x.push(i),s+=2)}else for(let t=n;(t=p(e,l,t,r))>=0;t+=l.length)f.push(t),x.push(t);O[i]=f}var o;x.length>1&&x.sort(((e,n)=>e-n))}function F(e,n,t){return function(e,n,t){let r=0,o=e.length;for(;r<o;){const t=r+o>>1;e[t]<n?r=t+1:o=t}return r<e.length&&e[r]<t}(e?O[e]||[]:x,n,t)}function j(e,n,r){if(10!==e[n])return null;const o=k(e,n+1,r);if(o<21||U+o>r)return null;const s=U;if(!t(e,s,s+20,"type.googleapis.com/"))return null;const i=d(e,s,s+o);return i?i.slice(Math.max(i.lastIndexOf("."),i.lastIndexOf("/"))+1):null}function T(e,n,t){const r=[];for(let o=0;o<n.length;o++){const s=n[o];if(s.f===t&&2===s.w){const n=I(e,s.vs,s.e);n&&r.push(n)}}return r}function V(e,n){let t=[n];for(const n of[2,5,1]){const r=[];for(const o of t)for(const t of T(e,o,n))r.push(t);if(t=r,!t.length)break}return t}function N(e,n){if(j(e,n.vs,n.e))return!0;const t=I(e,n.vs,n.e);return!!t&&t.some((n=>2===n.f&&2===n.w&&j(e,n.vs,n.e)))}function J(e,n){return n.some((n=>2===n.w&&((3===n.f||4===n.f)&&i.indexOf(j(e,n.vs,n.e))>=0||10===n.f&&F("AdFeed",n.vs,n.e)&&N(e,n))))}function B(e,n,r){for(let o=0;o<r.length;o++){const s=r[o];if(2!==s.w||1!==s.f&&2!==s.f&&10!==s.f)continue;if(10===s.f&&F("AdFeed",s.vs,s.e)&&N(e,s))return!0;const l=j(e,s.vs,s.e);if(l){if(i.indexOf(l)>=0)return!0;if(1===n.f&&2===s.f&&"DetailSectionExtraInfo"===l&&(t(e,s.vs,s.e,"mod_trailer_ad")||t(e,s.vs,s.e,"mod_recommend_ad")))return!0}}if(2===n.f&&F("VIPActivityEntry",n.vs,n.e)){const n=r.find((e=>4===e.f&&2===e.w));if(n&&"vip_bar_section"===d(e,n.vs,n.e))return!0}if(1===n.f&&F("InnerAd",n.vs,n.e)&&t(e,n.vs,n.e,"InnerAdOperateCarouselExtraInfo"))return!0;const o=r.find((e=>1===e.f&&2===e.w)),s=r.find((e=>2===e.f&&2===e.w));if(o&&s){if(1===n.f&&o.e-o.vs<64&&!r.some((e=>e.f>2))){const n=d(e,o.vs,o.e);if(n&&/(?:^ad_|_ad_|_ad$|^mod_ad)/.test(n))return!0}if(s.e-s.vs>3&&s.e-s.vs<64){const i=d(e,s.vs,s.e),f=d(e,o.vs,o.e);if(i&&f&&l.indexOf(i)>=0&&/\.\d+\.\d+$/.test(f))return!0;if(i&&null!==f&&/^[a-z0-9_]+$/.test(i)&&/(^ad_|_ad_|_ad$|^mod_ad|adfeed$)/.test(i)&&(""===f||/\.\d+\.\d+$/.test(f)||/^(?:ad_block_|mod_ad)/.test(f)))return!0;if(f&&/^(?:ad_block_\d+|mod_adfeed)$/.test(f)&&(F("AdFeed",n.vs,n.e)||F("InnerAd",n.vs,n.e)))return!0;if(1===n.f&&i&&null!==f&&/^[a-z0-9_]+$/i.test(i)&&F("AdFeed",n.vs,n.e)&&!r.some((e=>4===e.f&&2===e.w))&&t(e,n.vs,n.e,"type.googleapis.com/com.tencent.qqlive.protocol.pb.AdFeedInfo"))return!0}}return!(o&&o.e!==o.vs&&"outerPaster"!==d(e,o.vs,o.e)||!F("AdFeed",n.vs,n.e)&&!F("InnerAd",n.vs,n.e)||!function(e,n){return V(e,n).some((n=>J(e,n)))}(e,r))||(!!function(e,n){const t=V(e,n);return t.length>0&&t.every((n=>J(e,n)))}(e,r)||!(1!==n.f&&3!==n.f||!J(e,r)))}function z(e,n,t,r,o){if(r>48||!F(null,n,t))return null;const s=o||I(e,n,t);if(!s)return null;const i=new Map;for(let n=0;n<s.length;n++){const t=s[n];if(2!==t.w||t.e-t.vs<2||!F(null,t.vs,t.e))continue;const o=I(e,t.vs,t.e);if(!o||!o.length)continue;if(B(e,t,o)){i.set(t,u);continue}const l=z(e,t.vs,t.e,r+1,o);l&&i.set(t,P(t.f,l))}return S(e,n,t,s,i)}function D(e,n,r){const o=t(e,n,r,"personal_center_page");if(!x.length&&!o)return null;const s=I(e,n,r);if(!s)return null;if(F("teenager_popup_ctrl",n,r)){if(s.some((n=>{if(7!==n.f||2!==n.w)return!1;const t=I(e,n.vs,n.e),r=t&&t.find((e=>2===e.f&&2===e.w));return!!r&&"teenager_popup_ctrl"===d(e,r.vs,r.e)}))){const t=new Map;for(const e of s)1===e.f&&t.set(e,u);return S(e,n,r,s,t)}}if(o){const o=s.find((n=>5===n.f&&2===n.w&&t(e,n.vs,n.e,"personal_center_page")));if(o){const i=new Map;for(const n of s)2===n.w&&n!==o&&t(e,n.vs,n.e,"pb.AdFeed")&&i.set(n,u);const l=z(e,o.vs,o.e,1);if(l&&i.set(o,P(5,l)),i.size)return S(e,n,r,s,i)}}return z(e,n,r,0,s)}function H(e,n){const t=e[n];let r=t>>4;const o=15&t;return n++,15===r&&(r=e[n++]),U=n,[r,o]}function G(e,n){const t=H(e,n);let r;if(n=U,12===t[1])r=0;else if(0===t[1])r=e[n]<<24>>24,n+=1;else if(1===t[1])r=e[n]<<24>>16|e[n+1],n+=2;else if(2===t[1])r=0|g(e,n),n+=4;else{if(3!==t[1])throw new Error("jint");r=4294967296*g(e,n)+g(e,n+4),n+=8}return U=n,r}function Q(e,n,t,r){let o;switch(t){case 0:o=n+1;break;case 1:o=n+2;break;case 2:case 4:o=n+4;break;case 3:case 5:o=n+8;break;case 6:o=n+1+e[n];break;case 7:o=n+4+g(e,n);break;case 8:case 9:{const s=G(e,n)*(8===t?2:1);o=U;for(let n=0;n<s;n++){const n=H(e,o);o=Q(e,U,n[1],r)}break}case 10:for(o=n;;){const n=H(e,o);if(o=U,11===n[1])break;o=Q(e,o,n[1],r)}break;case 11:case 12:o=n;break;case 13:{H(e,n);const t=G(e,U);o=U+t;break}default:throw new Error("jtype")}if(o>r)throw new Error("jover");return o}function W(e,n,t){const r=[];let o=n;for(;o<t;){const n=H(e,o),s=U;if(11===n[1])throw new Error("jend");const i=Q(e,s,n[1],t);r.push({tag:n[0],t:n[1],s:o,vs:s,e:i}),o=i}return r}function K(e,n){return e<15?[e<<4|n]:[240|n,e]}function X(e,n){return 0===n?new Uint8Array(K(e,12)):n>=-128&&n<=127?new Uint8Array(K(e,0).concat([255&n])):n>=-32768&&n<=32767?new Uint8Array(K(e,1).concat([n>>8&255,255&n])):new Uint8Array(K(e,2).concat([n>>>24&255,n>>>16&255,n>>>8&255,255&n]))}function Y(e,n){return h([new Uint8Array(K(e,13).concat([0])),X(0,n.length),n])}function Z(e,n){return 6===n.t?d(e,n.vs+1,n.e):7===n.t?d(e,n.vs+4,n.e):null}function ee(e,n,t,r,o){const s=[];let i=n,l=!1;for(const n of r){if(!o.has(n))continue;s.push(e.subarray(i,n.s));const t=o.get(n);t!==u&&s.push(t),i=n.e,l=!0}return l?(s.push(e.subarray(i,t)),h(s)):null}function ne(e,n,t){const r=W(e,n,t),o=r.find((e=>9===e.tag)),s=o?Z(e,o):null;if(!s||!/^[0-9A-F]{32,}$/.test(s))return null;const i=new Map;for(const e of r)4===e.tag&&12!==e.t&&i.set(e,X(4,0)),6!==e.tag&&10!==e.tag||10!==e.t||i.set(e,u);return ee(e,n,t,r,i)}function te(e,n,t){const r=W(e,n,t),o=r.find((e=>1===e.tag&&8===e.t));if(!o)return null;const s=G(e,o.vs);let i=U;const l=[];let f=0;for(let n=0;n<s;n++){const n=i,r=H(e,i),o=U,s=Q(e,o,r[1],t),u=Z(e,{t:r[1],vs:o,e:s}),c=H(e,s),a=Q(e,U,c[1],t);"4_operator_info"===u?f++:l.push(e.subarray(n,a)),i=a}if(i!==o.e||!f)return null;const u=new Map;return u.set(o,h([new Uint8Array(K(1,8)),X(0,l.length)].concat(l))),ee(e,n,t,r,u)}function re(e,n,r){const o=W(e,n,r),s=o.find((e=>2===e.tag&&9===e.t));if(!s||G(e,s.vs)<=0||!t(e,s.vs,s.e,"livemsg"))return null;const i=new Map;return i.set(s,h([new Uint8Array(K(2,9)),X(0,0)])),ee(e,n,r,o,i)}function oe(e,n,r){const o=W(e,n,r),s=o.find((e=>1===e.tag&&10===e.t));if(!s||11!==e[s.e-1])return null;const i=W(e,s.vs,s.e-1),l=i.find((e=>1===e.tag&&13===e.t));if(!l)return null;H(e,l.vs);const f=G(e,U),u=U;if(u+f!==l.e)return null;const c=W(e,u,l.e).find((e=>0===e.tag&&9===e.t));if(!c||G(e,c.vs)<=0||!t(e,c.vs,c.e,"livemsg"))return null;const a=new Map;a.set(l,Y(1,h([new Uint8Array(K(0,9)),X(0,0)])));const d=new Map;return d.set(s,h([e.subarray(s.s,s.vs),ee(e,s.vs,s.e-1,i,a),new Uint8Array([11])])),ee(e,n,r,o,d)}function se(e,n,r){if(!t(e,n,r,"ad_splash")&&!t(e,n,r,"SpaServerData"))return null;const o=W(e,n,r),s=new Map;for(const n of o)(2===n.tag||3===n.tag||4===n.tag)&&9===n.t&&G(e,n.vs)>0&&s.set(n,h([new Uint8Array(K(n.tag,9)),X(0,0)]));return s.size?ee(e,n,r,o,s):null}function ie(e,n,t){const r=W(e,n,t),o=r.find((e=>1===e.tag&&(6===e.t||7===e.t)));if(!o)return null;const s=function(e,n){return 6===n.t?a(e,n.vs+1,n.e):7===n.t?a(e,n.vs+4,n.e):null}(e,o);if(!s)return null;let i;try{i=JSON.parse(s)}catch(e){return null}if(!i||"object"!=typeof i||!i.splashConfig)return null;const l=i.splashConfig;l.splashAdClose=!0,l.coldLaunchAdTotalTimeoutIntervalMS=0,l.hotLaunchAdTotalTimeoutIntervalMS=0,l.splashRealtimePollTimeout=0,l.hotSplashRealtimePollTimeout=0,l.splashPreloadTimeout=0,l.splashCpmMaxRetrytimes=0,l.splashRealtimePollMaxRetryTimes=0,l.splashPreloadRetryTimes=0,l.enableHotLaunchSplashAd=!1,l.isLandscapeHotStartSplashOpen=!1,l.enableNoCacheOnlineSelect=!1,l.isSupportOnlineSelectCPD=!1,l.isSupportMergeLongTermSplashAd=!1,l.disableLocalOrderSelection=!0,l.isQuicNetworkFrame=!1,l.splashQuicStrategy=0,i.richMediaConfig&&"object"==typeof i.richMediaConfig&&(i.richMediaConfig.splashRichAdTimeoutInterval=0),i.pendantAdConfig&&"object"==typeof i.pendantAdConfig&&(i.pendantAdConfig.openStatus=!1,i.pendantAdConfig.showTimesPerDay=0,i.pendantAdConfig.openPage=[]),i.feedAdConfig&&"object"==typeof i.feedAdConfig&&(i.feedAdConfig.enableFilterCachedFeedsAd=!0),i.insideVideoAdConfig&&"object"==typeof i.insideVideoAdConfig&&(i.insideVideoAdConfig.enableVideoCache=!1,i.insideVideoAdConfig.maxVideoCacheCount=0,i.insideVideoAdConfig.maxRewardAdCacheCount=0),i.wvpConfig&&"object"==typeof i.wvpConfig&&(i.wvpConfig.enableLandingPagePreload=!1);const f=new Map;return f.set(o,function(e,n){if(n.length<256)return h([new Uint8Array(K(e,6).concat([n.length])),n]);const t=new Uint8Array(K(e,7).concat([0,0,0,0]));return v(t,t.length-4,n.length),h([t,n])}(1,c(JSON.stringify(i)))),ee(e,n,t,r,f)}function le(e){let n;try{n=JSON.parse(e)}catch(e){return null}const t=n&&n.quic;return!t||"object"!=typeof t||!1===t.enabled&&!1===t.allPbReqEnabled&&!1===t.allJceReqEnabled?null:(t.enabled=!1,t.allPbReqEnabled=!1,t.allJceReqEnabled=!1,JSON.stringify(n))}const fe={ios_nx_netframework_compatible:le,ios_nx_netframework_compatible_bbtf:le,network_resolve_config:function(e){let n;try{n=JSON.parse(e)}catch(e){return null}return!n||"object"!=typeof n||Array.isArray(n)||!1===n.enablePreResolve&&!1===n.enableNac&&!1===n.enableHdns?null:(n.enablePreResolve=!1,n.enableNac=!1,n.enableHdns=!1,JSON.stringify(n))}};try{let e=null;if("i.video.qq.com"===r)e=function(e){let n=e,r=!1;if(31===n[0]&&139===n[1]&&(n=C(n),r=!0),n.length<16||9!==n[0]||48!==n[1])return null;const o=g(n,4),s=16+(n[8]<<8|n[9]);if(o!==n.length||s>o||o-s<48)return null;const i=Math.min(o,s+260);if(t(n,s,i,"pb.PBChannelListResponse")||t(n,s,i,"pb.GetTabListRsp"))return null;L(n,s,o);const l=D(n,s,o);if(!l)return null;const f=h([n.subarray(0,s),l]);return v(f,4,f.length),r?q(f):f}(n);else if("iacc.qq.com"===r)e=function(e){const n=e.length;if(n<100||19!==e[0]||g(e,1)!==n||3!==e[n-1])return null;const t=e[8]<<16|e[9]<<8|e[10],r=129513===t?ie:89738===t?ne:126577===t?te:129278===t||130273===t?re:129196===t?oe:129279===t?se:null;if(!r)return null;const o=p(e,[31,139,8],60,Math.min(n,140));if(o<4)return null;const s=C(e.subarray(o,n-1)),i=s.length;if(g(e,o-4)!==i||i<18||38!==s[0]||g(s,1)!==i||40!==s[i-1])return null;const l=W(s,16,i-1).find((e=>1===e.tag&&13===e.t));if(!l)return null;H(s,l.vs);const f=G(s,U),u=U;if(u+f!==l.e)return null;const c=r(s,u,u+f);if(!c)return null;const a=h([s.subarray(0,l.s),Y(1,c),s.subarray(l.e,i)]);v(a,1,a.length);const d=e.slice(0,o);v(d,o-4,a.length);const y=h([d,q(a),new Uint8Array([3])]);return v(y,1,y.length),y}(n);else if("bypass.video.qq.com"===r)e=function(e){let n=e,t=!1;if(31===n[0]&&139===n[1]&&(n=C(n),t=!0),n.length<48||10!==n[0])return null;L(n,0,n.length);const r=D(n,0,n.length);return r?t?q(r):r:null}(n);else if("config.ab.qq.com"===r){const r="undefined"!=typeof $request&&$request&&$request.headers||{};let o="";for(const e of Object.keys(r))if("user-agent"===e.toLowerCase()){o=String(r[e]||"");break}o&&!/live4iphone|qqlive/i.test(o)||(e=function(e){let n=e,r=!1;if(31===n[0]&&139===n[1]&&(n=C(n),r=!0),!t(n,0,n.length,"ios_nx_netframework_compatible")&&!t(n,0,n.length,"network_resolve_config"))return null;const o=I(n,0,n.length);if(!o)return null;const s=new Map;for(const e of o){if(3!==e.f||2!==e.w)continue;if(!t(n,e.vs,e.e,"ios_nx_netframework_compatible")&&!t(n,e.vs,e.e,"network_resolve_config"))continue;const r=I(n,e.vs,e.e),o=r&&r.find((e=>1===e.f&&2===e.w)),i=r&&r.find((e=>2===e.f&&2===e.w)),l=o&&i?d(n,o.vs,o.e):null;if(!l||!Object.prototype.hasOwnProperty.call(fe,l))continue;const f=I(n,i.vs,i.e),u=f&&f.find((e=>1===e.f&&2===e.w));if(!u)continue;const h=a(n,u.vs,u.e),p=h?fe[l](h):null;if(!p)continue;const g=new Map;g.set(u,P(1,c(p)));const v=new Map;v.set(i,P(2,S(n,i.vs,i.e,f,g))),s.set(e,P(3,S(n,e.vs,e.e,r,v)))}const i=S(n,0,n.length,o,s);return i?r?q(i):i:null}(n))}if(!e)return void $done({});$done("undefined"!=typeof $task?{bodyBytes:(ue=e,ue.buffer.slice(ue.byteOffset,ue.byteLength+ue.byteOffset))}:{body:e})}catch(e){$done({})}var ue})();
+/* Txvideoad.ipad.js v1.6 */
+(() => {
+if (typeof $response === "undefined" || !$response) { $done({}); return; }
+const _raw0 = $response.bodyBytes !== undefined ? $response.bodyBytes : $response.body;
+if (!_raw0) { $done({}); return; }
+const _b0 = _raw0 instanceof Uint8Array ? _raw0 : (_raw0 instanceof ArrayBuffer ? new Uint8Array(_raw0) : (ArrayBuffer.isView(_raw0) ? new Uint8Array(_raw0.buffer, _raw0.byteOffset, _raw0.byteLength) : null));
+if (!_b0 || _b0.length < 100) { $done({}); return; }
+function _hasAscii(b, s, e, str) {
+const c0 = str.charCodeAt(0), m = str.length, lim = e - m;
+if (lim < s) return false;
+let i = s;
+outer: while ((i = b.indexOf(c0, i)) >= 0 && i <= lim) {
+for (let j = 1; j < m; j++) if (b[i + j] !== str.charCodeAt(j)) { i++; continue outer; }
+return true;
+}
+return false;
+}
+const _url = (typeof $request !== "undefined" && $request && $request.url) || "";
+const _host = (_url.split("/")[2] || "").split(":")[0];
+if (_host === "i.video.qq.com") {
+if (_b0[0] === 0x09 && _b0[1] === 0x30) {
+if (_b0.length < 4500) { $done({}); return; }
+const _hl = (_b0[8] << 8) | _b0[9], _hs = 16 + _hl;
+if (_b0.length - _hs < 64) { $done({}); return; }
+const _he = Math.min(_b0.length, _hs + 260);
+if (_hasAscii(_b0, _hs, _he, "pb.GetTabListRsp") || _hasAscii(_b0, _hs, _he, "pb.PBChannelListResponse")) {
+$done({}); return;
+}
+if (
+!_hasAscii(_b0, _hs, _b0.length, "Ad") &&
+!_hasAscii(_b0, _hs, _b0.length, "VIPActivityEntry") &&
+!_hasAscii(_b0, _hs, _b0.length, "mod_trailer_ad") &&
+!_hasAscii(_b0, _hs, _b0.length, "mod_recommend_ad") &&
+!_hasAscii(_b0, _hs, _b0.length, "personal_center_page") &&
+!_hasAscii(_b0, _hs, _b0.length, "ad_block_") &&
+!_hasAscii(_b0, _hs, _b0.length, "mod_ad")
+) {
+$done({}); return;
+}
+} else if (_b0[0] !== 0x1f || _b0[1] !== 0x8b) {
+$done({}); return;
+}
+} else if (_host === "iacc.qq.com") {
+if (_b0[0] !== 0x13 || _b0[_b0.length - 1] !== 0x03) { $done({}); return; }
+const _cmd = (_b0[8] << 16) | (_b0[9] << 8) | _b0[10];
+if (_cmd !== 129196 && _cmd !== 129513 && _cmd !== 129279) {
+$done({}); return;
+}
+} else if (_host === "bypass.video.qq.com") {
+if (_b0[0] !== 0x1f && _b0[0] !== 0x0a) { $done({}); return; }
+} else {
+$done({}); return;
+}
+const _argRaw = typeof $argument === "string" ? $argument : "";
+const ENABLE_DROP_MORE = !/(?:^|&)drop_more=(?:0|false)(?:&|$)/.test(_argRaw);
+const AD_ANY = [
+"AdResponseInfo",
+"InnerAdPromotionEventList",
+"InnerAdCommonPromotionEventActivityList",
+"InnerAdItem",
+"InnerAdOperateCarouselExtraInfo",
+"LoadingConfig",
+"PreloadResourceInfo",
+"AdFeedInfo",
+"AdFocusPoster",
+"AdFeedVideoPoster",
+"AdFeedImagePoster",
+"VIPActivityEntry"
+];
+const DROP_MODULES = ENABLE_DROP_MORE ? ["user_center_more_function"] : [];
+const MARKERS = [
+"AdFeed",
+"AdFocusPoster",
+"AdResponseInfo",
+"InnerAd",
+"VIPActivityEntry",
+"LoadingConfig",
+"PreloadResourceInfo",
+"mod_trailer_ad",
+"mod_recommend_ad",
+"_ad",
+"adfeed",
+"ad_block_",
+"mod_ad"
+].concat(DROP_MODULES);
+const DROP = {};
+function utf8(s) {
+const n = s.length, out = new Uint8Array(n * 3);
+let p = 0;
+for (let i = 0; i < n; i++) {
+let c = s.charCodeAt(i);
+if (c < 0x80) out[p++] = c;
+else if (c < 0x800) { out[p++] = 0xc0 | (c >> 6); out[p++] = 0x80 | (c & 63); }
+else if (c >= 0xd800 && c <= 0xdbff && i + 1 < n) {
+const c2 = s.charCodeAt(i + 1);
+if (c2 >= 0xdc00 && c2 <= 0xdfff) {
+c = 0x10000 + (((c & 0x3ff) << 10) | (c2 & 0x3ff)); i++;
+out[p++] = 0xf0 | (c >> 18); out[p++] = 0x80 | ((c >> 12) & 63); out[p++] = 0x80 | ((c >> 6) & 63); out[p++] = 0x80 | (c & 63);
+} else { out[p++] = 0xe0 | (c >> 12); out[p++] = 0x80 | ((c >> 6) & 63); out[p++] = 0x80 | (c & 63); }
+} else { out[p++] = 0xe0 | (c >> 12); out[p++] = 0x80 | ((c >> 6) & 63); out[p++] = 0x80 | (c & 63); }
+}
+return out.subarray(0, p);
+}
+function text(b, s, e) {
+const codes = [], chunks = [];
+let i = s;
+while (i < e) {
+const c0 = b[i++];
+if (c0 < 0x80) codes.push(c0);
+else if ((c0 & 0xe0) === 0xc0) {
+if (i >= e) return null;
+const c1 = b[i++]; if ((c1 & 0xc0) !== 0x80) return null;
+codes.push(((c0 & 0x1f) << 6) | (c1 & 0x3f));
+} else if ((c0 & 0xf0) === 0xe0) {
+if (i + 1 >= e) return null;
+const c1 = b[i++], c2 = b[i++]; if ((c1 & 0xc0) !== 0x80 || (c2 & 0xc0) !== 0x80) return null;
+codes.push(((c0 & 0x0f) << 12) | ((c1 & 0x3f) << 6) | (c2 & 0x3f));
+} else if ((c0 & 0xf8) === 0xf0) {
+if (i + 2 >= e) return null;
+const c1 = b[i++], c2 = b[i++], c3 = b[i++];
+if ((c1 & 0xc0) !== 0x80 || (c2 & 0xc0) !== 0x80 || (c3 & 0xc0) !== 0x80) return null;
+const cp = (((c0 & 0x07) << 18) | ((c1 & 0x3f) << 12) | ((c2 & 0x3f) << 6) | (c3 & 0x3f)) - 0x10000;
+codes.push(0xd800 | (cp >> 10), 0xdc00 | (cp & 0x3ff));
+} else return null;
+if (codes.length >= 2048) { chunks.push(String.fromCharCode.apply(null, codes)); codes.length = 0; }
+}
+if (codes.length) chunks.push(String.fromCharCode.apply(null, codes));
+return chunks.length === 1 ? chunks[0] : chunks.join("");
+}
+function ascii(b, s, e) {
+let r = "";
+for (let i = s; i < e; i++) { const c = b[i]; if (c < 32 || c > 126) return null; r += String.fromCharCode(c); }
+return r;
+}
+function concat(parts) {
+let n = 0;
+for (let i = 0; i < parts.length; i++) n += parts[i].length;
+const o = new Uint8Array(n);
+let k = 0;
+for (let i = 0; i < parts.length; i++) { o.set(parts[i], k); k += parts[i].length; }
+return o;
+}
+function find(h, n, s, e) {
+const f = n[0], m = n.length, lim = e - m;
+if (lim < s) return -1;
+let i = s;
+outer: while ((i = h.indexOf(f, i)) >= 0 && i <= lim) {
+for (let j = 1; j < m; j++) if (h[i + j] !== n[j]) { i++; continue outer; }
+return i;
+}
+return -1;
+}
+function u32(b, p) { return ((b[p] << 24) >>> 0) + (b[p + 1] << 16) + (b[p + 2] << 8) + b[p + 3]; }
+function put32(b, p, v) { b[p] = (v >>> 24) & 255; b[p + 1] = (v >>> 16) & 255; b[p + 2] = (v >>> 8) & 255; b[p + 3] = v & 255; }
+function toBuf(u) { return u.buffer.slice(u.byteOffset, u.byteLength + u.byteOffset); }
+const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
+const LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+const DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577];
+const DE = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+const CLO = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+function huff(len, n) {
+const count = new Uint16Array(16), offs = new Uint16Array(16), sym = new Uint16Array(n);
+for (let i = 0; i < n; i++) count[len[i]]++;
+count[0] = 0;
+for (let i = 1; i < 16; i++) offs[i] = offs[i - 1] + count[i - 1];
+for (let i = 0; i < n; i++) if (len[i]) sym[offs[len[i]]++] = i;
+const fast = new Uint16Array(512);
+let code = 0, idx = 0;
+for (let l = 1; l <= 9; l++) {
+const c = count[l];
+for (let k = 0; k < c; k++) {
+const s = sym[idx++];
+let rev = 0, tmp = code++;
+for (let b = 0; b < l; b++) { rev = (rev << 1) | (tmp & 1); tmp >>= 1; }
+const entry = (l << 11) | s;
+for (let fill = rev; fill < 512; fill += (1 << l)) fast[fill] = entry;
+}
+code <<= 1;
+}
+return { count: count, sym: sym, fast: fast };
+}
+function inflate(src, start) {
+let ip = start, bb = 0, bc = 0, op = 0, out = new Uint8Array(src.length * 4 + 4096);
+function room(n) {
+if (op + n <= out.length) return;
+let l = out.length * 2;
+while (l < op + n) l *= 2;
+const o = new Uint8Array(l); o.set(out.subarray(0, op)); out = o;
+}
+function bits(n) {
+while (bc < n) { if (ip >= src.length) throw new Error("eof"); bb |= src[ip++] << bc; bc += 8; }
+const v = bb & ((1 << n) - 1); bb >>>= n; bc -= n; return v;
+}
+function dec(h) {
+while (bc < 9 && ip < src.length) { bb |= src[ip++] << bc; bc += 8; }
+if (bc >= 9) { const e = h.fast[bb & 511]; if (e) { const l = e >>> 11; bb >>>= l; bc -= l; return e & 2047; } }
+let code = 0, first = 0, index = 0;
+for (let l = 1; l < 16; l++) {
+code |= bits(1);
+const c = h.count[l];
+if (code - c < first) return h.sym[index + (code - first)];
+index += c; first += c; first <<= 1; code <<= 1;
+}
+throw new Error("huff");
+}
+let fl = null, fd = null;
+for (;;) {
+const last = bits(1), type = bits(2);
+if (type === 0) {
+bb = 0; bc = 0;
+const n = src[ip] | (src[ip + 1] << 8); ip += 4;
+if (ip + n > src.length) throw new Error("stored");
+room(n); out.set(src.subarray(ip, ip + n), op); op += n; ip += n;
+} else if (type === 1 || type === 2) {
+let hl, hd;
+if (type === 1) {
+if (!fl) {
+const l = new Uint8Array(288);
+for (let i = 0; i < 288; i++) l[i] = i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8;
+fl = huff(l, 288); fd = huff(new Uint8Array(30).fill(5), 30);
+}
+hl = fl; hd = fd;
+} else {
+const nl = bits(5) + 257, nd = bits(5) + 1, nc = bits(4) + 4, cl = new Uint8Array(19);
+for (let i = 0; i < nc; i++) cl[CLO[i]] = bits(3);
+const ch = huff(cl, 19), ls = new Uint8Array(nl + nd);
+for (let i = 0; i < nl + nd;) {
+const s = dec(ch);
+if (s < 16) ls[i++] = s;
+else {
+let r, v = 0;
+if (s === 16) { v = ls[i - 1]; r = 3 + bits(2); }
+else if (s === 17) r = 3 + bits(3);
+else r = 11 + bits(7);
+while (r--) ls[i++] = v;
+}
+}
+hl = huff(ls.subarray(0, nl), nl); hd = huff(ls.subarray(nl), nd);
+}
+for (;;) {
+let s = dec(hl);
+if (s < 256) { room(1); out[op++] = s; }
+else if (s === 256) break;
+else {
+s -= 257;
+const len = LB[s] + bits(LE[s]), ds = dec(hd), dist = DB[ds] + bits(DE[ds]);
+room(len);
+if (dist >= len) { out.copyWithin(op, op - dist, op - dist + len); op += len; }
+else { for (let i = 0; i < len; i++, op++) out[op] = out[op - dist]; }
+}
+}
+} else throw new Error("type");
+if (last) break;
+}
+return { data: out.subarray(0, op), end: ip };
+}
+function gunzip(b) {
+if (b[0] !== 0x1f || b[1] !== 0x8b || b[2] !== 8) throw new Error("gz");
+const f = b[3]; let p = 10;
+if (f & 4) p += 2 + (b[p] | (b[p + 1] << 8));
+if (f & 8) { while (b[p]) p++; p++; }
+if (f & 16) { while (b[p]) p++; p++; }
+if (f & 2) p += 2;
+return inflate(b, p).data;
+}
+let CRC = null;
+function crc32(b) {
+if (!CRC) {
+CRC = new Uint32Array(256);
+for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; CRC[n] = c >>> 0; }
+}
+let c = 0xffffffff;
+for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8);
+return (c ^ 0xffffffff) >>> 0;
+}
+function gzip(d) {
+const blocks = Math.max(1, Math.ceil(d.length / 65535));
+const o = new Uint8Array(10 + blocks * 5 + d.length + 8);
+o.set([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 255]);
+let p = 10;
+for (let i = 0; i < blocks; i++) {
+const s = i * 65535, n = Math.min(65535, d.length - s);
+o[p++] = i === blocks - 1 ? 1 : 0;
+o[p++] = n & 255; o[p++] = n >> 8; o[p++] = ~n & 255; o[p++] = (~n >> 8) & 255;
+o.set(d.subarray(s, s + n), p); p += n;
+}
+const c = crc32(d), z = d.length >>> 0;
+o[p++] = c & 255; o[p++] = (c >>> 8) & 255; o[p++] = (c >>> 16) & 255; o[p++] = c >>> 24;
+o[p++] = z & 255; o[p++] = (z >>> 8) & 255; o[p++] = (z >>> 16) & 255; o[p++] = z >>> 24;
+return o;
+}
+let VP = 0;
+function rv(b, p, e) {
+let x = 0, m = 1, c;
+do { if (p >= e || m > 72057594037927936) return -1; c = b[p++]; x += (c & 127) * m; m *= 128; } while (c & 128);
+VP = p; return x;
+}
+function ev(v) {
+const a = [];
+while (v >= 128) { a.push((v % 128) | 128); v = Math.floor(v / 128); }
+a.push(v); return new Uint8Array(a);
+}
+function lenField(f, d) { return concat([ev(f * 8 + 2), ev(d.length), d]); }
+function parse(b, s, e) {
+const out = []; let p = s;
+while (p < e) {
+const ts = p, k = rv(b, p, e);
+if (k < 8) return null;
+p = VP;
+const f = k >>> 3, w = k & 7;
+if (w === 0) {
+const v = rv(b, p, e); if (v < 0) return null;
+out.push({ f: f, w: w, s: ts, vs: p, e: VP, v: v }); p = VP;
+} else if (w === 1 || w === 5) {
+const n = w === 1 ? 8 : 4; if (p + n > e) return null;
+out.push({ f: f, w: w, s: ts, vs: p, e: p + n }); p += n;
+} else if (w === 2) {
+const l = rv(b, p, e); if (l < 0) return null;
+p = VP; if (p + l > e) return null;
+out.push({ f: f, w: w, s: ts, vs: p, e: p + l }); p += l;
+} else return null;
+}
+return out;
+}
+function rebuild(b, s, e, fields, edits) {
+const parts = []; let last = s, changed = false;
+for (let i = 0; i < fields.length; i++) {
+const x = fields[i];
+if (!edits.has(x)) continue;
+const r = edits.get(x);
+parts.push(b.subarray(last, x.s));
+if (r !== DROP) parts.push(r);
+last = x.e; changed = true;
+}
+if (!changed) return null;
+parts.push(b.subarray(last, e));
+return concat(parts);
+}
+let MARK = {}, ALL = [], MARKER_BYTES = null;
+function isIdentChar(c) { return (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57) || c === 95; }
+function isIdentTail(c) { return (c >= 97 && c <= 122) || (c >= 65 && c <= 90) || (c >= 48 && c <= 57); }
+function indexMarkers(b, s, e) {
+if (!MARKER_BYTES) MARKER_BYTES = MARKERS.map(m => [m, utf8(m)]);
+MARK = {}; ALL = [];
+for (let k = 0; k < MARKER_BYTES.length; k++) {
+const m = MARKER_BYTES[k][0], nb = MARKER_BYTES[k][1], arr = [];
+if (m === "_ad") {
+for (let q = s + 2; (q = b.indexOf(0x64, q)) >= 0 && q < e; q++) {
+if (b[q - 2] !== 0x5f || b[q - 1] !== 0x61) continue;
+const p = q - 2, nxt = p + 3 < e ? b[p + 3] : 0;
+if (isIdentTail(nxt)) continue;
+if (p >= s + 3 && b[p - 3] === 0x69 && b[p - 2] === 0x73 && b[p - 1] === 0x74) continue;
+if (p >= s + 3 && b[p - 3] === 0x69 && b[p - 2] === 0x74 && b[p - 1] === 0x68) continue;
+if (nxt === 0x5f && p + 7 < e && b[p + 4] === 0x73 && b[p + 5] === 0x73 && b[p + 6] === 0x70) continue;
+let idStart = p;
+while (idStart > s && p - idStart < 48 && isIdentChar(b[idStart - 1])) idStart--;
+if (p - idStart >= 12 && _hasAscii(b, idStart, idStart + 12, "view_ad_ssp_")) continue;
+arr.push(p); ALL.push(p); q += 2;
+}
+} else {
+for (let p = s; (p = find(b, nb, p, e)) >= 0; p += nb.length) { arr.push(p); ALL.push(p); }
+}
+MARK[m] = arr;
+}
+if (ALL.length > 1) ALL.sort((x, y) => x - y);
+}
+function inRange(arr, s, e) {
+let lo = 0, hi = arr.length;
+while (lo < hi) { const mid = (lo + hi) >> 1; if (arr[mid] < s) lo = mid + 1; else hi = mid; }
+return lo < arr.length && arr[lo] < e;
+}
+function has(m, s, e) { return inRange(m ? MARK[m] || [] : ALL, s, e); }
+function anyName(b, s, e) {
+if (b[s] !== 0x0a) return null;
+const l = rv(b, s + 1, e);
+if (l < 21 || VP + l > e) return null;
+const p = VP;
+if (!_hasAscii(b, p, p + 20, "type.googleapis.com/")) return null;
+const t = ascii(b, p, p + l);
+return t ? t.slice(Math.max(t.lastIndexOf("."), t.lastIndexOf("/")) + 1) : null;
+}
+function kidsOf(b, recs, f) {
+const r = [];
+for (let i = 0; i < recs.length; i++) {
+const x = recs[i];
+if (x.f === f && x.w === 2) { const k = parse(b, x.vs, x.e); if (k) r.push(k); }
+}
+return r;
+}
+function blocksAt(b, kids) {
+let level = [kids];
+for (const f of [2, 5, 1]) {
+const next = [];
+for (const k of level) for (const c of kidsOf(b, k, f)) next.push(c);
+level = next; if (!level.length) break;
+}
+return level;
+}
+function wrapsAny(b, k) {
+if (anyName(b, k.vs, k.e)) return true;
+const w = parse(b, k.vs, k.e);
+return !!w && w.some(z => z.f === 2 && z.w === 2 && anyName(b, z.vs, z.e));
+}
+function adBlock(b, k) {
+return k.some(x =>
+x.w === 2 && (
+((x.f === 3 || x.f === 4) && AD_ANY.indexOf(anyName(b, x.vs, x.e)) >= 0) ||
+(x.f === 10 && has("AdFeed", x.vs, x.e) && wrapsAny(b, x))
+)
+);
+}
+function adAtPath(b, kids) { return blocksAt(b, kids).some(k => adBlock(b, k)); }
+function adOnlyAtPath(b, kids) {
+const l = blocksAt(b, kids);
+return l.length > 0 && l.every(k => adBlock(b, k));
+}
+function isAdElement(b, x, kids) {
+for (let i = 0; i < kids.length; i++) {
+const k = kids[i];
+if (k.w !== 2 || (k.f !== 1 && k.f !== 2 && k.f !== 10)) continue;
+if (k.f === 10 && has("AdFeed", k.vs, x.e) && wrapsAny(b, k)) return true;
+const t = anyName(b, k.vs, k.e);
+if (t) {
+if (AD_ANY.indexOf(t) >= 0) return true;
+if (x.f === 1 && k.f === 2 && t === "DetailSectionExtraInfo" && (_hasAscii(b, k.vs, k.e, "mod_trailer_ad") || _hasAscii(b, k.vs, k.e, "mod_recommend_ad"))) return true;
+}
+}
+if (x.f === 2 && has("VIPActivityEntry", x.vs, x.e)) {
+const f4 = kids.find(k => k.f === 4 && k.w === 2);
+if (f4 && ascii(b, f4.vs, f4.e) === "vip_bar_section") return true;
+}
+if (x.f === 1 && has("InnerAd", x.vs, x.e) && _hasAscii(b, x.vs, x.e, "InnerAdOperateCarouselExtraInfo")) return true;
+const f1 = kids.find(k => k.f === 1 && k.w === 2), f2 = kids.find(k => k.f === 2 && k.w === 2);
+if (f1 && f2) {
+if (x.f === 1 && f1.e - f1.vs < 64 && !kids.some(z => z.f > 2)) {
+const slotId = ascii(b, f1.vs, f1.e);
+if (slotId && /(?:^ad_|_ad_|_ad$|^mod_ad)/.test(slotId)) return true;
+}
+if (f2.e - f2.vs > 3 && f2.e - f2.vs < 64) {
+const t = ascii(b, f2.vs, f2.e), id = ascii(b, f1.vs, f1.e);
+if (t && id && DROP_MODULES.indexOf(t) >= 0 && /\.\d+\.\d+$/.test(id)) return true;
+if (t && id !== null && /^[a-z0-9_]+$/.test(t) && /(^ad_|_ad_|_ad$|^mod_ad|adfeed$)/.test(t) && (id === "" || /\.\d+\.\d+$/.test(id) || /^(?:ad_block_|mod_ad)/.test(id))) return true;
+if (id && /^(?:ad_block_\d+|mod_adfeed)$/.test(id) && (has("AdFeed", x.vs, x.e) || has("InnerAd", x.vs, x.e))) return true;
+if (x.f === 1 && t && id !== null && /^[a-z0-9_]+$/i.test(t) && has("AdFeed", x.vs, x.e) && !kids.some(z => z.f === 4 && z.w === 2) && _hasAscii(b, x.vs, x.e, "type.googleapis.com/com.tencent.qqlive.protocol.pb.AdFeedInfo")) return true;
+}
+}
+if ((!f1 || f1.e === f1.vs || ascii(b, f1.vs, f1.e) === "outerPaster") && (has("AdFeed", x.vs, x.e) || has("InnerAd", x.vs, x.e)) && adAtPath(b, kids)) return true;
+if (adOnlyAtPath(b, kids)) return true;
+if ((x.f === 1 || x.f === 3) && adBlock(b, kids)) return true;
+return false;
+}
+function clean(b, s, e, depth, preFs) {
+if (depth > 48 || !has(null, s, e)) return null;
+const fs = preFs || parse(b, s, e);
+if (!fs) return null;
+const edits = new Map();
+for (let i = 0; i < fs.length; i++) {
+const x = fs[i];
+if (x.w !== 2 || x.e - x.vs < 2 || !has(null, x.vs, x.e)) continue;
+const kids = parse(b, x.vs, x.e);
+if (!kids || !kids.length) continue;
+if (isAdElement(b, x, kids)) { edits.set(x, DROP); continue; }
+const r = clean(b, x.vs, x.e, depth + 1, kids);
+if (r) edits.set(x, lenField(x.f, r));
+}
+return rebuild(b, s, e, fs, edits);
+}
+function transform(b, s, e) {
+const hasPc = _hasAscii(b, s, e, "personal_center_page");
+if (!ALL.length && !hasPc) return null;
+const top = parse(b, s, e);
+if (!top) return null;
+if (hasPc) {
+const f5 = top.find(x => x.f === 5 && x.w === 2 && _hasAscii(b, x.vs, x.e, "personal_center_page"));
+if (f5) {
+const edits = new Map();
+for (const x of top) if (x.w === 2 && x !== f5 && _hasAscii(b, x.vs, x.e, "pb.AdFeed")) edits.set(x, DROP);
+const cf5 = clean(b, f5.vs, f5.e, 1);
+if (cf5) edits.set(f5, lenField(5, cf5));
+if (edits.size) return rebuild(b, s, e, top, edits);
+}
+}
+return clean(b, s, e, 0, top);
+}
+function onTrpcResponse(raw) {
+let u8 = raw, gz = false;
+if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+if (u8.length < 16 || u8[0] !== 0x09 || u8[1] !== 0x30) return null;
+const total = u32(u8, 4), hl = (u8[8] << 8) | u8[9], he = 16 + hl;
+if (total !== u8.length || he > total || total - he < 64) return null;
+const headEnd = Math.min(total, he + 260);
+if (_hasAscii(u8, he, headEnd, "pb.PBChannelListResponse") || _hasAscii(u8, he, headEnd, "pb.GetTabListRsp")) return null;
+indexMarkers(u8, he, total);
+const body = transform(u8, he, total);
+if (!body) return null;
+const out = concat([u8.subarray(0, he), body]);
+put32(out, 4, out.length);
+return gz ? gzip(out) : out;
+}
+function onRawPbResponse(raw) {
+let u8 = raw, gz = false;
+if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+if (u8.length < 64 || u8[0] !== 0x0a) return null;
+indexMarkers(u8, 0, u8.length);
+const body = transform(u8, 0, u8.length);
+if (!body) return null;
+return gz ? gzip(body) : body;
+}
+function jHead(b, p) {
+const c = b[p]; let tag = c >> 4; const t = c & 15; p++;
+if (tag === 15) tag = b[p++];
+VP = p; return [tag, t];
+}
+function jInt(b, p) {
+const h = jHead(b, p); p = VP; let v;
+if (h[1] === 12) v = 0;
+else if (h[1] === 0) { v = (b[p] << 24) >> 24; p += 1; }
+else if (h[1] === 1) { v = ((b[p] << 24) >> 16) | b[p + 1]; p += 2; }
+else if (h[1] === 2) { v = u32(b, p) | 0; p += 4; }
+else if (h[1] === 3) { v = u32(b, p) * 4294967296 + u32(b, p + 4); p += 8; }
+else throw new Error("jint");
+VP = p; return v;
+}
+function jSkip(b, p, t, e) {
+let q;
+switch (t) {
+case 0: q = p + 1; break;
+case 1: q = p + 2; break;
+case 2: case 4: q = p + 4; break;
+case 3: case 5: q = p + 8; break;
+case 6: q = p + 1 + b[p]; break;
+case 7: q = p + 4 + u32(b, p); break;
+case 8: case 9: {
+const n = jInt(b, p) * (t === 8 ? 2 : 1); q = VP;
+for (let i = 0; i < n; i++) { const h = jHead(b, q); q = jSkip(b, VP, h[1], e); }
+break;
+}
+case 10: {
+q = p;
+for (;;) { const h = jHead(b, q); q = VP; if (h[1] === 11) break; q = jSkip(b, q, h[1], e); }
+break;
+}
+case 11: case 12: q = p; break;
+case 13: { jHead(b, p); const n = jInt(b, VP); q = VP + n; break; }
+default: throw new Error("jtype");
+}
+if (q > e) throw new Error("jover");
+return q;
+}
+function jFields(b, s, e) {
+const out = []; let p = s;
+while (p < e) {
+const h = jHead(b, p), vs = VP;
+if (h[1] === 11) throw new Error("jend");
+const q = jSkip(b, vs, h[1], e);
+out.push({ tag: h[0], t: h[1], s: p, vs: vs, e: q }); p = q;
+}
+return out;
+}
+function jHeadEnc(tag, t) { return tag < 15 ? [(tag << 4) | t] : [0xf0 | t, tag]; }
+function jIntEnc(tag, v) {
+if (v === 0) return new Uint8Array(jHeadEnc(tag, 12));
+if (v >= -128 && v <= 127) return new Uint8Array(jHeadEnc(tag, 0).concat([v & 255]));
+if (v >= -32768 && v <= 32767) return new Uint8Array(jHeadEnc(tag, 1).concat([(v >> 8) & 255, v & 255]));
+return new Uint8Array(jHeadEnc(tag, 2).concat([(v >>> 24) & 255, (v >>> 16) & 255, (v >>> 8) & 255, v & 255]));
+}
+function jStrEnc(tag, d) {
+if (d.length < 256) return concat([new Uint8Array(jHeadEnc(tag, 6).concat([d.length])), d]);
+const h = new Uint8Array(jHeadEnc(tag, 7).concat([0, 0, 0, 0]));
+put32(h, h.length - 4, d.length);
+return concat([h, d]);
+}
+function jSimpleList(tag, d) { return concat([new Uint8Array(jHeadEnc(tag, 13).concat([0])), jIntEnc(0, d.length), d]); }
+function jUtf8Str(b, x) { return x.t === 6 ? text(b, x.vs + 1, x.e) : (x.t === 7 ? text(b, x.vs + 4, x.e) : null); }
+function jRebuild(b, s, e, fields, edits) {
+const parts = []; let last = s, changed = false;
+for (const x of fields) {
+if (!edits.has(x)) continue;
+parts.push(b.subarray(last, x.s));
+const r = edits.get(x); if (r !== DROP) parts.push(r);
+last = x.e; changed = true;
+}
+if (!changed) return null;
+parts.push(b.subarray(last, e));
+return concat(parts);
+}
+function fixPauseAd(b, s, e) {
+const fs = jFields(b, s, e), edits = new Map();
+const w = fs.find(x => x.tag === 1 && x.t === 10 && b[x.e - 1] === 0x0b);
+if (w) {
+const ws = jFields(b, w.vs, w.e - 1), l = ws.find(x => x.tag === 1 && x.t === 13);
+if (l) {
+jHead(b, l.vs); const n = jInt(b, VP), ds = VP;
+if (ds + n === l.e && n > 0 && (_hasAscii(b, ds, l.e, "livemsg") || _hasAscii(b, ds, l.e, "ad_pause") || _hasAscii(b, ds, l.e, "pgdt"))) {
+const we = new Map();
+const c0 = ws.find(x => x.tag === 0 && (x.t === 0 || x.t === 1 || x.t === 2));
+if (c0) we.set(c0, jIntEnc(0, 0));
+let inner = null;
+try { inner = jFields(b, ds, l.e); } catch (err) { inner = null; }
+const list = inner && inner.find(x => x.tag === 0 && x.t === 9);
+if (list && jInt(b, list.vs) > 0) {
+we.set(l, jSimpleList(1, concat([new Uint8Array(jHeadEnc(0, 9)), jIntEnc(0, 0)])));
+} else {
+we.set(l, jSimpleList(1, new Uint8Array(0)));
+}
+edits.set(w, concat([b.subarray(w.s, w.vs), jRebuild(b, w.vs, w.e - 1, ws, we), new Uint8Array([0x0b])]));
+}
+}
+}
+const f8 = fs.find(x => x.tag === 8 && x.t === 10 && b[x.e - 1] === 0x0b);
+if (f8 && _hasAscii(b, f8.vs, f8.e, '"aid"')) {
+const f8s = jFields(b, f8.vs, f8.e - 1), ordList = f8s.find(x => x.tag === 0 && x.t === 9);
+if (ordList && jInt(b, ordList.vs) > 0) {
+const e8 = new Map(); e8.set(ordList, concat([new Uint8Array(jHeadEnc(0, 9)), jIntEnc(0, 0)]));
+edits.set(f8, concat([b.subarray(f8.s, f8.vs), jRebuild(b, f8.vs, f8.e - 1, f8s, e8), new Uint8Array([0x0b])]));
+}
+}
+return edits.size ? jRebuild(b, s, e, fs, edits) : null;
+}
+function fixSplash(b, s, e) {
+if (!_hasAscii(b, s, e, "ad_splash") && !_hasAscii(b, s, e, "SpaServerData")) return null;
+const fs = jFields(b, s, e), edits = new Map();
+for (const x of fs) if ((x.tag === 2 || x.tag === 3 || x.tag === 4) && x.t === 9 && jInt(b, x.vs) > 0) edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
+return edits.size ? jRebuild(b, s, e, fs, edits) : null;
+}
+function fixAdSdkConfig(b, s, e) {
+const fs = jFields(b, s, e), jf = fs.find(x => x.tag === 1 && (x.t === 6 || x.t === 7));
+if (!jf) return null;
+const js = jUtf8Str(b, jf); if (!js) return null;
+let o; try { o = JSON.parse(js); } catch (err) { return null; }
+if (!o || typeof o !== "object" || !o.splashConfig) return null;
+const sp = o.splashConfig;
+sp.splashAdClose = true;
+sp.coldLaunchAdTotalTimeoutIntervalMS = 0;
+sp.hotLaunchAdTotalTimeoutIntervalMS = 0;
+sp.splashRealtimePollTimeout = 0;
+sp.hotSplashRealtimePollTimeout = 0;
+sp.splashPreloadTimeout = 0;
+sp.splashCpmMaxRetrytimes = 0;
+sp.splashRealtimePollMaxRetryTimes = 0;
+sp.splashPreloadRetryTimes = 0;
+sp.enableHotLaunchSplashAd = false;
+sp.isLandscapeHotStartSplashOpen = false;
+sp.enableNoCacheOnlineSelect = false;
+sp.isSupportOnlineSelectCPD = false;
+sp.isSupportMergeLongTermSplashAd = false;
+sp.disableLocalOrderSelection = true;
+sp.isQuicNetworkFrame = false;
+sp.splashQuicStrategy = 0;
+if (o.richMediaConfig && typeof o.richMediaConfig === "object") o.richMediaConfig.splashRichAdTimeoutInterval = 0;
+if (o.pendantAdConfig && typeof o.pendantAdConfig === "object") { o.pendantAdConfig.openStatus = false; o.pendantAdConfig.showTimesPerDay = 0; o.pendantAdConfig.openPage = []; }
+if (o.feedAdConfig && typeof o.feedAdConfig === "object") o.feedAdConfig.enableFilterCachedFeedsAd = true;
+if (o.insideVideoAdConfig && typeof o.insideVideoAdConfig === "object") { o.insideVideoAdConfig.enableVideoCache = false; o.insideVideoAdConfig.maxVideoCacheCount = 0; o.insideVideoAdConfig.maxRewardAdCacheCount = 0; }
+if (o.wvpConfig && typeof o.wvpConfig === "object") o.wvpConfig.enableLandingPagePreload = false;
+const edits = new Map(); edits.set(jf, jStrEnc(1, utf8(JSON.stringify(o))));
+return jRebuild(b, s, e, fs, edits);
+}
+function onJce(b) {
+const n = b.length;
+if (n < 100 || b[0] !== 0x13 || u32(b, 1) !== n || b[n - 1] !== 0x03) return null;
+const cmd = (b[8] << 16) | (b[9] << 8) | b[10];
+const fix =
+cmd === 129196 ? fixPauseAd :
+cmd === 129513 ? fixAdSdkConfig :
+cmd === 129279 ? fixSplash : null;
+if (!fix) return null;
+const gz = find(b, [0x1f, 0x8b, 0x08], 60, Math.min(n, 140));
+if (gz < 4) return null;
+const inner = gunzip(b.subarray(gz, n - 1)), m = inner.length;
+if (u32(b, gz - 4) !== m || m < 18 || inner[0] !== 0x26 || u32(inner, 1) !== m || inner[m - 1] !== 0x28) return null;
+const top = jFields(inner, 16, m - 1), body = top.find(x => x.tag === 1 && x.t === 13);
+if (!body) return null;
+jHead(inner, body.vs); const bl = jInt(inner, VP), bs = VP;
+if (bs + bl !== body.e) return null;
+const nb = fix(inner, bs, bs + bl); if (!nb) return null;
+const ni = concat([inner.subarray(0, body.s), jSimpleList(1, nb), inner.subarray(body.e, m)]);
+put32(ni, 1, ni.length);
+const head = b.slice(0, gz); put32(head, gz - 4, ni.length);
+const out = concat([head, gzip(ni), new Uint8Array([0x03])]);
+put32(out, 1, out.length);
+return out;
+}
+try {
+let r = null;
+if (_host === "i.video.qq.com") r = onTrpcResponse(_b0);
+else if (_host === "iacc.qq.com") r = onJce(_b0);
+else if (_host === "bypass.video.qq.com") r = onRawPbResponse(_b0);
+if (!r) { $done({}); return; }
+$done(typeof $task !== "undefined" ? { bodyBytes: toBuf(r) } : { body: r });
+} catch (e) {
+$done({});
+}
+})();
