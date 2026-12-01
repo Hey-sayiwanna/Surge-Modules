@@ -1,20 +1,56 @@
 #!name=腾讯视频 HD 去广告（iPad 极速专享版）
-#!desc=专为 iPad 腾讯视频 HD (QQLiveHD) 定制优化（v1.5）：根治「精选二创/每集战力表」异步插槽广告（adService/getAdDetail 本地 10404 短路 + DetailSectionExtraInfo 触发器剥离 + 响应兜底全删）、移除播放页 VIP 横幅促销条、入口零分配门控与脚本极速精简大幅压缩冷启动 JSC 队列等待与底栏白屏窗口。手机端请继续使用原版模块。
-#!arguments=fast_mock:1,drop_more:1
-#!arguments-desc=fast_mock: 是否对纯广告/弹窗请求启用本地 0ms 极速短路（1=开启本地 10404 短路避免挂起与白屏，0=回退改名转发模式）\ndrop_more: 是否隐藏个人中心底部“更多功能”区域（1=隐藏，0=保留）
+#!desc=专为 iPad 腾讯视频 HD (QQLiveHD) 极速定制（v1.6）：彻底移除 i.video.qq.com 请求级脚本阻塞与 config.ab 冗余拦截，根治冷启动底栏白屏；遵循 VIP 极简提速原则跳过前贴片无效拆包，仅精准净化暂停广告、开屏超时与页面/二创广告；内置腾讯视频 API 与流媒体直连免 DNS 快速通道。手机端请使用 iOS 版模块。
+#!arguments=drop_more:1
+#!arguments-desc=drop_more: 是否隐藏个人中心底部“更多功能”区域（1=隐藏，0=保留）
 
 [Rule]
-DOMAIN,iacc.stgw.qq.com,REJECT
-DOMAIN,tacc.video.qq.com,REJECT
-DOMAIN,v6-accvideo.wns.qq.com,REJECT
-DOMAIN,accvideo.wns.qq.com,REJECT
-DOMAIN,disp-qryapi.3g.qq.com,REJECT
+# 私有旁路调度与日志实锤超时黑洞域名：使用 REJECT-NO-DROP 立即复位连接（0ms），防止升级为 REJECT-DROP 造成客户端 10 秒挂起等待
+DOMAIN,iacc.stgw.qq.com,REJECT-NO-DROP
+DOMAIN,tacc.video.qq.com,REJECT-NO-DROP
+DOMAIN,v6-accvideo.wns.qq.com,REJECT-NO-DROP
+DOMAIN,accvideo.wns.qq.com,REJECT-NO-DROP
+DOMAIN,disp-qryapi.3g.qq.com,REJECT-NO-DROP
+DOMAIN,omgid.qq.com,REJECT-NO-DROP
+DOMAIN,apd-pcdnvodstat.teg.tencent-cloud.net,REJECT-NO-DROP
+DOMAIN,iacc.rec.qq.com,REJECT-NO-DROP
+DOMAIN,trace.inlong.qq.com,REJECT-NO-DROP
+# 腾讯视频核心接口、鉴权起播与流媒体 CDN 免 DNS 直连快速通道（跳过 GEOIP CN 同步解析锁，消除并发排队）
+DOMAIN,i.video.qq.com,DIRECT
+DOMAIN,iacc.qq.com,DIRECT
+DOMAIN,bypass.video.qq.com,DIRECT
+DOMAIN,svv.video.qq.com,DIRECT
+DOMAIN,vv.video.qq.com,DIRECT
+DOMAIN,vv6.video.qq.com,DIRECT
+DOMAIN,h5vv.video.qq.com,DIRECT
+DOMAIN,defaultts.tc.qq.com,DIRECT
+DOMAIN,ltscsy.qq.com,DIRECT
+DOMAIN,rdelivery.qq.com,DIRECT
+DOMAIN,config.ab.qq.com,DIRECT
+DOMAIN,vip.video.qq.com,DIRECT
+DOMAIN,film.video.qq.com,DIRECT
+DOMAIN,v.qq.com,DIRECT
+DOMAIN,dm.video.qq.com,DIRECT
+DOMAIN,tab.video.qq.com,DIRECT
+DOMAIN,tv6.video.qq.com,DIRECT
+DOMAIN,tv6.ott.video.qq.com,DIRECT
+DOMAIN,vv6.play.ott.video.qq.com,DIRECT
+DOMAIN,playproxy.video.qq.com,DIRECT
+DOMAIN,persist-conn.video.qq.com,DIRECT
+DOMAIN,cache.wuji.qq.com,DIRECT
+DOMAIN,api.wuji.qq.com,DIRECT
+DOMAIN,vmall.gtimg.com,DIRECT
+DOMAIN,vpic.cms.qq.com,DIRECT
+DOMAIN,beacon.cdn.qq.com,DIRECT
+DOMAIN,galileotelemetry.tencent.com,DIRECT
+
+[Map Local]
+# 暂停/贴片广告 HTTP 直连兜底域名本地 0ms 返回空 JSON，无需唤醒 JS 引擎
+^https?:\/\/[^\/]+\.l\.qq\.com\/ data-type=text data="{}" status-code=200 header="Content-Type:application/json"
 
 [Script]
-TxVideoHD-tRPC-Req = type=http-request,pattern=^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=1048576,timeout=5,argument="fast_mock={{fast_mock}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad-req.ipad.js?v=20261201ipad7,script-update-interval=86400
-TxVideoHD-Binary-Resp = type=http-response,pattern=^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|bypass\.video\.qq\.com\/[^?]*|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=4194304,timeout=8,argument="drop_more={{drop_more}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.ipad.js?v=20261201ipad7,script-update-interval=86400
+TxVideoHD-Binary-Resp = type=http-response,pattern=^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|bypass\.video\.qq\.com\/[^?]*)(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=4194304,timeout=8,argument="drop_more={{drop_more}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.ipad.js?v=20261201ipad8,script-update-interval=86400
 
 [MITM]
-hostname = %APPEND% i.video.qq.com,iacc.qq.com,bypass.video.qq.com
+hostname = %APPEND% i.video.qq.com,iacc.qq.com,bypass.video.qq.com,*.l.qq.com
 h2 = true
 auto-quic-block = true

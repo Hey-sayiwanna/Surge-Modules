@@ -37,6 +37,11 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoH
 
 ## 三、更新日志
 
+### v1.6.0 · 2026-12-01
+
+- 根治冷启动底栏白屏复发并大幅提速起播：彻底移除 iPad 端 `i.video.qq.com` 请求级脚本拦截与 `config.ab.qq.com` 冗余规则，消除发包前跨进程排队等待；按会员免前贴片原则跳过起播贴片无效拆包，并为接口与视频流 CDN 建立免 DNS 直连快速通道、秒断超时黑洞域名。
+- 修复 iPad HD（9.04.90）视频暂停广告残留：适配新版 `iacc.qq.com` 暂停广告单体结构与预载订单列表双重清空，配合 `*.l.qq.com` 本地空响应兜底彻底清除暂停广告。
+
 ### v1.5.0 · 2026-12-01
 
 - 新增详情页「精选二创」异步广告根治，同时移除播放窗下方会员黄金促销横幅。
@@ -80,7 +85,7 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoH
 | `TencentVideoAdBlock.sgmodule` | iOS 端（iPhone）Surge 模块安装入口 |
 | `Txvideoad.surge.js` | iOS 端核心去广告脚本 |
 | `TencentVideoHD-iPad.sgmodule` | iPad 端（腾讯视频 HD）Surge 模块安装入口 |
-| `Txvideoad-req.ipad.js` | iPad 端请求级本地极速短路脚本 |
+| `Txvideoad-req.ipad.js` | iPad 端旧版兼容空置占位文件（v1.6 起已移除请求级拦截） |
 | `Txvideoad.ipad.js` | iPad 端二进制响应净化与冷启动提速脚本 |
 
 
