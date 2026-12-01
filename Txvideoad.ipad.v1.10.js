@@ -1,4 +1,4 @@
-/* Txvideoad.ipad.js v1.6 */
+/* Txvideoad.ipad.v1.10.js（开屏：本地/缓存广告仍全部禁用，但恢复开屏的实时拉取请求，让启动画面等它，挡住底栏加载） */
 (() => {
 if (typeof $response === "undefined" || !$response) { $done({}); return; }
 const _raw0 = $response.bodyBytes !== undefined ? $response.bodyBytes : $response.body;
@@ -630,10 +630,10 @@ const js = jUtf8Str(b, jf); if (!js) return null;
 let o; try { o = JSON.parse(js); } catch (err) { return null; }
 if (!o || typeof o !== "object" || !o.splashConfig) return null;
 const sp = o.splashConfig;
-sp.splashAdClose = true;
-sp.coldLaunchAdTotalTimeoutIntervalMS = 0;
+sp.splashAdClose = false;
+sp.coldLaunchAdTotalTimeoutIntervalMS = 1900;
 sp.hotLaunchAdTotalTimeoutIntervalMS = 0;
-sp.splashRealtimePollTimeout = 0;
+sp.splashRealtimePollTimeout = 1700;
 sp.hotSplashRealtimePollTimeout = 0;
 sp.splashPreloadTimeout = 0;
 sp.splashCpmMaxRetrytimes = 0;
