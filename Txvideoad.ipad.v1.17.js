@@ -1,4 +1,4 @@
-/* Txvideoad.ipad.v1.15.js（v1.14 改：冷启动 config.ab 延后放行到 sdkconfig 起点 + ab_hold 毫秒（默认 1500）；首页包默认不再延后（home_hold 默认 0，可调）） */
+/* Txvideoad.ipad.v1.17.js（v1.15 改：自制开屏——开屏预下载包整包替换成唯一一条“只有腾讯视频 logo 的白图”，真广告一条不留；确认自制开屏下发过之后，才在广告配置里允许用本地开屏，好让开屏页挡住冷启动底栏白条；own_splash=0 关闭并清空预下载；ab_hold 默认 0） */
 (() => {
 let _done = o => $done(o);
 function _holdUntil(name, def, usedKey, fallback) {
@@ -46,6 +46,14 @@ const _url = (typeof $request !== "undefined" && $request && $request.url) || ""
 const _host = (_url.split("/")[2] || "").split(":")[0];
 if (_host === "i.video.qq.com") {
 if (_b0[0] === 0x09 && _b0[1] === 0x30) {
+const _hsP = 16 + ((_b0[8] << 8) | _b0[9]);
+if (_b0.length > 300 && _hasAscii(_b0, _hsP, Math.min(_b0.length, _hsP + 6000), "ad_report_params") && _hasAscii(_b0, _hsP, _b0.length, "#aid:")) {
+let _rp = null;
+try { _rp = onSplashPreload(_b0); } catch (err) { _rp = null; }
+if (!_rp) { try { _rp = ownSplashEmpty(_b0, _hsP); } catch (err) { _rp = null; } ownSplashMark(false); }
+if (!_rp) { _done({}); return; }
+_done(typeof $task !== "undefined" ? { bodyBytes: toBuf(_rp) } : { body: _rp }); return;
+}
 const _hs0 = 16 + ((_b0[8] << 8) | _b0[9]);
 if (_b0.length > 50000 && _hasAscii(_b0, Math.max(_hs0, _b0.length - 40000), _b0.length, "ChannelTopBarInfo")) {
 _holdUntil("home_hold", 0, "txhd_home_used", 0);
@@ -85,7 +93,7 @@ const _h = ($request && $request.headers) || {};
 let _ua = "";
 for (const k in _h) if (k.toLowerCase() === "user-agent") { _ua = String(_h[k] || ""); break; }
 if (!/live4iphone|qqlive/i.test(_ua)) { _done({}); return; }
-_holdUntil("ab_hold", 1500, "txhd_ab_used", 800);
+_holdUntil("ab_hold", 0, "txhd_ab_used", 800);
 } else {
 _done({}); return;
 }
@@ -661,6 +669,128 @@ const fs = jFields(b, s, e), edits = new Map();
 for (const x of fs) if ((x.tag === 2 || x.tag === 3 || x.tag === 4) && x.t === 9 && jInt(b, x.vs) > 0) edits.set(x, concat([new Uint8Array(jHeadEnc(x.tag, 9)), jIntEnc(0, 0)]));
 return edits.size ? jRebuild(b, s, e, fs, edits) : null;
 }
+function pbVar(b, p) {
+let r = 0, m = 1, x;
+do { if (p >= b.length) throw new Error("pbvar"); x = b[p++]; r += (x & 127) * m; m *= 128; } while (x & 128 && m < 2 ** 63);
+PV = p; return r;
+}
+var PV = 0;
+function pbFields(b, s, e) {
+const out = []; let p = s;
+while (p < e) {
+const fs = p, k = pbVar(b, p); p = PV; const f = Math.floor(k / 8), w = k % 8;
+if (f === 0) throw new Error("pbf0");
+let vs = p, ve, val = null;
+if (w === 0) { val = pbVar(b, p); p = PV; ve = p; }
+else if (w === 2) { const l = pbVar(b, p); vs = PV; ve = vs + l; if (ve > e) throw new Error("pblen"); p = ve; }
+else if (w === 1) { ve = p + 8; p = ve; }
+else if (w === 5) { ve = p + 4; p = ve; }
+else throw new Error("pbw");
+if (p > e) throw new Error("pbend");
+out.push({ f, w, s: fs, e: p, vs, ve, val });
+}
+if (p !== e) throw new Error("pbtrail");
+return out;
+}
+function pbVarEnc(v) { const o = []; do { let x = v % 128; v = Math.floor(v / 128); if (v > 0) x |= 128; o.push(x); } while (v > 0); return new Uint8Array(o); }
+function pbLen(f, bytes) { return concat([pbVarEnc(f * 8 + 2), pbVarEnc(bytes.length), bytes]); }
+function pbOne(b, list, f) { const x = list.filter(z => z.f === f); if (x.length !== 1) throw new Error("pbone" + f); return x[0]; }
+function pbStr(b, x) { return ascii(b, x.vs, x.ve); }
+function pbRebuild(b, s, e, fn) {
+const parts = [];
+for (const x of pbFields(b, s, e)) { const r = fn(x); if (r === undefined) parts.push(b.subarray(x.s, x.e)); else if (r !== null) parts.push(r); }
+return concat(parts);
+}
+function ownSplashArg() { return !/(?:^|&)own_splash=(?:0|false)(?:&|$)/.test(typeof $argument === "string" ? $argument : ""); }
+function ownSplashReady() {
+if (!ownSplashArg()) return false;
+let t = 0; try { t = Number($persistentStore.read("txhd_own_splash_ts") || 0); } catch (err) { return false; }
+return t > 0 && Date.now() - t >= 0 && Date.now() - t < 6 * 86400000;
+}
+function ownSplashMark(ok) { try { $persistentStore.write(ok ? String(Date.now()) : "0", "txhd_own_splash_ts"); } catch (err) {} }
+function ownSplashOrder(b, o) {
+const md5 = "8cb247cf92423bc6e80da7e671991717", sha = "8f1b068fe4ed9e2c40fb275eac6d8d5ed851e27255a0e25dbbc6e4c9eb20e581";
+const url = "https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TxHD-splash-logo.jpg?ck=" + md5 + "&m=" + md5 + "&sha256=" + sha + "&md5=" + md5;
+let hit = 0;
+const out = pbRebuild(b, o.vs, o.ve, x => {
+if (x.f !== 2 || x.w !== 2) return undefined;
+return pbLen(2, pbRebuild(b, x.vs, x.ve, y => {
+if (y.f !== 2 || y.w !== 2) return undefined;
+return pbLen(2, pbRebuild(b, y.vs, y.ve, z => {
+if (z.w !== 2) return undefined;
+if (z.f === 3) return null;
+if (z.f === 4) return pbLen(4, concat([pbLen(1, new Uint8Array(0)), pbLen(2, new Uint8Array(0))]));
+if (z.f !== 2) return undefined;
+return pbLen(2, pbRebuild(b, z.vs, z.ve, q => {
+if (q.f !== 3 || q.w !== 2) return undefined;
+return pbLen(3, pbRebuild(b, q.vs, q.ve, r => {
+if (r.f !== 1 || r.w !== 2) return undefined;
+if (!/^https?:\/\//.test(pbStr(b, r))) throw new Error("ourl");
+hit++; return pbLen(1, utf8(url));
+}));
+}));
+}));
+}));
+});
+if (hit !== 1) throw new Error("ohit" + hit);
+return out;
+}
+function ownSplashL6(b, s6, e6) {
+const l6 = pbFields(b, s6, e6);
+const orders = l6.filter(x => x.f === 3 && x.w === 2), days = l6.filter(x => x.f === 1 && x.w === 2), sch = l6.filter(x => x.f === 2 && x.w === 2);
+if (!orders.length || !days.length) throw new Error("o6");
+const refIds = new Set();
+const dayInfo = days.map(d => {
+const fs = pbFields(b, d.vs, d.ve), e4 = fs.filter(x => x.f === 4 && x.w === 2), e5 = fs.filter(x => x.f === 5 && x.w === 2), dt = pbOne(b, fs, 1);
+const ids = e4.map(x => pbStr(b, pbOne(b, pbFields(b, x.vs, x.ve), 1)));
+ids.forEach(i => refIds.add(i));
+return { d, dt, e4, e5, ids };
+});
+let tpl = null, tid = "";
+for (const o of orders) {
+const of = pbFields(b, o.vs, o.ve);
+const id = pbStr(b, pbOne(b, pbFields(b, pbOne(b, of, 1).vs, pbOne(b, of, 1).ve), 1));
+if (!refIds.has(id)) continue;
+const c2 = of.find(x => x.f === 2 && x.w === 2); if (!c2) continue;
+const c22 = pbFields(b, c2.vs, c2.ve).find(x => x.f === 2 && x.w === 2); if (!c22) continue;
+const l22 = pbFields(b, c22.vs, c22.ve), t = l22.find(x => x.f === 1 && x.w === 0), cr = l22.find(x => x.f === 2 && x.w === 2);
+if (!t || t.val !== 4 || !cr) continue;
+const crl = pbFields(b, cr.vs, cr.ve), kind = crl.find(x => x.f === 2 && x.w === 0);
+if (!kind || kind.val !== 1 || !crl.find(x => x.f === 3 && x.w === 2)) continue;
+tpl = o; tid = id; break;
+}
+if (!tpl) throw new Error("otpl");
+let t4 = null, t5 = null;
+for (const di of dayInfo) { const i = di.ids.indexOf(tid); if (i >= 0 && di.e5.length === di.e4.length) { t4 = di.e4[i]; t5 = di.e5[i]; break; } }
+if (!t4 || !t5) throw new Error("ot45");
+const parts = [];
+for (const di of dayInfo) parts.push(pbLen(1, concat([b.subarray(di.dt.s, di.dt.e), b.subarray(t4.s, t4.e), b.subarray(t5.s, t5.e)])));
+if (sch.length) parts.push(pbLen(2, pbRebuild(b, sch[0].vs, sch[0].ve, x => (x.f === 1 && x.w === 2) ? pbLen(1, utf8(tid)) : undefined)));
+parts.push(pbLen(3, ownSplashOrder(b, tpl)));
+for (const x of l6) if (x.f !== 1 && x.f !== 2 && x.f !== 3) parts.push(b.subarray(x.s, x.e));
+return concat(parts);
+}
+function onSplashPreload(u8) {
+if (u8.length < 200 || u8[0] !== 0x09 || u8[1] !== 0x30) return null;
+const total = u32(u8, 4), he = 16 + ((u8[8] << 8) | u8[9]);
+if (total !== u8.length || he >= total) return null;
+const top = pbFields(u8, he, total);
+if (top.length !== 1 || top[0].f !== 2 || top[0].w !== 2) return null;
+const l2 = pbFields(u8, top[0].vs, top[0].ve), f6 = l2.filter(x => x.f === 6 && x.w === 2);
+if (f6.length !== 1) return null;
+let n6 = null;
+if (ownSplashArg()) { try { n6 = ownSplashL6(u8, f6[0].vs, f6[0].ve); } catch (err) { n6 = null; } }
+const nl2 = concat(l2.filter(x => x.f !== 6 || n6).map(x => x.f === 6 ? pbLen(6, n6) : u8.subarray(x.s, x.e)));
+const out = concat([u8.subarray(0, he), pbLen(2, nl2)]);
+put32(out, 4, out.length);
+ownSplashMark(!!n6);
+return out;
+}
+function ownSplashEmpty(u8, he) {
+const out = concat([u8.subarray(0, he), pbLen(2, new Uint8Array(0))]);
+put32(out, 4, out.length);
+return out;
+}
 function fixAdSdkConfig(b, s, e) {
 const fs = jFields(b, s, e), jf = fs.find(x => x.tag === 1 && (x.t === 6 || x.t === 7));
 if (!jf) return null;
@@ -668,10 +798,11 @@ const js = jUtf8Str(b, jf); if (!js) return null;
 let o; try { o = JSON.parse(js); } catch (err) { return null; }
 if (!o || typeof o !== "object" || !o.splashConfig) return null;
 const sp = o.splashConfig;
+const _own = ownSplashReady();
 sp.splashAdClose = false;
-sp.coldLaunchAdTotalTimeoutIntervalMS = 1000;
+sp.coldLaunchAdTotalTimeoutIntervalMS = _own ? 1900 : 1000;
 sp.hotLaunchAdTotalTimeoutIntervalMS = 0;
-sp.splashRealtimePollTimeout = 0;
+sp.splashRealtimePollTimeout = _own ? 300 : 0;
 sp.hotSplashRealtimePollTimeout = 0;
 sp.splashPreloadTimeout = 0;
 sp.splashCpmMaxRetrytimes = 0;
@@ -682,7 +813,7 @@ sp.isLandscapeHotStartSplashOpen = false;
 sp.enableNoCacheOnlineSelect = false;
 sp.isSupportOnlineSelectCPD = false;
 sp.isSupportMergeLongTermSplashAd = false;
-sp.disableLocalOrderSelection = true;
+sp.disableLocalOrderSelection = !_own;
 sp.isQuicNetworkFrame = false;
 sp.splashQuicStrategy = 0;
 if (o.richMediaConfig && typeof o.richMediaConfig === "object") o.richMediaConfig.splashRichAdTimeoutInterval = 0;
