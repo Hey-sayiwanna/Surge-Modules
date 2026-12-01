@@ -1,5 +1,5 @@
 /*
- * Txvideoad.ipad.js (v1.3)
+ * Txvideoad.ipad.js (v1.4.1)
  * Dedicated binary response cleaner for Tencent Video HD on iPad (Surge / QX)
  * - Patches iacc JCE cmd=129513 Ad SDK config (splashAdClose=true, 0ms cold/hot splash timeout, no QUIC splash hang)
  * - Instant <0.01ms fast-exit for tiny tRPC packets (<48B) & navigation bar packets (eliminates JSC queue jam & bottom tab white flash)
@@ -7,6 +7,18 @@
  * - Strips MVL home/channel feed ads, horizontal scroll mixed ads, pre-roll/mid-roll/pause JCE ads, and teenager/operator popups
  */
 (() => {
+  if (typeof $response === "undefined" || !$response) { $done({}); return; }
+  const _raw0 = $response.bodyBytes !== undefined ? $response.bodyBytes : $response.body;
+  if (!_raw0) { $done({}); return; }
+  const _u0 = _raw0 instanceof Uint8Array ? _raw0 : (_raw0 instanceof ArrayBuffer ? new Uint8Array(_raw0) : (ArrayBuffer.isView(_raw0) ? new Uint8Array(_raw0.buffer, _raw0.byteOffset, _raw0.byteLength) : null));
+  if (!_u0 || _u0.length < 48) { $done({}); return; }
+  if (_u0[0] === 0x09 && _u0[1] === 0x30) {
+    const _hl0 = (_u0[8] << 8) | _u0[9];
+    if (_u0.length - (16 + _hl0) < 48) { $done({}); return; }
+  } else if (_u0[0] === 0x13 && _u0.length < 100) {
+    $done({}); return;
+  }
+
   function parseArgs(raw) {
     const out = { drop_more: "1" };
     if (typeof raw !== "string" || !raw) return out;
@@ -592,6 +604,19 @@
     return gz ? gzip(out) : out;
   }
 
+  function onRawPbResponse(raw) {
+    let u8 = raw, gz = false;
+    if (u8[0] === 0x1f && u8[1] === 0x8b) {
+      u8 = gunzip(u8);
+      gz = true;
+    }
+    if (u8.length < 48 || u8[0] !== 0x0a) return null;
+    indexMarkers(u8, 0, u8.length);
+    const body = transform(u8, 0, u8.length);
+    if (!body) return null;
+    return gz ? gzip(body) : body;
+  }
+
   function jHead(b, p) {
     const c = b[p];
     let tag = c >> 4;
@@ -928,6 +953,7 @@
     try {
       if (host === "i.video.qq.com") r = onTrpcResponse(b);
       else if (host === "iacc.qq.com") r = onJce(b);
+      else if (host === "bypass.video.qq.com") r = onRawPbResponse(b);
       else if (host === "config.ab.qq.com") {
         const hs = ($request && $request.headers) || {};
         let ua = "";
