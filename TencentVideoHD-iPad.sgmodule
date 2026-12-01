@@ -1,7 +1,7 @@
 #!name=腾讯视频 HD 去广告（iPad 极速专享版）
-#!desc=专为 iPad 腾讯视频 HD (QQLiveHD) 定制优化：请求与响应脚本分离、16 个广告接口本地 0ms 极速短路（消除网关超时与 vb_net 重试）、SIMD 原生字节扫描提速约 10 倍、移除 iPad 无用的 rdelivery 解密与底栏脚本，并补齐 tab.video.qq.com 预解析降级配置。手机端请继续使用原版模块。
+#!desc=专为 iPad 腾讯视频 HD (QQLiveHD) 定制优化：请求与响应脚本分离、18 个广告与弹窗接口本地 0ms 返回 10404 错误帧（修复启动底部白屏闪动并消除网关超时重试）、补齐 MVL 横滑列表混排广告清洗、4MB 大包支持、移除多余 JSON 域名解密，SIMD 原生扫描提速约 10 倍。手机端请继续使用原版模块。
 #!arguments=fast_mock:1,drop_more:1
-#!arguments-desc=fast_mock: 是否对纯广告请求启用本地 0ms 极速空包短路（1=开启极速短路避免网关挂起与重试，0=回退改名转发模式）\ndrop_more: 是否隐藏个人中心底部“更多功能”区域（1=隐藏，0=保留）
+#!arguments-desc=fast_mock: 是否对纯广告/弹窗请求启用本地 0ms 极速短路（1=开启本地 10404 短路避免挂起与白屏，0=回退改名转发模式）\ndrop_more: 是否隐藏个人中心底部“更多功能”区域（1=隐藏，0=保留）
 
 [Rule]
 DOMAIN,iacc.stgw.qq.com,REJECT
@@ -11,10 +11,10 @@ DOMAIN,accvideo.wns.qq.com,REJECT
 DOMAIN,disp-qryapi.3g.qq.com,REJECT
 
 [Script]
-TxVideoHD-tRPC-Req = type=http-request,pattern=^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=65536,timeout=5,argument="fast_mock={{fast_mock}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad-req.ipad.js?v=20261201ipad,script-update-interval=86400
-TxVideoHD-Binary-Resp = type=http-response,pattern=^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|(?:config\.ab|tab\.video)\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=2097152,timeout=8,argument="drop_more={{drop_more}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.ipad.js?v=20261201ipad,script-update-interval=86400
+TxVideoHD-tRPC-Req = type=http-request,pattern=^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=65536,timeout=5,argument="fast_mock={{fast_mock}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad-req.ipad.js?v=20261201ipad2,script-update-interval=86400
+TxVideoHD-Binary-Resp = type=http-response,pattern=^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=4194304,timeout=8,argument="drop_more={{drop_more}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.ipad.js?v=20261201ipad2,script-update-interval=86400
 
 [MITM]
-hostname = %APPEND% i.video.qq.com,iacc.qq.com,config.ab.qq.com,tab.video.qq.com
+hostname = %APPEND% i.video.qq.com,iacc.qq.com,config.ab.qq.com
 h2 = true
 auto-quic-block = true
