@@ -1,7 +1,7 @@
-#!name=腾讯视频 HD 去广告（iPad 极速专享版）v1.13
-#!desc=专为 iPad 腾讯视频 HD (QQLiveHD) 极速定制（v1.13）：彻底移除 i.video.qq.com 请求级脚本阻塞与 config.ab 冗余拦截，根治冷启动底栏白屏；遵循 VIP 极简提速原则跳过前贴片无效拆包，仅精准净化暂停广告、开屏超时与页面/二创广告；内置腾讯视频 API 与流媒体直连免 DNS 快速通道。手机端请使用 iOS 版模块。
-#!arguments=drop_more:1
-#!arguments-desc=drop_more: 是否隐藏个人中心底部“更多功能”区域（1=隐藏，0=保留）
+#!name=腾讯视频 HD 去广告（iPad 极速专享版）v1.14
+#!desc=专为 iPad 腾讯视频 HD (QQLiveHD) 极速定制（v1.14）：彻底移除 i.video.qq.com 请求级脚本阻塞与 config.ab 冗余拦截，根治冷启动底栏白屏；遵循 VIP 极简提速原则跳过前贴片无效拆包，仅精准净化暂停广告、开屏超时与页面/二创广告；内置腾讯视频 API 与流媒体直连免 DNS 快速通道。手机端请使用 iOS 版模块。
+#!arguments=drop_more:1,home_hold:3200
+#!arguments-desc=drop_more: 是否隐藏个人中心底部“更多功能”区域（1=隐藏，0=保留）\nhome_hold: 冷启动时首页数据延后放行的毫秒数，从启动第一个请求算起（默认 3200；0=不延后）。白条还在就调大，启动太慢就调小
 
 [Rule]
 # 私有旁路调度与日志实锤超时黑洞域名：使用 REJECT-NO-DROP 立即复位连接（0ms），防止升级为 REJECT-DROP 造成客户端 10 秒挂起等待
@@ -48,9 +48,9 @@ DOMAIN,galileotelemetry.tencent.com,DIRECT
 ^https?:\/\/[^\/]+\.l\.qq\.com\/ data-type=text data="{}" status-code=200 header="Content-Type:application/json"
 
 [Script]
-TxVideoHD-Binary-Resp = type=http-response,pattern=^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|bypass\.video\.qq\.com\/[^?]*|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=4194304,timeout=8,argument="drop_more={{drop_more}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.ipad.v1.13.js,script-update-interval=86400
+TxVideoHD-Binary-Resp = type=http-response,pattern=^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|bypass\.video\.qq\.com\/[^?]*|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig|rdelivery\.qq\.com\/v1\/sdkconfig\/get)(?:\?.*)?$,requires-body=1,binary-body-mode=1,max-size=4194304,timeout=8,argument="drop_more={{drop_more}}&home_hold={{{home_hold}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Txvideoad.ipad.v1.14.js,script-update-interval=86400
 
 [MITM]
-hostname = %APPEND% i.video.qq.com,iacc.qq.com,bypass.video.qq.com,config.ab.qq.com,*.l.qq.com
+hostname = %APPEND% i.video.qq.com,iacc.qq.com,bypass.video.qq.com,config.ab.qq.com,rdelivery.qq.com,*.l.qq.com
 h2 = true
 auto-quic-block = true

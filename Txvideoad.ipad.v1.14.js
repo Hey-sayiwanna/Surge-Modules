@@ -1,10 +1,18 @@
-/* Txvideoad.ipad.v1.12.js（v1.9 + config.ab 注入 simple_mode_config.launch_config.delay_create_tab_enable=1：启动时延迟创建底栏；不精简底栏） */
+/* Txvideoad.ipad.v1.14.js（v1.12 + 冷启动首页包延后放行：以启动时第一个请求 rdelivery sdkconfig 为起点，扣到 home_hold 毫秒后再放，让 App 先自行显示黑底骨架；只扣启动后第一个首页包，底栏包不扣） */
 (() => {
-if (typeof $response === "undefined" || !$response) { $done({}); return; }
+let _done = o => $done(o);
+if (typeof $request !== "undefined" && $request && /^https?:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get/.test($request.url || "")) {
+const _rh = $request.headers || {};
+let _rua = "";
+for (const k in _rh) if (k.toLowerCase() === "user-agent") { _rua = String(_rh[k] || ""); break; }
+if (/live4iphone|qqlive/i.test(_rua)) { try { $persistentStore.write(String(Date.now()), "txhd_launch_ts"); } catch (err) {} }
+_done({}); return;
+}
+if (typeof $response === "undefined" || !$response) { _done({}); return; }
 const _raw0 = $response.bodyBytes !== undefined ? $response.bodyBytes : $response.body;
-if (!_raw0) { $done({}); return; }
+if (!_raw0) { _done({}); return; }
 const _b0 = _raw0 instanceof Uint8Array ? _raw0 : (_raw0 instanceof ArrayBuffer ? new Uint8Array(_raw0) : (ArrayBuffer.isView(_raw0) ? new Uint8Array(_raw0.buffer, _raw0.byteOffset, _raw0.byteLength) : null));
-if (!_b0 || _b0.length < 100) { $done({}); return; }
+if (!_b0 || _b0.length < 100) { _done({}); return; }
 function _hasAscii(b, s, e, str) {
 const c0 = str.charCodeAt(0), m = str.length, lim = e - m;
 if (lim < s) return false;
@@ -19,12 +27,25 @@ const _url = (typeof $request !== "undefined" && $request && $request.url) || ""
 const _host = (_url.split("/")[2] || "").split(":")[0];
 if (_host === "i.video.qq.com") {
 if (_b0[0] === 0x09 && _b0[1] === 0x30) {
-if (_b0.length < 4500) { $done({}); return; }
+const _hs0 = 16 + ((_b0[8] << 8) | _b0[9]);
+if (_b0.length > 50000 && _hasAscii(_b0, Math.max(_hs0, _b0.length - 40000), _b0.length, "ChannelTopBarInfo")) {
+const _now = Date.now();
+let _lt = 0; try { _lt = Number($persistentStore.read("txhd_launch_ts") || 0); } catch (err) {}
+const _m = /(?:^|&)home_hold=(\d{1,5})(?:&|$)/.exec(typeof $argument === "string" ? $argument : "");
+const _hold = _m ? Math.min(6000, Number(_m[1])) : 3200;
+const _target = _lt + _hold;
+if (_lt > 0 && _now - _lt < 8000) { try { $persistentStore.write("0", "txhd_launch_ts"); } catch (err) {} }
+if (_hold > 0 && _lt > 0 && _now - _lt < 8000 && _target > _now && typeof setTimeout === "function") {
+const _real = _done;
+_done = o => setTimeout(() => _real(o), Math.max(0, _target - Date.now()));
+}
+}
+if (_b0.length < 4500) { _done({}); return; }
 const _hl = (_b0[8] << 8) | _b0[9], _hs = 16 + _hl;
-if (_b0.length - _hs < 64) { $done({}); return; }
+if (_b0.length - _hs < 64) { _done({}); return; }
 const _he = Math.min(_b0.length, _hs + 260);
 if (_hasAscii(_b0, _hs, _he, "pb.GetTabListRsp") || _hasAscii(_b0, _hs, _he, "pb.PBChannelListResponse")) {
-$done({}); return;
+_done({}); return;
 }
 if (
 !_hasAscii(_b0, _hs, _b0.length, "Ad") &&
@@ -35,27 +56,27 @@ if (
 !_hasAscii(_b0, _hs, _b0.length, "ad_block_") &&
 !_hasAscii(_b0, _hs, _b0.length, "mod_ad")
 ) {
-$done({}); return;
+_done({}); return;
 }
 } else if (_b0[0] !== 0x1f || _b0[1] !== 0x8b) {
-$done({}); return;
+_done({}); return;
 }
 } else if (_host === "iacc.qq.com") {
-if (_b0[0] !== 0x13 || _b0[_b0.length - 1] !== 0x03) { $done({}); return; }
+if (_b0[0] !== 0x13 || _b0[_b0.length - 1] !== 0x03) { _done({}); return; }
 const _cmd = (_b0[8] << 16) | (_b0[9] << 8) | _b0[10];
 if (_cmd !== 129196 && _cmd !== 129513 && _cmd !== 129279) {
-$done({}); return;
+_done({}); return;
 }
 } else if (_host === "bypass.video.qq.com") {
-if (_b0[0] !== 0x1f && _b0[0] !== 0x0a) { $done({}); return; }
+if (_b0[0] !== 0x1f && _b0[0] !== 0x0a) { _done({}); return; }
 } else if (_host === "config.ab.qq.com") {
-if (!/\/tab\/GetTabRemoteConfig(?:\?|$)/.test(_url)) { $done({}); return; }
+if (!/\/tab\/GetTabRemoteConfig(?:\?|$)/.test(_url)) { _done({}); return; }
 const _h = ($request && $request.headers) || {};
 let _ua = "";
 for (const k in _h) if (k.toLowerCase() === "user-agent") { _ua = String(_h[k] || ""); break; }
-if (!/live4iphone|qqlive/i.test(_ua)) { $done({}); return; }
+if (!/live4iphone|qqlive/i.test(_ua)) { _done({}); return; }
 } else {
-$done({}); return;
+_done({}); return;
 }
 const _argRaw = typeof $argument === "string" ? $argument : "";
 const ENABLE_DROP_MORE = !/(?:^|&)drop_more=(?:0|false)(?:&|$)/.test(_argRaw);
@@ -726,9 +747,9 @@ if (_host === "i.video.qq.com") r = onTrpcResponse(_b0);
 else if (_host === "iacc.qq.com") r = onJce(_b0);
 else if (_host === "bypass.video.qq.com") r = onRawPbResponse(_b0);
 else if (_host === "config.ab.qq.com") r = onAbConfig(_b0);
-if (!r) { $done({}); return; }
-$done(typeof $task !== "undefined" ? { bodyBytes: toBuf(r) } : { body: r });
+if (!r) { _done({}); return; }
+_done(typeof $task !== "undefined" ? { bodyBytes: toBuf(r) } : { body: r });
 } catch (e) {
-$done({});
+_done({});
 }
 })();
