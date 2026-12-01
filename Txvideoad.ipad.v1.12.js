@@ -1,4 +1,4 @@
-/* Txvideoad.ipad.v1.10.js（开屏：本地/缓存广告仍全部禁用，但恢复开屏的实时拉取请求，让启动画面等它，挡住底栏加载） */
+/* Txvideoad.ipad.v1.12.js（v1.9 + config.ab 注入 simple_mode_config.launch_config.delay_create_tab_enable=1：启动时延迟创建底栏；不精简底栏） */
 (() => {
 if (typeof $response === "undefined" || !$response) { $done({}); return; }
 const _raw0 = $response.bodyBytes !== undefined ? $response.bodyBytes : $response.body;
@@ -48,6 +48,12 @@ $done({}); return;
 }
 } else if (_host === "bypass.video.qq.com") {
 if (_b0[0] !== 0x1f && _b0[0] !== 0x0a) { $done({}); return; }
+} else if (_host === "config.ab.qq.com") {
+if (!/\/tab\/GetTabRemoteConfig(?:\?|$)/.test(_url)) { $done({}); return; }
+const _h = ($request && $request.headers) || {};
+let _ua = "";
+for (const k in _h) if (k.toLowerCase() === "user-agent") { _ua = String(_h[k] || ""); break; }
+if (!/live4iphone|qqlive/i.test(_ua)) { $done({}); return; }
 } else {
 $done({}); return;
 }
@@ -631,9 +637,9 @@ let o; try { o = JSON.parse(js); } catch (err) { return null; }
 if (!o || typeof o !== "object" || !o.splashConfig) return null;
 const sp = o.splashConfig;
 sp.splashAdClose = false;
-sp.coldLaunchAdTotalTimeoutIntervalMS = 1900;
+sp.coldLaunchAdTotalTimeoutIntervalMS = 1000;
 sp.hotLaunchAdTotalTimeoutIntervalMS = 0;
-sp.splashRealtimePollTimeout = 1700;
+sp.splashRealtimePollTimeout = 0;
 sp.hotSplashRealtimePollTimeout = 0;
 sp.splashPreloadTimeout = 0;
 sp.splashCpmMaxRetrytimes = 0;
@@ -654,6 +660,40 @@ if (o.insideVideoAdConfig && typeof o.insideVideoAdConfig === "object") { o.insi
 if (o.wvpConfig && typeof o.wvpConfig === "object") o.wvpConfig.enableLandingPagePreload = false;
 const edits = new Map(); edits.set(jf, jStrEnc(1, utf8(JSON.stringify(o))));
 return jRebuild(b, s, e, fs, edits);
+}
+function onAbConfig(raw) {
+let u8 = raw, gz = false;
+if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+const top = parse(u8, 0, u8.length);
+if (!top || !top.some(x => x.f === 1 && x.w === 0 && x.v === 100) || !top.some(x => x.f === 3 && x.w === 2)) return null;
+const KEY = "simple_mode_config", kb = utf8(KEY);
+let out = null, found = false;
+for (const x of top) {
+if (x.f !== 3 || x.w !== 2 || find(u8, kb, x.vs, x.e) < 0) continue;
+const ef = parse(u8, x.vs, x.e), k = ef && ef.find(z => z.f === 1 && z.w === 2), v = ef && ef.find(z => z.f === 2 && z.w === 2);
+if (!k || !v || ascii(u8, k.vs, k.e) !== KEY) continue;
+found = true;
+const vf = parse(u8, v.vs, v.e), j = vf && vf.find(z => z.f === 1 && z.w === 2);
+if (!j) return null;
+let o; try { o = JSON.parse(text(u8, j.vs, j.e)); } catch (err) { return null; }
+if (!o || typeof o !== "object") return null;
+const lc = o.launch_config && typeof o.launch_config === "object" ? o.launch_config : {};
+if (o.enable === 1 && lc.enable === 1 && lc.delay_create_tab_enable === 1) return null;
+o.enable = 1; lc.enable = 1; lc.delay_create_tab_enable = 1;
+if (typeof lc.delay_create_tab_whitelist !== "string") lc.delay_create_tab_whitelist = "";
+o.launch_config = lc;
+const vm = new Map(); vm.set(j, lenField(1, utf8(JSON.stringify(o))));
+const em = new Map(); em.set(v, lenField(2, rebuild(u8, v.vs, v.e, vf, vm)));
+const ed = new Map(); ed.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
+out = rebuild(u8, 0, u8.length, top, ed);
+break;
+}
+if (!found) {
+const js = JSON.stringify({ enable: 1, launch_config: { enable: 1, delay_create_tab_enable: 1, delay_create_tab_whitelist: "" }, feature_config: { enable: 0, tab_bar_cut_enable: 0, tab_bar_cut_whitelist: "" } });
+out = concat([u8, lenField(3, concat([lenField(1, kb), lenField(2, concat([lenField(1, utf8(js)), ev(16), ev(11276), lenField(4, kb)]))]))]);
+}
+if (!out) return null;
+return gz ? gzip(out) : out;
 }
 function onJce(b) {
 const n = b.length;
@@ -685,6 +725,7 @@ let r = null;
 if (_host === "i.video.qq.com") r = onTrpcResponse(_b0);
 else if (_host === "iacc.qq.com") r = onJce(_b0);
 else if (_host === "bypass.video.qq.com") r = onRawPbResponse(_b0);
+else if (_host === "config.ab.qq.com") r = onAbConfig(_b0);
 if (!r) { $done({}); return; }
 $done(typeof $task !== "undefined" ? { bodyBytes: toBuf(r) } : { body: r });
 } catch (e) {
