@@ -1,0 +1,10 @@
+#!name=App Store 直连 v1.1
+#!desc=只让 App Store（商店页面、购买、下载与更新）和推送通知直连，其余苹果服务（Apple News 等）照旧按你的规则走代理。代理节点会拒绝或超时 App Store 流量，导致挂代理下不动。模块放在列表最下面（优先级最高）。
+
+[Rule]
+# App Store：商店页面、搜索、购买、下载与更新
+DOMAIN-SUFFIX,apps.apple.com,DIRECT
+DOMAIN-SUFFIX,itunes.apple.com,DIRECT
+DOMAIN-SUFFIX,mzstatic.com,DIRECT
+# 推送通知（端口 5223，走节点时频繁超时，会让通知延迟；不影响 Apple News 内容）
+DOMAIN-SUFFIX,push.apple.com,DIRECT
