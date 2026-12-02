@@ -1,4 +1,4 @@
-/* Txvideoad.ipad.v1.17.js（v1.15 改：自制开屏——开屏预下载包整包替换成唯一一条“只有腾讯视频 logo 的白图”，真广告一条不留；确认自制开屏下发过之后，才在广告配置里允许用本地开屏，好让开屏页挡住冷启动底栏白条；own_splash=0 关闭并清空预下载；ab_hold 默认 0） */
+/* Txvideoad.ipad.v1.19.js（与 v1.18 逻辑相同；v1.19 提速：模块不再让 config.ab、rdelivery 经过脚本和解密，省掉启动时的脚本排队） */
 (() => {
 let _done = o => $done(o);
 function _holdUntil(name, def, usedKey, fallback) {
@@ -709,8 +709,8 @@ return t > 0 && Date.now() - t >= 0 && Date.now() - t < 6 * 86400000;
 }
 function ownSplashMark(ok) { try { $persistentStore.write(ok ? String(Date.now()) : "0", "txhd_own_splash_ts"); } catch (err) {} }
 function ownSplashOrder(b, o) {
-const md5 = "8cb247cf92423bc6e80da7e671991717", sha = "8f1b068fe4ed9e2c40fb275eac6d8d5ed851e27255a0e25dbbc6e4c9eb20e581";
-const url = "https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TxHD-splash-logo.jpg?ck=" + md5 + "&m=" + md5 + "&sha256=" + sha + "&md5=" + md5;
+const md5 = "8395b5f29fe4e2c62deccf51c736aa86", sha = "039ab23e4fb8c3fb56fb2633e3b1e8c85079ce9c25428be60f1e94320710780c";
+const url = "http://pgdt.gtimg.cn/141/20204/snscosdownload/SZ/reserved/7478686473706c6173686c6f676f31380000008d00004eec?ck=" + md5 + "&m=" + md5 + "&sha256=" + sha + "&md5=" + md5;
 let hit = 0;
 const out = pbRebuild(b, o.vs, o.ve, x => {
 if (x.f !== 2 || x.w !== 2) return undefined;
