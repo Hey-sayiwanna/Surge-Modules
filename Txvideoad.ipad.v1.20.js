@@ -1,4 +1,4 @@
-/* Txvideoad.ipad.v1.18.js（v1.17 改：自制开屏图片改走广告素材原本的 http://pgdt.gtimg.cn 地址，由模块 Map Local 直接返回内嵌的 logo 白图，不再依赖 App 去 GitHub 下载） */
+/* Txvideoad.ipad.v1.20.js（逻辑与 v1.19 相同；v1.20 起默认用 JSC 引擎运行，开屏预下载固定整包清空） */
 (() => {
 let _done = o => $done(o);
 function _holdUntil(name, def, usedKey, fallback) {
