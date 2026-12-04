@@ -1,0 +1,40 @@
+#!name=经济学人去广告与全文音频解锁
+#!desc=去除经济学人（The Economist）首方广告位、文章与 World in Brief 内嵌广告数据、播客赞助商、Sourcepoint 隐私弹窗（省约490KB）、Permutive 广告行为画像、Airship 应用内营销弹窗、Instabug 问卷及 Amplitude/Tealium/BlueConic 等百余次后台追踪请求；默认精简首页 Insider 活动与邮件订阅推广栏，并解锁客户端文章全文阅读与真人朗读音频权限。
+#!author=Hey-sayiwanna
+#!category=Surge去广告
+#!date=2026-12-04
+#!version=1
+#!arguments=解锁全文与音频:1,精简首页推广栏:1,隐藏首页游戏栏:0,脚本引擎:jsc
+#!arguments-desc=1. 解锁全文与音频：1=重写客户端 entitlements 权限接口为完整 TE.INSIDERDIGITAL 订阅态并清空免费篇数计量墙，畅读无鉴权下发的完整文章正文与真人朗读 MP3 音频（默认），0=仅去广告与追踪\n2. 精简首页推广栏：1=移除首页信息流中穿插的 Insider 会员活动预告与 Newsletter 邮件订阅推广栏（默认），0=保留\n3. 隐藏首页游戏栏：0=保留首页底部 Games 小游戏横栏（默认），1=隐藏\n4. 脚本引擎：jsc=极速高并发低内存（默认推荐），webview=兼容备用
+
+[Rule]
+# 广告行为画像、付费墙营销 CDP、隐私合规弹窗（单次冷启动省约 490KB）与调查问卷秒断（绝不干涉 economist.com 正文代理路由）
+DOMAIN-SUFFIX,permutive.app,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,privacy-mgmt.com,REJECT-NO-DROP,pre-matching
+DOMAIN,economist.blueconic.net,REJECT-NO-DROP,pre-matching
+DOMAIN,api.instabug.com,REJECT-NO-DROP,pre-matching
+
+# 高频行为埋点与遥测上报秒断（单次打开拦截 90+ 次 Amplitude/Tealium/Parse.ly/GTM 陪跑请求，大幅加快冷启动与翻页）
+DOMAIN-SUFFIX,amplitude.com,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,tealiumiq.com,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,tiqcdn.com,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,parsely.com,REJECT-NO-DROP,pre-matching
+DOMAIN,mobile-collector.eu01.nr-data.net,REJECT-NO-DROP,pre-matching
+DOMAIN,combine.asnapieu.com,REJECT-NO-DROP,pre-matching
+DOMAIN,www.google-analytics.com,REJECT-NO-DROP,pre-matching
+DOMAIN,www.googletagmanager.com,REJECT-NO-DROP,pre-matching
+
+[Map Local]
+# 首方广告槽位 BFF 接口本地 0ms 秒空
+^https?:\/\/api\.economist\.com\/eco\/user\/all\/bff\/api\/v\d+\/ads(?:\?|$) data-type=text data="{\"data\":{\"bsc\":[],\"abs\":[]}}" status-code=200 header="Content-Type:application/json"
+
+# 屏蔽 Airship 应用内订阅促销弹窗与消息横幅
+^https?:\/\/remote-data\.asnapieu\.com\/api\/remote-data\/ data-type=text data="{\"type\":\"in_app_message\",\"audience_match\":false}" status-code=200 header="Content-Type:application/json"
+^https?:\/\/device-api\.asnapieu\.com\/api\/user\/[^\/]+\/messages\/(?:\?|$) data-type=text data="{\"messages\":[]}" status-code=200 header="Content-Type:application/json"
+
+[Script]
+# 接管客户端订阅权限解锁、首页推广栏清理与文章/简报内嵌广告剥离（无广告 GraphQL 查询零解析直通）
+EconomistPure-Core = type=http-response,pattern=^https?:\/\/api\.economist\.com\/(?:teg\/(?:user\/entitlements\/api\/v\d+|content\/b2c-mobile\/cp2-gateway\/graphql)|eco\/user\/all\/bff\/api\/v\d+\/ads)(?:\?|$),requires-body=1,max-size=2097152,timeout=8,engine={{{脚本引擎}}},argument="解锁全文与音频={{{解锁全文与音频}}}&精简首页推广栏={{{精简首页推广栏}}}&隐藏首页游戏栏={{{隐藏首页游戏栏}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/EconomistPure.v1.js,script-update-interval=86400
+
+[MITM]
+hostname = %APPEND% api.economist.com, remote-data.asnapieu.com, device-api.asnapieu.com

@@ -28,6 +28,18 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoH
 https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.sgmodule
 ```
 
+三联中读模块订阅链接：
+
+```text
+https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/SanlianPure.sgmodule
+```
+
+经济学人模块订阅链接：
+
+```text
+https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/EconomistPure.sgmodule
+```
+
 > [!TIP]
 > 两个订阅地址长期保持不变，请根据设备选择对应模块安装（手机端与 iPad 端请勿混装），后续直接在 Surge 模块页点击「更新」即可。
 
@@ -42,6 +54,12 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.sgm
 
 
 ## 三、更新日志
+
+### 2026-12-04
+
+- **微博去广告与极致精简 v13**：新增双端首页顶部「推荐」子频道强力锁定（默认锁定 `热门/实时/同城`，阻断微博大赏、精选等官方活动栏自动塞入与后台强制刷新），并本地秒空 `sdkmonitor` 动效资源预拉取。
+- **三联中读去广告与数字刊全文解锁 v4**：根除数字刊右侧残留悬浮广告关闭叉号 `×`，支持仅点亮全站会员皇冠图标并一键清空「会员」页面全部卖卡套餐、价格卡片与「数字刊」顶部未开通促销条。
+- **经济学人去广告与全文音频解锁 v1**：全新上线，拦截首方广告位、文章/简报内嵌广告、Sourcepoint 隐私弹窗、Permutive 画像及 Amplitude/Tealium 等百余次追踪请求，精简首页推广栏并解锁客户端全文阅读与真人朗读音频权限。
 
 ### v1.6.0 · 2026-12-01
 
