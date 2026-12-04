@@ -1,4 +1,4 @@
-// EconomistPure.v5.js — 经济学人 (The Economist) 开启 eng_sub_type_switch_enabled 动态底栏总控、精简液态玻璃底栏（默认 3 栏）、隐藏右上角 Insider、修复 Firebase SDK 小写 etag 激活、根除灰色广告框、视频秒开与全文+音频解锁脚本 (Hey-sayiwanna)
+// EconomistPure.v8.js — 经济学人 (The Economist) 恢复 eng_sub_type_switch_enabled 原值 false、精简液态玻璃底栏（客户端要求满 5 栏：去掉播客/视频后以 Games、Shorts 补位）、隐藏右上角 Insider、修复 Firebase SDK 小写 etag 激活、根除灰色广告框、视频秒开与全文+音频解锁脚本 (Hey-sayiwanna)
 (() => {
   const url = (typeof $request !== "undefined" && $request && $request.url) || "";
   const isRequestPhase = typeof $response === "undefined";
@@ -49,7 +49,7 @@
   const TARGET_VER_KEY = "EconomistPure_RC_TargetVer";
   const BASE_VER = 999500;
   const currentSig =
-    "v5|" +
+    "v8|" +
     [
       args.unlock_entitlements,
       args.fast_video_start,
@@ -212,7 +212,8 @@
     entries.settings_clear_cache_button_enabled = "true";
 
     // 核心破局点 1：开启客户端订阅类型动态底栏切换总控开关（官方默认仅对加/丹/挪/瑞四国开放，country_code=hk 默认 false 会锁死在 legacy=true 原生 5 栏）
-    entries.eng_sub_type_switch_enabled = "true";
+    // v8（原 v7，未上线）：v5/v6 强开此总开关后，配置已激活但 3 栏、5 栏底栏均被无视；改回 Google 原值 "false"，测试客户端是否只在关闭时才读 legacy 分支
+    entries.eng_sub_type_switch_enabled = "false";
 
     // 底部液态玻璃导航栏按开关动态组装（覆盖 legacy / play / premium 全部分支，默认仅留 today / weekly / for_you 极简 3 栏）
     const customTabs = ["today"];
@@ -220,6 +221,16 @@
     if (args.keep_tab_podcasts) customTabs.push("podcasts");
     if (args.keep_tab_video) customTabs.push("video");
     if (args.keep_tab_foryou) customTabs.push("for_you");
+    // v6：真机抓包证实配置已激活（文章灰框消失、视频 playlist_limit 10→15），但 3 个元素的底栏被客户端忽略并回退默认 5 栏；
+    // 官方 legacy / play / premium 三套全是 5 个元素，故不足 5 个时用非播客、非长视频的 games / shorts 补满 5 个（插在 for_you 之前）
+    const TAB_SLOTS = 5;
+    for (const filler of ["games", "shorts"]) {
+      if (customTabs.length >= TAB_SLOTS) break;
+      if (customTabs.includes(filler)) continue;
+      const fyIdx = customTabs.indexOf("for_you");
+      if (fyIdx >= 0) customTabs.splice(fyIdx, 0, filler);
+      else customTabs.push(filler);
+    }
     entries.bottom_navbar_tabs_config = JSON.stringify({
       legacy: customTabs,
       play: customTabs,
