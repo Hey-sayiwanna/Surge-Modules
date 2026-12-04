@@ -1,0 +1,38 @@
+#!name=金融时报FT去广告与加载提速
+#!desc=金融时报 Financial Times（iOS / iPadOS）：根治 bloomreach.ft.com 误走直连导致的 10 秒硬超时卡顿；拦截 Permutive（1.22MB）、BrandMetrics（644KB）、IAS、Illuma、AppNexus 等全系广告画像脚本及百余次 spoor/runtime 埋点请求；从客户端 policies 原生总控关闭正文与首页广告占位框及促销弹窗，不触碰付费订阅鉴权（v1）。
+#!author=Hey-sayiwanna
+#!category=Surge去广告
+#!date=2026-12-05
+#!version=1
+#!arguments=去广告与追踪:1,精简促销横幅与弹窗:1,精简首页活动栏:1,隐藏首页播客与视频栏:0,脚本引擎:jsc
+#!arguments-desc=1. 去广告与追踪：1=从客户端 policies 原生开关关闭正文/首页/信息流广告槽位，并拦截全系广告画像与高频遥测请求（默认），0=关闭脚本广告净化\n2. 精简促销横幅与弹窗：1=关闭首页 IAP 订阅促销横幅、欢迎屏视频、Cookie 隐私弹窗、填字游戏与 myFT 推广浮层（默认），0=保留\n3. 精简首页活动栏：1=移除首页底部 Community Events 线下活动推广栏（默认），0=保留\n4. 隐藏首页播客与视频栏：0=保留首页 Podcasts 与 Video 栏目（默认），1=从首页流中隐藏\n5. 脚本引擎：jsc=极速高并发低内存（默认推荐），webview=兼容备用
+
+[Rule]
+# 根治冷启动 10 秒硬超时：bloomreach.ft.com 解析 IP 易命中 GEOIP CN 直连超时，直接 0ms 秒断
+DOMAIN,bloomreach.ft.com,REJECT-NO-DROP,pre-matching
+
+# 广告人群画像 DMP（Permutive 伪装子域名 1.22MB JS + 49 次事件上报）、上下文广告定向与第三方广告监测脚本秒断
+DOMAIN-SUFFIX,jasmineprismsublime.ft.com,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,prmutv.co,REJECT-NO-DROP,pre-matching
+DOMAIN,ft.illuma-tech.com,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,brandmetrics.com,REJECT-NO-DROP,pre-matching
+DOMAIN,cdn.adsafeprotected.com,REJECT-NO-DROP,pre-matching
+DOMAIN,ib.adnxs.com,REJECT-NO-DROP,pre-matching
+DOMAIN,pg.ft.com,REJECT-NO-DROP,pre-matching
+
+# 高频行为遥测与像素上报秒断（单次浏览触发 100+ 次 POST 陪跑请求）
+DOMAIN,spoor-api.ft.com,REJECT-NO-DROP,pre-matching
+DOMAIN,runtime-api.ft.com,REJECT-NO-DROP,pre-matching
+
+[Map Local]
+# 首方广告槽位接口与隐私合规弹窗消息本地 0ms 秒空（免下载多余弹窗活动，不阻塞页面初始化）
+^https?:\/\/ads-api\.ft\.com\/v\d+\/ data-type=text data="{}" status-code=200 header="Content-Type: application/json; charset=utf-8"
+^https?:\/\/consent-manager\.ft\.com\/wrapper\/v2\/messages\b data-type=text data="{\"campaigns\":[],\"errors\":[],\"localState\":\"{}\"}" status-code=200 header="Content-Type: application/json; charset=utf-8"
+
+[Script]
+# 接管客户端 policies 远程开关（从根源拔除原生广告占位框与推广弹窗）及首页 structure/v14 推广槽位精简（绝不触碰 check-access 等付费鉴权接口）
+FTPure-Core = type=http-response,pattern=^https?:\/\/(?:app\.ft\.com\/policies|app-api\.ft\.com\/structure\/v\d+)\b,requires-body=1,max-size=4194304,timeout=10,engine={{{脚本引擎}}},argument="rm_ad={{{去广告与追踪}}}&rm_promo={{{精简促销横幅与弹窗}}}&rm_events={{{精简首页活动栏}}}&hide_media={{{隐藏首页播客与视频栏}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/FTPure.v1.js,script-update-interval=86400
+
+[MITM]
+# 绝不解密 images.ft.com 图片 CDN（FT 与日经亚洲共用图片源）
+hostname = %APPEND% app.ft.com, app-api.ft.com, ads-api.ft.com, consent-manager.ft.com
