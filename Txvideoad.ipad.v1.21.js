@@ -1,4 +1,4 @@
-/* Txvideoad.ipad.v1.19.js（与 v1.18 逻辑相同；v1.19 提速：模块不再让 config.ab、rdelivery 经过脚本和解密，省掉启动时的脚本排队） */
+/* Txvideoad.ipad.v1.21.js（v1.21：删除顶部频道栏里被强推的新剧 / 活动专题标签；其余逻辑与 v1.20 相同） */
 (() => {
 let _done = o => $done(o);
 function _holdUntil(name, def, usedKey, fallback) {
@@ -53,6 +53,13 @@ try { _rp = onSplashPreload(_b0); } catch (err) { _rp = null; }
 if (!_rp) { try { _rp = ownSplashEmpty(_b0, _hsP); } catch (err) { _rp = null; } ownSplashMark(false); }
 if (!_rp) { _done({}); return; }
 _done(typeof $task !== "undefined" ? { bodyBytes: toBuf(_rp) } : { body: _rp }); return;
+}
+const _hsC = 16 + ((_b0[8] << 8) | _b0[9]);
+if (_b0.length > 4500 && isChanList(_b0, _hsC)) {
+let _rc = null;
+try { _rc = txChanFrame(_b0); } catch (err) { _rc = null; }
+if (!_rc) { _done({}); return; }
+_done(typeof $task !== "undefined" ? { bodyBytes: toBuf(_rc) } : { body: _rc }); return;
 }
 const _hs0 = 16 + ((_b0[8] << 8) | _b0[9]);
 if (_b0.length > 50000 && _hasAscii(_b0, Math.max(_hs0, _b0.length - 40000), _b0.length, "ChannelTopBarInfo")) {
@@ -130,6 +137,92 @@ const MARKERS = [
 "mod_ad"
 ].concat(DROP_MODULES);
 const DROP = {};
+/* v1.21：顶部频道栏「强推专题标签」删除（新剧 / 活动专题频道被服务器标成默认频道后，App 会自动插进你的标签栏）。
+   判定（必须同时满足）：频道条目（带 navi_addchan_btn_）+ 字段5=1（默认放进标签栏）+ 字段7=2（网页频道）+ 字段13 的网址是 /s/topic/ 或 /magic-act/ 专题页。
+   只在 GetChannelList 响应（含 EditChannelListActivity）里生效；任何解析不确定都原样放行。 */
+function txChanClean(b, s0, e0) {
+  const KEY = [110, 97, 118, 105, 95, 97, 100, 100, 99, 104, 97, 110, 95, 98, 116, 110, 95];
+  function hasKey(s, e) {
+    const lim = e - KEY.length;
+    for (let i = s; (i = b.indexOf(110, i)) >= 0 && i <= lim; i++) {
+      let ok = true;
+      for (let j = 1; j < KEY.length; j++) if (b[i + j] !== KEY[j]) { ok = false; break; }
+      if (ok) return true;
+    }
+    return false;
+  }
+  let P = 0;
+  function rd(p, e) {
+    let x = 0, m = 1, c;
+    do { if (p >= e || m > 72057594037927936) return -1; c = b[p++]; x += (c & 127) * m; m *= 128; } while (c & 128);
+    P = p; return x;
+  }
+  function fields(s, e) {
+    const out = []; let p = s;
+    while (p < e) {
+      const ts = p, k = rd(p, e); if (k < 8) return null; p = P;
+      const f = Math.floor(k / 8), w = k % 8;
+      if (w === 0) { const v = rd(p, e); if (v < 0) return null; out.push({ f: f, w: w, s: ts, vs: p, e: P, v: v }); p = P; }
+      else if (w === 2) { const l = rd(p, e); if (l < 0 || P + l > e) return null; out.push({ f: f, w: w, s: ts, vs: P, e: P + l }); p = P + l; }
+      else if (w === 1 || w === 5) { const n = w === 1 ? 8 : 4; if (p + n > e) return null; out.push({ f: f, w: w, s: ts, vs: p, e: p + n }); p += n; }
+      else return null;
+    }
+    return p === e ? out : null;
+  }
+  function enc(v) { const a = []; while (v >= 128) { a.push((v % 128) | 128); v = Math.floor(v / 128); } a.push(v); return new Uint8Array(a); }
+  function cat(parts) { let n = 0; for (const x of parts) n += x.length; const o = new Uint8Array(n); let k = 0; for (const x of parts) { o.set(x, k); k += x.length; } return o; }
+  function asc(s, e) { let r = ""; for (let i = s; i < e; i++) { const c = b[i]; if (c < 32 || c > 126) return null; r += String.fromCharCode(c); } return r; }
+  function pushedTab(x) {
+    const k = fields(x.vs, x.e);
+    if (!k) return false;
+    let f5 = -1, f7 = -1, url = "", btn = false;
+    for (const z of k) {
+      if (z.f === 5 && z.w === 0) f5 = z.v;
+      else if (z.f === 7 && z.w === 0) f7 = z.v;
+      else if (z.f === 13 && z.w === 2) { const q = fields(z.vs, z.e), u = q && q.find(y => y.f === 2 && y.w === 2); if (u) url = asc(u.vs, u.e) || ""; }
+      else if (z.f === 17 && z.w === 2 && hasKey(z.vs, z.e)) btn = true;
+    }
+    return btn && f5 === 1 && f7 === 2 && /^https?:\/\/[^\/]+\/(?:s\/topic\/|magic-act\/)/.test(url);
+  }
+  function walk(s, e, d) {
+    if (d > 4 || !hasKey(s, e)) return null;
+    const fs = fields(s, e);
+    if (!fs) return null;
+    const parts = []; let last = s, changed = false;
+    for (const x of fs) {
+      if (x.w !== 2 || !hasKey(x.vs, x.e)) continue;
+      let rep;
+      if (pushedTab(x)) rep = new Uint8Array(0);
+      else { const r = walk(x.vs, x.e, d + 1); if (!r) continue; rep = cat([enc(x.f * 8 + 2), enc(r.length), r]); }
+      parts.push(b.subarray(last, x.s)); parts.push(rep); last = x.e; changed = true;
+    }
+    if (!changed) return null;
+    parts.push(b.subarray(last, e));
+    return cat(parts);
+  }
+  return walk(s0, e0, 0);
+}
+function txChanFrame(u8) {
+  if (u8.length < 200 || u8[0] !== 0x09 || u8[1] !== 0x30) return null;
+  const total = ((u8[4] << 24) >>> 0) + (u8[5] << 16) + (u8[6] << 8) + u8[7], he = 16 + ((u8[8] << 8) | u8[9]);
+  if (total !== u8.length || he >= total) return null;
+  const body = txChanClean(u8, he, total);
+  if (!body) return null;
+  const out = new Uint8Array(he + body.length);
+  out.set(u8.subarray(0, he), 0); out.set(body, he);
+  const n = out.length; out[4] = (n >>> 24) & 255; out[5] = (n >>> 16) & 255; out[6] = (n >>> 8) & 255; out[7] = n & 255;
+  return out;
+}
+function isChanList(u8, s) {
+  const m = [69, 100, 105, 116, 67, 104, 97, 110, 110, 101, 108, 76, 105, 115, 116, 65, 99, 116, 105, 118, 105, 116, 121];
+  const lim = u8.length - m.length;
+  for (let i = s; (i = u8.indexOf(69, i)) >= 0 && i <= lim; i++) {
+    let ok = true;
+    for (let j = 1; j < m.length; j++) if (u8[i + j] !== m[j]) { ok = false; break; }
+    if (ok) return true;
+  }
+  return false;
+}
 function utf8(s) {
 const n = s.length, out = new Uint8Array(n * 3);
 let p = 0;
@@ -534,6 +627,7 @@ if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
 if (u8.length < 16 || u8[0] !== 0x09 || u8[1] !== 0x30) return null;
 const total = u32(u8, 4), hl = (u8[8] << 8) | u8[9], he = 16 + hl;
 if (total !== u8.length || he > total || total - he < 64) return null;
+if (isChanList(u8, he)) { const rc = txChanFrame(u8); return rc ? (gz ? gzip(rc) : rc) : null; }
 const headEnd = Math.min(total, he + 260);
 if (_hasAscii(u8, he, headEnd, "pb.PBChannelListResponse") || _hasAscii(u8, he, headEnd, "pb.GetTabListRsp")) return null;
 indexMarkers(u8, he, total);
