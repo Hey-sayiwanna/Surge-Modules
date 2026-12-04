@@ -1,4 +1,4 @@
-// WeiboPure.v11.js — 微博 & 微博轻享版全合一极速去广告与精简脚本 (Hey-sayiwanna)
+// WeiboPure.v13.js — 微博 & 微博轻享版全合一极速去广告、频道锁定与精简脚本 (Hey-sayiwanna)
 (() => {
   if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 2) {
     return $done({});
@@ -13,12 +13,14 @@
 
   // 1. 参数解析（前置轻量解析，兼容中英文键名与旧版参数）
   const args = {
-    default_follow: 1, hide_home_hot: 0, single_col_hot: 0, clean_comment: 1,
-    profile_grid: 8, clean_profile: 1, clean_message: 1, clean_ai: 1, intl_msg_trends: 1
+    default_follow: 1, hide_home_hot: 0, lock_hot_channels: "热门/实时/同城",
+    single_col_hot: 0, clean_comment: 1, profile_grid: 8,
+    clean_profile: 1, clean_message: 1, clean_ai: 1, intl_msg_trends: 1
   };
   const ARG_MAP = {
     "默认进关注": "default_follow", default_follow: "default_follow",
     "隐藏顶栏推荐": "hide_home_hot", hide_home_hot: "hide_home_hot",
+    "锁定推荐频道": "lock_hot_channels", lock_hot_channels: "lock_hot_channels",
     "热搜改单列": "single_col_hot", single_col_hot: "single_col_hot",
     "精简评论区": "clean_comment", clean_comment: "clean_comment",
     "我的页宫格": "profile_grid", profile_grid: "profile_grid",
@@ -38,7 +40,9 @@
       const mapped = ARG_MAP[k];
       if (mapped && v !== "" && !v.startsWith("{{{")) {
         const n = Number(v);
-        if (mapped === "clean_profile") {
+        if (mapped === "lock_hot_channels") {
+          args.lock_hot_channels = v;
+        } else if (mapped === "clean_profile") {
           args.clean_profile = (v === "0" || n === 0) ? 0 : 1;
         } else {
           args[mapped] = Number.isNaN(n) ? v : n;
@@ -49,7 +53,7 @@
 
   // 2. 灰度开关零 JSON.parse 热补丁（阻断首页左上角超话、card217 错过了热搜、视频半屏评论左下角 AI 智搜 p_mm_half_ai_search_ios 与动态底栏）
   if (url.includes("/2/client/abserver_list") || url.includes("/2/client/get_grayfeature")) {
-    const baseRe = /("(?:p_checkin_\w+|p_sg_(?:new_home_\w+|newhome_\w+|page_new_home_\w+|home_\w+|top_super_group_\w+|v_supergroup_\w+|left_discover\w*|topleft_guide_\w+|side_pub_module_\w+|ugc_dot_view_\w+|ugc_animate_dot_\w+|entrance_lottie_\w+|pop_guide_\w+|checkin_\w+|one_checkin_\w+|lucky_bag_\w+|fans_packet_\w+|fans_envelope_\w+|comment_luck_bag_\w+)|p_supergroup_newbar_\w+|p_ug_navlottery_\w+|p_ad_\w+|wb_ad_\w+|p_search_card217_\w*|p_card_217_\w*|p_search_hot_widget_alert_\w*|p_hot_search_title_audio_bubble|p_video_hot_search_card_\w+|p_video_comment_hot_search_\w+|p_wbl_half_comment_float_\w+|p_wbl_sg_comment_redpacket_\w+|p_feed_(?:content_supertopic_enable|super_topic_forward_title_enable|vip_like_anim_enable)|p_msg_(?:noticeflow_supertopic_enable|super_topic_tags_enable)|p_hot_channel_bubble_enable_d94|p_discover_tab_lottie_a_enable|[^"]*(?:redpacket|red_packet)(?![^"]*(?:disable|fix))[^"]*)"\s*:\s*)(true|"true"|"True")/g;
+    const baseRe = /("(?:p_checkin_\w+|p_sg_(?:new_home_\w+|newhome_\w+|page_new_home_\w+|home_\w+|top_super_group_\w+|v_supergroup_\w+|left_discover\w*|topleft_guide_\w+|side_pub_module_\w+|ugc_dot_view_\w+|ugc_animate_dot_\w+|entrance_lottie_\w+|pop_guide_\w+|checkin_\w+|one_checkin_\w+|lucky_bag_\w+|fans_packet_\w+|fans_envelope_\w+|comment_luck_bag_\w+)|p_supergroup_newbar_\w+|p_ug_navlottery_\w+|p_ad_\w+|wb_ad_\w+|p_search_card217_\w*|p_card_217_\w*|p_search_hot_widget_alert_\w*|p_hot_search_title_audio_bubble|p_video_hot_search_card_\w+|p_video_comment_hot_search_\w+|p_wbl_half_comment_float_\w+|p_wbl_sg_comment_redpacket_\w+|p_feed_(?:content_supertopic_enable|super_topic_forward_title_enable|vip_like_anim_enable)|p_msg_(?:noticeflow_supertopic_enable|super_topic_tags_enable)|p_hot_channel_bubble_enable_d94|p_hot_channel_\w+|p_feed_hot_channel_\w+|p_discover_tab_lottie_a_enable|[^"]*(?:redpacket|red_packet)(?![^"]*(?:disable|fix))[^"]*)"\s*:\s*)(true|"true"|"True")/g;
     let patched = rawBody
       .replace(baseRe, (_, pfx, val) => pfx + (val.charAt(0) === '"' ? '"false"' : "false"))
       .replace(/("p_sg_pagev2_c82_enable"\s*:\s*)"1"/g, '$1"0"');
@@ -138,7 +142,8 @@
     "jieqian", "jieqian1", "jieqian2", "jieqian3", "licai", "licai1", "licai2", "licai3",
     "xinyongka1", "xinyongka2", "xinyongka3", "jinrong1", "jinrong2", "jinrong3", "fafacredit",
     "fenqi", "creditcard", "card_coupon", "card_privilegeone", "card_privilegetwo", "lucky_treasure",
-    "leguagua", "wccaipiao", "caipiao", "jingcai", "feed_remind_bubble", "thedot_test", "thedot_test02"
+    "leguagua", "wccaipiao", "caipiao", "jingcai", "feed_remind_bubble", "thedot_test", "thedot_test02",
+    "featured_channel", "hot_channel", "hot_Rankinglist_icon"
   ];
   const MENU_DENY = new Set([
     "creatortypeask", "creator_task", "mblog_menus_avatar_widget", "mblog_menus_card_bg",
@@ -250,7 +255,7 @@
         }
       }
       if (isIntl && obj.user && typeof obj.user === "object") {
-        Object.assign(obj.user, { mbtype: 0, mbrank: 0, member_type: 0, svip: 0, vvip: 0 });
+        Object.assign(obj.user, { mbtype: 12, mbrank: 7, member_type: 1, svip: 1, vvip: 1 });
         del(obj.user, ["icons", "avatargj_id", "avatar_extend_info", "cardid"]);
       }
       obj.interceptad_type = "";
@@ -284,6 +289,9 @@
         }
       });
       if (obj.refresh_config) delete obj.refresh_config.groups_interval;
+      obj.hot_group_update_time_interval = 31536000;
+      obj.sys_channel = 0;
+      del(obj, ["hot_channel", "operate_channel", "force_channel"]);
       if (typeof obj.abtest_version_number === "number") obj.abtest_version_number += 6;
       if (typeof obj.abserver_version === "string" && obj.abserver_version && !obj.abserver_version.endsWith("_wp6")) {
         obj.abserver_version = obj.abserver_version.replace(/_wp\d+$/, "") + "_wp6";
@@ -307,6 +315,10 @@
     }
 
     if (url.includes("/2/remind/unread_count")) {
+      obj.featured_channel = 0;
+      obj.is_show_hot_dot = 0;
+      obj.status_hot = 0;
+      obj.status_hot_home = 0;
       if (obj.ext) for (const k of REMIND_JUNK_KEYS) if (k in obj.ext) obj.ext[k] = 0;
       if (obj.ext_new) {
         for (const k of REMIND_JUNK_KEYS) {
@@ -348,9 +360,10 @@
       return finish();
     }
 
-    // 9. 首页顶栏标签与关注流分组
+    // 9. 首页顶栏标签、关注流分组与双端「推荐」子频道强力锁定（阻断微博大赏/精选等官方推送频道插入）
     if (url.includes("/2/groups/allgroups")) {
-      if (isIntl && !args.default_follow && !url.includes("/allgroups/v")) {
+      const lockedHotTitles = parseLockedHotChannels(args.lock_hot_channels);
+      if (isIntl && !args.default_follow && lockedHotTitles.length === 0 && !url.includes("/allgroups/v")) {
         return $done({});
       }
       if (url.includes("/allgroups/v")) {
@@ -362,8 +375,24 @@
         if (Array.isArray(obj.pageDatas)) {
           obj.pageDatas = obj.pageDatas.filter((item) => {
             if (!item || item.pageDataType === "homeExtend") return false;
-            if ((!isIntl && args.hide_home_hot && item.pageDataType === "homeHot") || (intlHideHot && item.pageDataType === "homeHot")) {
+            const isHomeHot = item.pageDataType === "homeHot" || item.pageId === "homeHot";
+            if ((!isIntl && args.hide_home_hot && isHomeHot) || (intlHideHot && isHomeHot)) {
               return false;
+            }
+            if (isHomeHot) {
+              del(item, ["operateCategory", "insertDatas", "recommendCategory", "guide", "bubble", "tips"]);
+              if (item.myCategory && Array.isArray(item.myCategory.pageDatas)) {
+                const optDatas = (item.optionCategory && Array.isArray(item.optionCategory.pageDatas))
+                  ? item.optionCategory.pageDatas
+                  : [];
+                item.myCategory.pageDatas = lockHotChannelArray(
+                  item.myCategory.pageDatas,
+                  optDatas,
+                  lockedHotTitles,
+                  isIntl,
+                  true
+                );
+              }
             }
             if (args.default_follow && Array.isArray(item.categories)) {
               for (const cate of item.categories) {
@@ -375,13 +404,29 @@
             return true;
           });
         }
-      } else if (args.default_follow) {
-        obj.feed_default = 0;
+      } else {
+        if (args.default_follow) obj.feed_default = 0;
         if (Array.isArray(obj.groups)) {
+          let myHotGrp = null;
+          let optHotGrp = null;
           for (const grp of obj.groups) {
-            if (grp && grp.title === "默认分组" && Array.isArray(grp.group)) {
+            if (!grp) continue;
+            if (args.default_follow && grp.title === "默认分组" && Array.isArray(grp.group)) {
               grp.group = grp.group.filter((g) => ALLOW_FOLLOW_GROUPS.has(g && g.title));
+            } else if (grp.title === "我的频道" && Array.isArray(grp.group)) {
+              myHotGrp = grp;
+            } else if ((grp.title === "频道推荐" || grp.title === "全部频道") && Array.isArray(grp.group)) {
+              optHotGrp = grp;
             }
+          }
+          if (myHotGrp) {
+            myHotGrp.group = lockHotChannelArray(
+              myHotGrp.group,
+              optHotGrp ? optHotGrp.group : [],
+              lockedHotTitles,
+              isIntl,
+              false
+            );
           }
         }
       }
@@ -958,14 +1003,20 @@
       for (const el of node) unlockIntlIconItems(el);
       return;
     }
-    if ("status" in node && (node.status === "0" || node.status === 0)) node.status = "10";
+    if ("icon_name" in node || "icon_id" in node) {
+      node.status = 0;
+      node.forbidden = 0;
+      if ("img" in node) node.img = "";
+    } else if ("status" in node && (node.status === "0" || node.status === 0)) {
+      node.status = "10";
+    }
     if ("is_vip" in node) node.is_vip = 0;
     if ("need_vip" in node) node.need_vip = 0;
     if ("lock" in node) node.lock = 0;
     if ("is_lock" in node) node.is_lock = 0;
     if ("have" in node && node.have === false) node.have = true;
     if ("img" in node && node.img === "ic_card_supervip") node.img = "";
-    for (const k of ["cards", "items", "list", "icons", "data"]) {
+    for (const k of ["card", "cards", "items", "list", "icons", "data"]) {
       if (node[k] && typeof node[k] === "object") unlockIntlIconItems(node[k]);
     }
   }
@@ -1005,8 +1056,7 @@
           is_intl_vip: 1, is_vip: 1, is_svip: 1, is_at_vip: 1,
           intl_vip_etime: 4102415999, endtime: 4102415999, svip_etime: 4102415999,
           intl_vip_ctime: 1704067200, intl_vip_ment: 1,
-          vipicon: { icon: "", scheme: "", days: 3650, text: "", vip_code: 0, level: 0, svip_code: 0, svip_level: 0 },
-          tips: {}
+          vipicon: { icon: "", scheme: "", days: 3650, text: "", vip_code: 1, level: 7, svip_code: 1, svip_level: 7 }
         });
       }
       if (args.clean_ai) {
@@ -1020,8 +1070,6 @@
     }
 
     if (reqUrl.includes("a=vip") && !reqUrl.includes("a=vip_") && d && typeof d === "object" && Array.isArray(d.cards)) {
-      d.title = "极简专属设置";
-      d.title_text = "极简专属设置";
       delete d.footer;
       d.cards = d.cards.filter((card) => {
         if (!card || !Array.isArray(card.items)) return false;
@@ -1132,14 +1180,11 @@
         card.items = card.items.filter((it) => {
           if (!it || dropTypes.has(it.type || "")) return false;
           if (it.type === "ic_profile_wallpaper") {
-            it.title = "极简专属设置";
+            it.title = "极简模式设置";
             it.sub_title = "";
             it.right_type = "none";
             it.right_text = "";
             it.right_image = "";
-            if (typeof it.schema === "string" && !it.schema.includes("title=")) {
-              it.schema += (it.schema.includes("?") ? "&" : "?") + "title=%E6%9E%81%E7%AE%80%E4%B8%93%E5%B1%9E%E8%AE%BE%E7%BD%AE";
-            }
             if (it.icon_ext && it.icon_ext.merry) {
               it.icon_ext.merry.icon = "https://h5.sinaimg.cn/upload/100/1378/2023/12/08/ic_profile_setting.png";
             }
@@ -1196,6 +1241,115 @@
       const pic = String(c.pic || c.icon || "");
       return !pic.includes("_ad.") && !pic.includes("_ad_");
     });
+  }
+
+  function parseLockedHotChannels(raw) {
+    if (raw === undefined || raw === null) return ["热门", "实时", "同城"];
+    const s = String(raw).trim();
+    if (!s || s === "0" || /^(?:off|false|不锁定|关闭)$/i.test(s)) return [];
+    const seen = new Set();
+    const out = [];
+    for (const part of s.split(/[\/,，、·|\s]+/)) {
+      const t = part.trim();
+      if (t && !seen.has(t)) {
+        seen.add(t);
+        out.push(t);
+      }
+    }
+    return out;
+  }
+
+  function isForcedEventChannel(ch) {
+    if (!ch || typeof ch !== "object") return true;
+    if (ch.open_scheme === true || (typeof ch.scheme === "string" && ch.scheme.length > 0)) return true;
+    if (ch.pageDataType && ch.pageDataType !== "feedStream") return true;
+    const title = String(ch.title || "").trim();
+    if (!title) return true;
+    return /(?:大赏|之夜|盛典|红人节|精选|双11|双12|618|跨年|春晚|新春|红包|福利|活动|买买|种草)/.test(title);
+  }
+
+  function buildFallbackHotChannel(title, isLite, isV2) {
+    if (title === "热门") {
+      const id = isLite ? "102803" : "232968";
+      const base = {
+        gid: id, fid: id, containerid: id, title: "热门", navigation_title: "推荐",
+        type: "8888", open_scheme: false, frequency: 1, count: 0, sysgroup: 2, can_edit: 0, ad_scene: 3,
+        settings: { remind: 0 }
+      };
+      if (isV2) {
+        base.pageDataType = "feedStream";
+        base.params = { rec_channel_position: 1 };
+      }
+      return base;
+    }
+    if (title === "实时" && !isLite) {
+      const base = {
+        gid: "102803600343",
+        fid: "102803_ctg1_600343_-_ctg1_600343",
+        containerid: "102803_ctg1_600343_-_ctg1_600343",
+        title: "实时", navigation_title: "推荐",
+        type: "8888", open_scheme: false, frequency: 1, count: 0, sysgroup: 2, can_edit: 1, ad_scene: 5,
+        settings: { remind: 0 }
+      };
+      if (isV2) {
+        base.pageDataType = "feedStream";
+        base.params = { rec_channel_position: 2 };
+      }
+      return base;
+    }
+    if (title === "同城") {
+      const base = {
+        gid: "1028032222", fid: "102803_2222", containerid: "102803_2222",
+        title: "同城", navigation_title: "推荐",
+        type: "8890", open_scheme: false, frequency: 1, count: 0, sysgroup: 2, can_edit: 1, ad_scene: 5,
+        settings: { remind: 0 }
+      };
+      if (isV2) {
+        base.pageDataType = "feedStream";
+        base.params = { rec_channel_position: 3 };
+      }
+      return base;
+    }
+    return null;
+  }
+
+  function lockHotChannelArray(myList, optList, lockedTitles, isLite, isV2) {
+    if (!Array.isArray(myList)) return [];
+    if (!Array.isArray(lockedTitles) || lockedTitles.length === 0) {
+      return myList.filter((ch) => !isForcedEventChannel(ch));
+    }
+    const byTitle = new Map();
+    let sampleUid = "";
+    for (const src of [myList, Array.isArray(optList) ? optList : []]) {
+      for (const ch of src) {
+        if (!ch || typeof ch !== "object") continue;
+        if (!sampleUid && ch.uid) sampleUid = String(ch.uid);
+        if (ch.open_scheme === true || (typeof ch.scheme === "string" && ch.scheme.length > 0)) continue;
+        if (ch.pageDataType && ch.pageDataType !== "feedStream") continue;
+        const t = String(ch.title || "").trim();
+        if (t && !byTitle.has(t)) byTitle.set(t, ch);
+      }
+    }
+    const out = [];
+    for (const wantTitle of lockedTitles) {
+      let picked = byTitle.get(wantTitle);
+      if (!picked) {
+        // 微博轻享版的「实时」为客户端原生内置在「热门」右侧，服务端频道表本就不含该项，切勿重复塞入
+        picked = buildFallbackHotChannel(wantTitle, isLite, isV2);
+        if (picked && sampleUid) picked.uid = sampleUid;
+      }
+      if (picked) {
+        const clone = Object.assign({}, picked);
+        del(clone, ["icon", "icon_url", "dot", "bubble", "scheme"]);
+        clone.open_scheme = false;
+        if (isV2) {
+          clone.pageDataType = clone.pageDataType || "feedStream";
+          clone.params = Object.assign({}, clone.params || {}, { rec_channel_position: out.length + 1 });
+        }
+        out.push(clone);
+      }
+    }
+    return out.length > 0 ? out : myList.filter((ch) => !isForcedEventChannel(ch));
   }
 
   function patchTabbarDefaultFollow(target) {

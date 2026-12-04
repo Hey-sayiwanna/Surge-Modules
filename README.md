@@ -28,9 +28,14 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoH
 https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.sgmodule
 ```
 
+```text
+```
+
+```text
+```
+
 > [!TIP]
 > 两个订阅地址长期保持不变，请根据设备选择对应模块安装（手机端与 iPad 端请勿混装），后续直接在 Surge 模块页点击「更新」即可。
-
 
 ## 二、Surge 更新方式
 
@@ -40,8 +45,11 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.sgm
 2. 找到已安装的「腾讯视频去广告」或「腾讯视频 HD 去广告（iPad 极速专享版）」模块。
 3. 点击模块上的「更新」按钮，随后上滑强制退出并重新打开腾讯视频即可生效。
 
-
 ## 三、更新日志
+
+### 2026-12-04
+
+- **微博去广告与极致精简 v13**：新增双端首页顶部「推荐」子频道强力锁定（默认锁定 `热门/实时/同城`，阻断微博大赏、精选等官方活动栏自动塞入与后台强制刷新），并本地秒空 `sdkmonitor` 动效资源预拉取。
 
 ### v1.6.0 · 2026-12-01
 
@@ -83,7 +91,6 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.sgm
 
 - 项目初始化：基于抓包对比，初步尝试拦截腾讯视频开屏广告。
 
-
 ## 四、相关文件说明
 
 | 文件 | 作用 |
@@ -93,5 +100,3 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.sgm
 | `TencentVideoHD-iPad.sgmodule` | iPad 端（腾讯视频 HD）Surge 模块安装入口 |
 | `Txvideoad-req.ipad.js` | iPad 端旧版兼容空置占位文件（v1.6 起已移除请求级拦截） |
 | `Txvideoad.ipad.js` | iPad 端二进制响应净化与冷启动提速脚本 |
-
-
