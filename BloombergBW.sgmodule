@@ -1,0 +1,19 @@
+#!name=彭博商業周刊去廣告與提速淨化
+#!desc=彭博商業周刊/中文版（繁體版）雙端通用（iPhone / iPad）：修復首頁專題子卡片拉取 1~6MB 無壓縮原圖的後端缺陷（單次刷新省約 19MB 圖片流量），本地秒回開屏廣告與廢棄 404 接口，過濾信息流推廣卡片，隱藏頂欄訂閱圖標與列表會員圖標（v2）。
+#!category=去廣告
+#!arguments=去廣告:true,圖片瘦身提速:true,去列表會員圖標:true,去頂欄訂閱圖標:true,腳本引擎:jsc
+#!arguments-desc=去廣告：本地秒回開屏/橫幅廣告空響應並過濾信息流內嵌推廣卡片\n圖片瘦身提速：將欄目與專題子卡片漏配尺寸後綴的 1~6MB 印刷原圖自動改寫為 CDN 縮略圖（單次刷新圖片流量從約 29MB 降至約 10MB，不影響點開文章後的正文配圖清晰度）\n去列表會員圖標：隱藏今日焦點、即時頭條、特刊、CityLab、市場等列表標題旁的會員角標\n去頂欄訂閱圖標：隱藏App全局「訂閱/會員」入口圖標（如需進入訂閱頁可改為 false）\n腳本引擎：默認 jsc（速度快、併發高），抓包排錯時可改為 webview
+
+[Map Local]
+# 開屏與橫幅廣告本地秒回合法空數組（省掉冷啟動兩次共 ~2.2 秒代理等待）
+^https?:\/\/adver\.bbwhk\.net\/advert\/getadvlist\b data-type=text data="{\"adver\":[]}" status-code=200 header="Content-Type: application/json; charset=utf-8"
+# 廢棄 filings 404 頁面本地秒回空對象（省掉冷啟動 ~0.7~1.1 秒與 13.6KB 無效下載）
+^https?:\/\/content\.bbwhk\.net\/+slateInterface\/v\d+\/app_\d+\/[^/]+\/filings\b data-type=text data="{}" status-code=200 header="Content-Type: application/json; charset=utf-8"
+
+[Script]
+# 僅處理欄目、信息流、CityLab 與市場列表（不攔截文章正文 article/get 以免增加點開耗時）
+彭博商業周刊淨化 = type=http-response,pattern=^https?:\/\/((content\.bbwhk\.net\/+slateInterface\/v\d+\/app_\d+\/[^/]+\/(tag(\/|\?|$)|citylab\/getlist))|(api\.bbwhk\.net\/web\/markets\/(articleList|overview)\b)),requires-body=1,max-size=2097152,timeout=10,engine={{{腳本引擎}}},argument=rm_ad={{{去廣告}}}&slim_img={{{圖片瘦身提速}}}&rm_vip_icon={{{去列表會員圖標}}}&rm_sub_icon={{{去頂欄訂閱圖標}}},script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/BloombergBW.v2.js
+
+[MITM]
+# 僅解密接口域名，絕不解密 img.bbwhk.net 圖片域名（避免 HTTP/1.1 圖片併發排隊）
+hostname = %APPEND% content.bbwhk.net, api.bbwhk.net, adver.bbwhk.net
