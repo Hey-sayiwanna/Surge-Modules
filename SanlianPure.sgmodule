@@ -1,16 +1,17 @@
 #!name=三联中读去广告与数字刊全文解锁
-#!desc=去除三联中读弹窗大促、悬浮广告、数字刊与推荐流横幅推广、文章底部有赞商品带货及小鹅通后台轮询；完整解锁《三联生活周刊》《读书》《爱乐》等新刊与往期数字刊全文阅读及真人朗读音频，支持精简顶栏营销频道与底栏大促入口。
+#!desc=去除三联中读开屏广告、弹窗大促、悬浮广告、数字刊与推荐流横幅推广、文章底部有赞商品带货及小鹅通后台轮询；完整解锁《三联生活周刊》《读书》《爱乐》等新刊与往期数字刊全文阅读及真人朗读音频；消除数字刊顶栏与期刊页限时免费异常时间，支持按开关自由删减顶栏频道及指定默认频道。
 #!author=Hey-sayiwanna
 #!category=Surge去广告
 #!date=2026-12-04
-#!version=2
-#!arguments=解锁数字刊全文:1,精简顶栏频道:1,隐藏轮播与金刚区:1,隐藏底栏大促:1,脚本引擎:jsc
-#!arguments-desc=1. 解锁数字刊全文：1=自动解锁全部新刊与往期《三联生活周刊》等数字刊完整全文及顶部真人朗读音频（默认），0=仅去广告\n2. 精简顶栏频道：1=隐藏首页顶栏「训练营·大会员·企业版·活人感·文明寻踪」等卖课与活动入口并去除节日花哨底图（默认），0=保留全部顶栏标签\n3. 隐藏轮播与金刚区：1=去掉推荐页与数字刊页顶部的轮播横幅、金刚区图标排及双12/限时折扣促销栏（默认），0=仅去纯广告位\n4. 隐藏底栏大促：1=去掉底部导航栏动态插入的「大促/市集」与悬浮购物车按钮（默认），0=保留\n5. 脚本引擎：jsc=极速低内存（默认推荐），webview=兼容备用
+#!version=3
+#!arguments=解锁数字刊全文:1,默认频道:0,保留推荐:1,保留少年新闻:1,保留听书:1,保留课程:1,保留播客:1,保留青少专区:1,精简顶栏频道:1,隐藏轮播与金刚区:1,隐藏底栏大促:1,数字刊顶栏会员条:0,脚本引擎:jsc
+#!arguments-desc=1. 解锁数字刊全文：1=自动解锁全部新刊与往期《三联生活周刊》等数字刊完整全文及顶部真人朗读音频（默认），0=仅去广告\n2. 默认频道：0=跟随App内「设置默认频道」的选择（默认），也可直接填频道名（如 数字刊·推荐·听书·播客·课程·少年新闻·青少专区）强制锁定冷启动默认页\n3. 保留推荐 / 少年新闻 / 听书 / 课程 / 播客 / 青少专区：1=保留（默认），0=从首页顶栏与「设置默认频道」列表中直接删除该频道（「数字刊」默认常驻保留）\n4. 精简顶栏频道：1=自动剔除顶栏「训练营·大会员·企业版·活人感·文明寻踪」等卖课活动入口并去除花哨底图（默认），0=不剔除营销入口\n5. 隐藏轮播与金刚区：1=去掉推荐页与数字刊页顶部的轮播横幅、金刚区图标排及双12/限时折扣促销栏（默认），0=仅去纯广告位\n6. 隐藏底栏大促：1=去掉底部导航栏动态换皮的「大促/市集」与悬浮购物车按钮（默认），0=保留\n7. 数字刊顶栏会员条：0=隐藏首页「数字刊」频道顶部的会员到期时间横幅（默认，不影响我的页与会员页），1=保留横幅但清空日期，2=保留2099-12-31\n8. 脚本引擎：jsc=极速低内存（默认推荐），webview=兼容备用
 
 [Rule]
-# 统计埋点、闪验上报与外网 IP 探测秒断（不阻塞启动、不泄露代理出口 IP）
+# 统计埋点、闪验日志上报与外网 IP 探测秒断（不阻塞启动、不泄露代理出口 IP）
 DOMAIN-SUFFIX,growingio.com,REJECT-NO-DROP,pre-matching
 DOMAIN,sysdk.cl2009.com,REJECT-NO-DROP,pre-matching
+DOMAIN,sylogs.cl2009.com,REJECT-NO-DROP,pre-matching
 DOMAIN,api.ipify.org,REJECT-NO-DROP,pre-matching
 
 # 业务接口、文稿图片与朗读音频直连快速通道（跳过末尾 GEOIP CN 解析锁）
@@ -28,12 +29,12 @@ DOMAIN,zhongdu.oss-cn-beijing.aliyuncs.com,DIRECT
 # 屏蔽文章详情页底部的有赞商城文创带货推荐卡片
 ^https?:\/\/apis\.lifeweek\.com\.cn\/+api\/intelligentRecommendationController\/getYouzanXiaoe(?:\?|$) data-type=text data="{\"model\":{\"youzan\":[],\"xiaoe\":[]},\"extraInfoMap\":{},\"resultCode\":\"SUCCESS\",\"resultMsg\":\"操作成功！\",\"success\":true}" status-code=200 header="Content-Type:application/json"
 
-# 屏蔽每次冷启动后台连发 8 次的小鹅通营销域名 302 轮询
+# 屏蔽每次冷启动后台连发多次的小鹅通营销域名 302 轮询
 ^https?:\/\/apputentnp99646\.h5\.(?:xiaoeknow|xet\.pomoho)\.com\/xe\.more-terminal\.h5\.no-login\/get\.xiaoe\.domain\/ data-type=text data="{\"code\":0,\"msg\":\"ok\",\"data\":{}}" status-code=200 header="Content-Type:application/json"
 
 [Script]
-# 接管三联中读首页/数字刊净化、会员状态与数字刊全文+音频双阶段无感解锁
-SanlianPure-Core = type=http-response,pattern=^https?:\/\/(?:apis\.lifeweek\.com\.cn\/+(?:vip\/loadMyVipV2|index\/home\.do|user\/newindex\.do|navigation\/bottom\/search|api\/(?:baseConfig\/getIosNewConfig|cueWord\/(?:cueWordList|recommend)|informationFlow\/V1|NewHomepage\/magazine|magazine\/(?:detail|chapterList|getMagazinePastJournalList)|article\/magazineArticleDetail)|zhuanlan\/zhuanlanV50305\.do)|ny\.zdline\.cn\/app\/scribePosition)(?:\?|$),requires-body=1,max-size=1572864,timeout=8,engine={{{脚本引擎}}},argument="解锁数字刊全文={{{解锁数字刊全文}}}&精简顶栏频道={{{精简顶栏频道}}}&隐藏轮播与金刚区={{{隐藏轮播与金刚区}}}&隐藏底栏大促={{{隐藏底栏大促}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/SanlianPure.v2.js,script-update-interval=86400
+# 接管三联中读开屏/首页/数字刊净化、频道开关、会员状态与数字刊全文+音频双阶段无感解锁
+SanlianPure-Core = type=http-response,pattern=^https?:\/\/(?:apis\.lifeweek\.com\.cn\/+(?:vip\/loadMyVipV2|index\/home\.do|user\/newindex\.do|navigation\/bottom\/search|api\/(?:baseConfig\/getIosNewConfig|cueWord\/(?:cueWordList|recommend)|informationFlow\/V1|NewHomepage\/magazine|magazine\/(?:detail|chapterList|getMagazinePastJournalList)|article\/magazineArticleDetail)|zhuanlan\/zhuanlanV50305\.do)|ny\.zdline\.cn\/app\/scribePosition)(?:\?|$),requires-body=1,max-size=1572864,timeout=8,engine={{{脚本引擎}}},argument="解锁数字刊全文={{{解锁数字刊全文}}}&默认频道={{{默认频道}}}&保留推荐={{{保留推荐}}}&保留少年新闻={{{保留少年新闻}}}&保留听书={{{保留听书}}}&保留课程={{{保留课程}}}&保留播客={{{保留播客}}}&保留青少专区={{{保留青少专区}}}&精简顶栏频道={{{精简顶栏频道}}}&隐藏轮播与金刚区={{{隐藏轮播与金刚区}}}&隐藏底栏大促={{{隐藏底栏大促}}}&数字刊顶栏会员条={{{数字刊顶栏会员条}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/SanlianPure.v3.js,script-update-interval=86400
 
 [MITM]
 hostname = %APPEND% apis.lifeweek.com.cn, ny.zdline.cn, apputentnp99646.h5.xiaoeknow.com, apputentnp99646.h5.xet.pomoho.com

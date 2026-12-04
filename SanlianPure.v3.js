@@ -1,4 +1,4 @@
-// SanlianPure.v1.js — 三联中读去广告与数字刊全文+朗读音频解锁脚本 (Hey-sayiwanna)
+// SanlianPure.v3.js — 三联中读去广告、频道定制与数字刊全文+朗读音频解锁脚本 (Hey-sayiwanna)
 (() => {
   if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 2) {
     return $done({});
@@ -8,16 +8,33 @@
 
   const args = {
     unlock_mag: 1,
+    default_tab: "0",
+    keep_recommend: 1,
+    keep_youth_news: 1,
+    keep_audiobook: 1,
+    keep_course: 1,
+    keep_podcast: 1,
+    keep_youth_zone: 1,
     clean_tabs: 1,
     hide_banner: 1,
-    hide_market_tab: 1
+    hide_market_tab: 1,
+    mag_vip_bar: 0
   };
   const ARG_MAP = {
     "解锁数字刊全文": "unlock_mag", unlock_mag: "unlock_mag",
-    "精简顶栏频道": "clean_tabs", clean_tabs: "clean_tabs",
+    "默认频道": "default_tab", default_tab: "default_tab",
+    "保留推荐": "keep_recommend", keep_recommend: "keep_recommend",
+    "保留少年新闻": "keep_youth_news", keep_youth_news: "keep_youth_news",
+    "保留听书": "keep_audiobook", keep_audiobook: "keep_audiobook",
+    "保留课程": "keep_course", keep_course: "keep_course",
+    "保留播客": "keep_podcast", keep_podcast: "keep_podcast",
+    "保留青少专区": "keep_youth_zone", keep_youth_zone: "keep_youth_zone",
+    "精简顶栏频道": "clean_tabs", "精简营销频道": "clean_tabs", clean_tabs: "clean_tabs",
     "隐藏轮播与金刚区": "hide_banner", hide_banner: "hide_banner",
-    "隐藏底栏大促": "hide_market_tab", hide_market_tab: "hide_market_tab"
+    "隐藏底栏大促": "hide_market_tab", hide_market_tab: "hide_market_tab",
+    "数字刊顶栏会员条": "mag_vip_bar", mag_vip_bar: "mag_vip_bar"
   };
+
   if (typeof $argument === "string" && $argument.length > 0) {
     for (const pair of $argument.split("&")) {
       const eq = pair.indexOf("=");
@@ -27,9 +44,12 @@
       try { k = decodeURIComponent(k); } catch (_) {}
       try { v = decodeURIComponent(v); } catch (_) {}
       const mapped = ARG_MAP[k];
-      if (mapped && v !== "" && !v.startsWith("{{{")) {
+      if (!mapped || v === "" || v.startsWith("{{{")) continue;
+      if (mapped === "default_tab") {
+        args.default_tab = v;
+      } else {
         const n = Number(v);
-        args[mapped] = Number.isNaN(n) ? 1 : n;
+        args[mapped] = Number.isNaN(n) ? args[mapped] : n;
       }
     }
   }
@@ -43,7 +63,16 @@
   if (!obj || typeof obj !== "object") return $done({});
 
   const CACHE_KEY = "SanlianPure_ArticleCache_v1";
-  const DROP_TAB_NAMES = new Set(["训练营", "大会员", "企业版", "活人感", "文明寻踪", "商城", "市集"]);
+  const PROMO_TAB_NAMES = new Set(["训练营", "大会员", "企业版", "活人感", "文明寻踪", "商城", "市集"]);
+  const CHANNEL_SWITCH_BY_NAME = {
+    "推荐": "keep_recommend",
+    "少年新闻": "keep_youth_news",
+    "听书": "keep_audiobook",
+    "课程": "keep_course",
+    "播客": "keep_podcast",
+    "青少专区": "keep_youth_zone"
+  };
+
   const finish = () => $done({ body: JSON.stringify(obj) });
 
   function getQueryParam(u, name) {
@@ -107,24 +136,29 @@
   }
 
   try {
-    // 1. 全局基础配置：去悬浮/顶通大促广告、关升级弹窗、关分销海报、解除期刊文字复制限制
+    // 1. 全局基础配置：清空 3 秒全屏开屏海报数组 model.list，去悬浮/顶通大促广告、关升级弹窗、解除期刊复制限制
     if (url.includes("/api/baseConfig/getIosNewConfig")) {
-      const am = obj.model && obj.model.allMap;
-      if (am && typeof am === "object") {
-        am.IOS_FIVE_AD = "{}";
-        am.IOS_FIVE_TOP_AD = "{}";
-        am.IOS_VERSION_UPDATE_SWITCH = "OFF";
-        am.IOS_MANDATORY_VERSION_UPDATE_SWITCH = "OFF";
-        am.IOS_SIFTCARD_SWITCH = "OFF";
-        am.IOS_DISTRIBUTION_SWITCH = "OFF";
-        am.IOS_ARTICAL_COPY_FUNCTION_CLOSE = '{"type":"0","magazineIdArr":[]}';
-        am.IOS_MAGAZINE_SUBSCRIBE__CLOSE = '{"type":"0","magazineIdArr":[],"prompt":""}';
-        am.SERVER_MAGAZINE_PROTECTION = "[]";
+      if (obj.model && typeof obj.model === "object") {
+        if (Array.isArray(obj.model.list)) {
+          obj.model.list = [];
+        }
+        const am = obj.model.allMap;
+        if (am && typeof am === "object") {
+          am.IOS_FIVE_AD = "{}";
+          am.IOS_FIVE_TOP_AD = "{}";
+          am.IOS_VERSION_UPDATE_SWITCH = "OFF";
+          am.IOS_MANDATORY_VERSION_UPDATE_SWITCH = "OFF";
+          am.IOS_SIFTCARD_SWITCH = "OFF";
+          am.IOS_DISTRIBUTION_SWITCH = "OFF";
+          am.IOS_ARTICAL_COPY_FUNCTION_CLOSE = '{"type":"0","magazineIdArr":[]}';
+          am.IOS_MAGAZINE_SUBSCRIBE__CLOSE = '{"type":"0","magazineIdArr":[],"prompt":""}';
+          am.SERVER_MAGAZINE_PROTECTION = "[]";
+        }
       }
       return finish();
     }
 
-    // 2. 底部导航栏动态「大促/市集」与悬浮购物车清理
+    // 2. 底部导航栏动态「大促/市集」换皮与悬浮购物车清理
     if (url.includes("/navigation/bottom/search")) {
       if (args.hide_market_tab) {
         obj.model = null;
@@ -136,18 +170,61 @@
       return finish();
     }
 
-    // 3. 顶栏频道栏精简与搜索推广词净化
+    // 3. 顶栏频道栏与「设置默认频道」列表净化、按开关删减频道及默认频道锁定
     if (url.includes("/api/cueWord/cueWordList")) {
       const m = obj.model;
-      if (m && Array.isArray(m.appBar)) {
-        if (args.clean_tabs) {
-          m.appBar = m.appBar.filter((tab) => {
-            if (!tab) return false;
-            if (tab.barType === 15 || DROP_TAB_NAMES.has(String(tab.barName || "").trim())) return false;
+      if (m && Array.isArray(m.appBar) && m.appBar.length > 0) {
+        const origList = m.appBar;
+        const forcedDefault = (args.default_tab && args.default_tab !== "0" && args.default_tab.toLowerCase() !== "auto")
+          ? args.default_tab.trim()
+          : "";
+
+        let filtered = origList.filter((tab) => {
+          if (!tab) return false;
+          const name = String(tab.barName || "").trim();
+          if (forcedDefault && name === forcedDefault) {
             tab.pic = null;
             return true;
-          });
+          }
+          if (args.clean_tabs) {
+            const link = String(tab.linkUrl || "");
+            if (
+              tab.barType === 15 ||
+              tab.barType === 23 ||
+              PROMO_TAB_NAMES.has(name) ||
+              /(?:xiaoeknow\.com|youzan\.com|enterpriseWebSite)/i.test(link)
+            ) {
+              return false;
+            }
+          }
+          const switchKey = CHANNEL_SWITCH_BY_NAME[name];
+          if (switchKey && !args[switchKey]) {
+            return false;
+          }
+          tab.pic = null;
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          const fallback = origList.find((t) => t && (t.barType === 8 || String(t.barName || "").trim() === "数字刊")) || origList[0];
+          if (fallback) {
+            fallback.pic = null;
+            filtered = [fallback];
+          }
         }
+
+        if (forcedDefault) {
+          const target = filtered.find((t) => String(t.barName || "").trim() === forcedDefault);
+          if (target) {
+            for (const t of filtered) t.isSelected = (t === target);
+          }
+        }
+        if (!filtered.some((t) => t.isSelected === true)) {
+          const magTab = filtered.find((t) => t.barType === 8 || String(t.barName || "").trim() === "数字刊") || filtered[0];
+          if (magTab) magTab.isSelected = true;
+        }
+
+        m.appBar = filtered;
       }
       return finish();
     }
@@ -179,39 +256,75 @@
       return finish();
     }
 
-    // 5. 数字刊首页净化（去「广告位1」「广告位2」及可选顶部轮播/金刚区）
+    // 5. 数字刊首页净化（去「广告位1」「广告位2」、顶部轮播/金刚区，并按配置消除顶部「数字刊会员：2099-12-31到期」横幅）
     if (url.includes("/api/NewHomepage/magazine")) {
       const m = obj.model;
-      if (m && Array.isArray(m.data)) {
-        m.data = m.data.filter((mod) => {
-          if (!mod) return false;
-          const st = mod.style;
-          const nm = String(mod.name || "");
-          if (st === 63 || nm.includes("广告")) return false;
-          if (args.hide_banner && (st === 34 || st === 39)) return false;
-          return true;
-        });
+      if (m && typeof m === "object") {
+        if (Array.isArray(m.data)) {
+          m.data = m.data.filter((mod) => {
+            if (!mod) return false;
+            const st = mod.style;
+            const nm = String(mod.name || "");
+            if (st === 63 || nm.includes("广告")) return false;
+            if (args.hide_banner && (st === 34 || st === 39)) return false;
+            return true;
+          });
+        }
+        if (args.unlock_mag) {
+          if (args.mag_vip_bar === 0) {
+            m.magazineVipInfo = [];
+            m.userCost = null;
+          } else if (Array.isArray(m.magazineVipInfo)) {
+            const exp = args.mag_vip_bar === 2 ? "2099-12-31" : "";
+            for (const v of m.magazineVipInfo) {
+              if (v && typeof v === "object") {
+                v.vip = true;
+                v.vipValid = true;
+                v.vipExpiration = exp;
+              }
+            }
+          }
+        }
       }
       return finish();
     }
 
-    // 6. 账号与会员中心状态解锁（消除非会员锁标与续费横幅）
+    // 6. 账号与会员中心状态（保留「我的」页与「会员」页知识会员 vipLevel:5 到期时间，按配置消除数字刊首页顶栏 vipLevel:6 时间）
     if (url.includes("/vip/loadMyVipV2")) {
       if (args.unlock_mag && Array.isArray(obj.model)) {
         const seen = new Set();
+        const nextList = [];
         for (const v of obj.model) {
-          if (v && typeof v === "object") {
+          if (!v || typeof v !== "object") continue;
+          if (v.vipLevel === 6) {
+            if (args.mag_vip_bar === 0) continue;
             v.vip = true;
             v.vipValid = true;
-            v.vipExpiration = "2099-12-31";
-            seen.add(v.vipLevel);
+            v.vipExpiration = args.mag_vip_bar === 2 ? "2099-12-31" : "";
+            seen.add(6);
+            nextList.push(v);
+            continue;
           }
+          v.vip = true;
+          v.vipValid = true;
+          v.vipExpiration = "2099-12-31";
+          seen.add(v.vipLevel);
+          nextList.push(v);
         }
-        for (const lv of [1, 5, 6]) {
+        for (const lv of [1, 5]) {
           if (!seen.has(lv)) {
-            obj.model.push({ vipLevel: lv, vipExpiration: "2099-12-31", vip: true, vipValid: true });
+            nextList.push({ vipLevel: lv, vipExpiration: "2099-12-31", vip: true, vipValid: true });
           }
         }
+        if (args.mag_vip_bar !== 0 && !seen.has(6)) {
+          nextList.push({
+            vipLevel: 6,
+            vipExpiration: args.mag_vip_bar === 2 ? "2099-12-31" : "",
+            vip: true,
+            vipValid: true
+          });
+        }
+        obj.model = nextList;
       }
       return finish();
     }
@@ -241,13 +354,20 @@
       return finish();
     }
 
-    // 7. 数字刊期刊目录、往期列表与专栏解锁
+    // 7. 数字刊期刊目录、往期列表与专栏解锁（修复 expireTime/themeResidueTime 剩余秒数误填导致的「限时免费 47481666 天」顶栏）
     if (url.includes("/api/magazine/detail")) {
       const m = obj.model;
       if (args.unlock_mag && m && typeof m === "object") {
-        Object.assign(m, { subscribe: 1, buySingleMagazine: true, feeType: 0, expireTime: 4102415999000 });
+        Object.assign(m, {
+          subscribe: 1,
+          buySingleMagazine: true,
+          feeType: 0,
+          expireTime: -2,
+          themeResidueTime: 0,
+          themeFreeId: 0
+        });
         if (m.vipInfo && typeof m.vipInfo === "object") {
-          Object.assign(m.vipInfo, { vip: true, vipValid: true, vipExpiration: "2099-12-31" });
+          Object.assign(m.vipInfo, { vip: true, vipValid: true, vipExpiration: "" });
         }
       }
       return finish();
@@ -257,7 +377,8 @@
       const m = obj.model;
       if (args.unlock_mag && m && typeof m === "object") {
         m.subscribe = 1;
-        m.themeResidueTime = 4102415999;
+        m.themeResidueTime = 0;
+        m.themeFreeId = 0;
       }
       return finish();
     }
@@ -292,7 +413,7 @@
       Object.assign(m, { subscribe: 1, feeType: 0, attrib: 0, price: "0", originPrice: 0 });
       if (m.zhuanlan && typeof m.zhuanlan === "object") m.zhuanlan.feeType = 0;
       if (m.vipInfo && typeof m.vipInfo === "object") {
-        Object.assign(m.vipInfo, { vip: true, vipValid: true, vipExpiration: "2099-12-31" });
+        Object.assign(m.vipInfo, { vip: true, vipValid: true, vipExpiration: "" });
       }
 
       const artId = String(m.id || getQueryParam(url, "id") || "");
