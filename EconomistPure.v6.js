@@ -1,4 +1,4 @@
-// EconomistPure.v4.js — 经济学人 (The Economist) 液态玻璃底栏极简 3 栏（默认去播客+视频）、隐藏右上角 Insider、Realtime 实时破除本地缓存、根除灰色广告框、视频秒开与全文+音频解锁脚本 (Hey-sayiwanna)
+// EconomistPure.v6.js — 经济学人 (The Economist) 开启 eng_sub_type_switch_enabled 动态底栏总控、精简液态玻璃底栏（客户端要求满 5 栏：去掉播客/视频后以 Games、Shorts 补位）、隐藏右上角 Insider、修复 Firebase SDK 小写 etag 激活、根除灰色广告框、视频秒开与全文+音频解锁脚本 (Hey-sayiwanna)
 (() => {
   const url = (typeof $request !== "undefined" && $request && $request.url) || "";
   const isRequestPhase = typeof $response === "undefined";
@@ -47,8 +47,9 @@
   const SIG_KEY = "EconomistPure_RC_Sig";
   const VER_KEY = "EconomistPure_RC_Ver";
   const TARGET_VER_KEY = "EconomistPure_RC_TargetVer";
+  const BASE_VER = 999500;
   const currentSig =
-    "v4|" +
+    "v6|" +
     [
       args.unlock_entitlements,
       args.fast_video_start,
@@ -80,27 +81,24 @@
 
   // ==================== A. 请求阶段拦截 (type=http-request) ====================
   if (isRequestPhase) {
-    // A1. Firebase Realtime Config 实时失效流：升级模块或改开关后立即触发客户端 0~3 秒内重拉 firebase:fetch，平时静默休眠
+    // A1. Firebase Realtime Config 实时失效流：模块升级或改参数后幂等下发目标模板号触发 0~3s 内重拉，同步完成后返回 3600s 长休眠且不抛错
     if (url.includes("firebaseremoteconfigrealtime.googleapis.com") && url.includes("streamFetchInvalidations")) {
       const appliedSig = psRead(SIG_KEY);
       if (appliedSig !== currentSig) {
-        const prevVer = Number(psRead(VER_KEY)) || 999400;
-        const prevTarget = Number(psRead(TARGET_VER_KEY)) || 999400;
-        const nextTarget = Math.max(prevVer, prevTarget, 999400) + 1;
+        const prevVer = Number(psRead(VER_KEY)) || BASE_VER;
+        const nextTarget = Math.max(prevVer, BASE_VER) + 1;
         psWrite(nextTarget, TARGET_VER_KEY);
         return $done({
           response: {
             status: 200,
             headers: {
-              "Content-Type": "application/json; charset=UTF-8",
-              "Cache-Control": "no-store"
+              "content-type": "application/json; charset=UTF-8",
+              "cache-control": "no-store"
             },
-            body: JSON.stringify([
-              {
-                latestTemplateVersionNumber: String(nextTarget),
-                retryIntervalSeconds: 20
-              }
-            ])
+            body: JSON.stringify({
+              latestTemplateVersionNumber: String(nextTarget),
+              retryIntervalSeconds: 15
+            })
           }
         });
       }
@@ -108,23 +106,25 @@
         response: {
           status: 200,
           headers: {
-            "Content-Type": "application/json; charset=UTF-8",
-            "Cache-Control": "no-store"
+            "content-type": "application/json; charset=UTF-8",
+            "cache-control": "no-store"
           },
-          body: JSON.stringify([{ featureDisabled: true }])
+          body: JSON.stringify({
+            retryIntervalSeconds: 3600
+          })
         }
       });
     }
 
-    // A2. 隐藏右上角 Insider 时在请求层直接 0ms 本地秒空（省掉 122KB 跨洋代理往返与 600ms 等待）
+    // A2. 隐藏右上角 Insider 时在请求层直接 0ms 本地秒空（省掉 122KB 跨洋代理往返）
     if (url.includes("video-api.economist.com/events/insider")) {
       if (args.hide_insider) {
         return $done({
           response: {
             status: 200,
             headers: {
-              "Content-Type": "application/json; charset=UTF-8",
-              "Cache-Control": "no-store"
+              "content-type": "application/json; charset=UTF-8",
+              "cache-control": "no-store"
             },
             body: '{"data":[]}'
           }
@@ -150,7 +150,7 @@
     return args.hide_insider ? $done({ body: '{"data":[]}' }) : $done({});
   }
 
-  // B1. Firebase Remote Config：接管底部液态玻璃导航栏 (bottom_navbar_tabs_config)、默认去播客与视频、隐藏右上角 Insider、关闭全部灰色广告框并注入动态非空 ETag 强制激活
+  // B1. Firebase Remote Config：开启 eng_sub_type_switch_enabled 动态底栏总控、接管 bottom_navbar_tabs_config、隐藏右上角 Insider 并写入全小写 etag 触发 SDK 激活
   if (url.includes("firebaseremoteconfig.googleapis.com") && url.includes("economist-mobile-liskov")) {
     let rc;
     try {
@@ -211,12 +211,25 @@
     entries.ad_sizes = '{"adSizes":{"article":{"mpu":[],"interscroller":[]}}}';
     entries.settings_clear_cache_button_enabled = "true";
 
-    // 底部液态玻璃导航栏按开关动态组装（覆盖 legacy / play / premium 全部分组，默认仅留 today / weekly / for_you 极简 3 栏）
+    // 核心破局点 1：开启客户端订阅类型动态底栏切换总控开关（官方默认仅对加/丹/挪/瑞四国开放，country_code=hk 默认 false 会锁死在 legacy=true 原生 5 栏）
+    entries.eng_sub_type_switch_enabled = "true";
+
+    // 底部液态玻璃导航栏按开关动态组装（覆盖 legacy / play / premium 全部分支，默认仅留 today / weekly / for_you 极简 3 栏）
     const customTabs = ["today"];
     if (args.keep_tab_weekly) customTabs.push("weekly");
     if (args.keep_tab_podcasts) customTabs.push("podcasts");
     if (args.keep_tab_video) customTabs.push("video");
     if (args.keep_tab_foryou) customTabs.push("for_you");
+    // v6：真机抓包证实配置已激活（文章灰框消失、视频 playlist_limit 10→15），但 3 个元素的底栏被客户端忽略并回退默认 5 栏；
+    // 官方 legacy / play / premium 三套全是 5 个元素，故不足 5 个时用非播客、非长视频的 games / shorts 补满 5 个（插在 for_you 之前）
+    const TAB_SLOTS = 5;
+    for (const filler of ["games", "shorts"]) {
+      if (customTabs.length >= TAB_SLOTS) break;
+      if (customTabs.includes(filler)) continue;
+      const fyIdx = customTabs.indexOf("for_you");
+      if (fyIdx >= 0) customTabs.splice(fyIdx, 0, filler);
+      else customTabs.push(filler);
+    }
     entries.bottom_navbar_tabs_config = JSON.stringify({
       legacy: customTabs,
       play: customTabs,
@@ -226,8 +239,11 @@
     entries.video_enabled = args.keep_tab_video ? "true" : "false";
     if (!args.keep_tab_video) {
       entries.video_puwilo_enabled_home_n_hub = "false";
+      entries.puwilo_video_enabled = "false";
       entries.featured_video_home_enabled = "false";
       entries.eng_video_homescreen_enabled = "false";
+      entries.shorts_in_search_result_enabled = "false";
+      entries.vertical_video_deeplink_enabled = "false";
     }
 
     // 默认去掉播客栏时同步关闭首页推荐播客横条与继续收听推广（完整保留文章内真人朗读与周刊连播 TTS/Audio 开关）
@@ -237,20 +253,27 @@
       entries.featured_podcast = "{}";
       entries.podcast_continue_listening_section_enabled = "false";
       entries.podcast_downloads_enabled = "false";
-      entries.podcast_tab_configuration = '{"collection_sort_priority":{},"trailers_to_include":[]}';
+      entries.podcast_season_tabs_enabled = "false";
+      entries.eng_podcastV2_enabled = "false";
+      entries.show_page_deeplink_enabled = "false";
+      entries.podcast_tab_configuration = '{"collection_sort_priority":{},"trailers_to_include":[],"collection_to_exclude":[],"episode_list_page_size":0,"header_background_color":{}}';
     }
 
-    // 隐藏首页右上角视频 Insider 按钮及动效光圈
+    // 隐藏首页右上角视频 Insider 按钮及动效光圈（同时关死付费升级引导以防出现促销角标）
     if (args.hide_insider) {
       entries.insider_enabled = "false";
       entries.insider_featured_home_enabled = "false";
       entries.insider_circular_animation_enabled = "false";
+      entries.insider_acquisition_purchase_enabled = "false";
+      entries.insider_remember_pause_state_enabled = "false";
+      entries.insider_video_chapters_enabled = "false";
       entries.eng_video_homescreen_enabled = "false";
       entries.featured_video_home_enabled = "false";
       entries.insider_hub_faq_enabled = "false";
       entries.insider_gifting_enabled = "false";
       entries.insider_sharing_enabled = "false";
       entries.insider_add_to_calendar_enabled = "false";
+      entries.insider_faq = "{}";
       entries.insider_banner = "";
       entries.insider_video_bg_url = "";
     }
@@ -265,6 +288,7 @@
       entries.free_article_allowance_limit_play = "9999";
       entries.regwall_content_enabled = "false";
       entries.regwall_onboarding_enabled = "false";
+      entries.paywall_content_marketing_cards = "[]";
     }
 
     if (args.fast_video_start) {
@@ -292,45 +316,50 @@
     rc.entries = entries;
     rc.state = "UPDATE";
     const curVer = Number(rc.templateVersion) || 0;
-    const prevVer = Number(psRead(VER_KEY)) || 999400;
-    const targetVer = Number(psRead(TARGET_VER_KEY)) || 999401;
+    const prevVer = Number(psRead(VER_KEY)) || BASE_VER;
+    const targetVer = Number(psRead(TARGET_VER_KEY)) || (BASE_VER + 1);
     const finalVer = Math.max(curVer + 10, prevVer + 1, targetVer);
     rc.templateVersion = String(finalVer);
 
     psWrite(finalVer, VER_KEY);
     psWrite(currentSig, SIG_KEY);
 
-    // 关键修复：Firebase iOS SDK 12.4.0 依靠非空且变化的响应 ETag 更新 lastETagUpdateTime 才会触发 activateWithCompletion 激活新配置
+    // 核心破局点 2：Firebase iOS SDK 12.4.0 (RCNConfigFetch.m:591) 用 allHeaderFields[@"etag"] 读取全小写键名！
+    // 若写成大写 ETag 会导致 latestETag 为 nil、lastETagUpdateTime 恒为 0，致使 activateWithCompletion (FIRRemoteConfig.m:424) 直接跳过不激活！
     const outHeaders = Object.assign({}, $response.headers || {});
-    delete outHeaders.etag;
-    delete outHeaders.ETag;
-    delete outHeaders.Etag;
-    outHeaders.ETag = `etag-economist-pure-${finalVer}-${Date.now()}`;
+    for (const hk of Object.keys(outHeaders)) {
+      if (hk.toLowerCase() === "etag" || hk.toLowerCase() === "content-length") {
+        delete outHeaders[hk];
+      }
+    }
+    outHeaders.etag = `etag-economist-pure-${finalVer}-${Date.now()}`;
     return $done({ headers: outHeaders, body: JSON.stringify(rc) });
   }
 
-  // B2. 客户端订阅权限与免费阅读额度接口解锁（激活全套 TE.INSIDERDIGITAL 权限并清空 metered 计量墙）
+  // B2. 客户端订阅权限与免费阅读额度接口解锁（使用纯净数字版 premium 权限集，不混入 TE.PLAY 以防触发音视频轻享档分支，隐藏 Insider 时同步移除 TE.INSIDER 标记）
   if (url.includes("/teg/user/entitlements/api/")) {
     if (!args.unlock_entitlements) return $done({});
+    const fcxList = [
+      "TE.WEB",
+      "TE.APP",
+      "TE.PODCAST",
+      "TE.PODCASTWEB",
+      "TE.PODCASTNL",
+      "TE.NEWSLETTER",
+      "TE.ESPRESSOAPP",
+      "TE.ESPRESSOWEB",
+      "TE.ESPRESSOPOD",
+      "TE.ESPRESSONL"
+    ];
+    if (!args.hide_insider) {
+      fcxList.push("TE.INSIDER");
+    }
     const unlocked = {
       economist: {
         active: {
-          set_code: "TE.INSIDERDIGITAL",
+          set_code: args.hide_insider ? "TE.DIGITAL" : "TE.INSIDERDIGITAL",
           fcx: {
-            entitlements: [
-              "TE.WEB",
-              "TE.APP",
-              "TE.PODCAST",
-              "TE.PODCASTWEB",
-              "TE.PODCASTNL",
-              "TE.NEWSLETTER",
-              "TE.ESPRESSOAPP",
-              "TE.ESPRESSOWEB",
-              "TE.ESPRESSOPOD",
-              "TE.ESPRESSONL",
-              "TE.INSIDER",
-              "TE.PLAY"
-            ],
+            entitlements: fcxList,
             metered: []
           }
         },
@@ -496,9 +525,12 @@
 
     if (!changed) return $done({});
     const outHeaders = Object.assign({}, $response.headers || {});
-    delete outHeaders.etag;
-    delete outHeaders.ETag;
-    delete outHeaders.Etag;
+    for (const hk of Object.keys(outHeaders)) {
+      if (hk.toLowerCase() === "etag" || hk.toLowerCase() === "content-length") {
+        delete outHeaders[hk];
+      }
+    }
+    outHeaders["cache-control"] = "no-store";
     return $done({ headers: outHeaders, body: JSON.stringify(obj) });
   }
 
