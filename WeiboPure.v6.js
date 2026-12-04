@@ -1,0 +1,1212 @@
+// WeiboPure.v6.js — 微博 & 微博轻享版全合一极速去广告与精简脚本 (Hey-sayiwanna)
+(() => {
+  if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 2) {
+    return $done({});
+  }
+  const rawBody = $response.body;
+  const url = ($request && $request.url) || "";
+
+  // 0. 前置短路：首页左上角「超话」侧拉抽屉流直接返回空列表（与 Map Local 双保险，不影响正常进入具体超话）
+  if (url.includes("/2/statuses/container_timeline_topic") && url.includes("left_discovery")) {
+    return $done({ body: '{"items":[],"moreInfo":{"noMore":true}}' });
+  }
+
+  // 1. 参数解析（前置轻量解析，兼容中英文键名与旧版参数）
+  const args = {
+    default_follow: 1, hide_home_hot: 0, single_col_hot: 0, clean_comment: 1,
+    profile_grid: 8, clean_profile: 1, clean_message: 1, clean_ai: 1
+  };
+  const ARG_MAP = {
+    "默认进关注": "default_follow", default_follow: "default_follow",
+    "隐藏顶栏推荐": "hide_home_hot", hide_home_hot: "hide_home_hot",
+    "热搜改单列": "single_col_hot", single_col_hot: "single_col_hot",
+    "精简评论区": "clean_comment", clean_comment: "clean_comment",
+    "我的页宫格": "profile_grid", profile_grid: "profile_grid",
+    "精简我的页": "clean_profile", "我的页模块": "clean_profile", clean_profile: "clean_profile", profile_cards: "clean_profile",
+    "精简消息页": "clean_message", "精简私信夹": "clean_message", clean_message: "clean_message",
+    "去除AI智搜": "clean_ai", clean_ai: "clean_ai"
+  };
+  if (typeof $argument === "string" && $argument.length > 0) {
+    for (const pair of $argument.split("&")) {
+      const eq = pair.indexOf("=");
+      if (eq <= 0) continue;
+      let k = pair.slice(0, eq).trim();
+      let v = pair.slice(eq + 1).trim();
+      try { k = decodeURIComponent(k); } catch (_) {}
+      try { v = decodeURIComponent(v); } catch (_) {}
+      const mapped = ARG_MAP[k];
+      if (mapped && v !== "" && !v.startsWith("{{{")) {
+        const n = Number(v);
+        if (mapped === "clean_profile") {
+          args.clean_profile = (v === "0" || n === 0) ? 0 : 1;
+        } else {
+          args[mapped] = Number.isNaN(n) ? v : n;
+        }
+      }
+    }
+  }
+
+  // 2. 灰度开关零 JSON.parse 热补丁（阻断首页左上角超话、card217 错过了热搜、视频半屏评论左下角 AI 智搜 p_mm_half_ai_search_ios 与动态底栏）
+  if (url.includes("/2/client/abserver_list") || url.includes("/2/client/get_grayfeature")) {
+    const baseRe = /("(?:p_checkin_\w+|p_sg_(?:new_home_\w+|newhome_\w+|page_new_home_\w+|home_\w+|top_super_group_\w+|v_supergroup_\w+|left_discover\w*|topleft_guide_\w+|side_pub_module_\w+|ugc_dot_view_\w+|ugc_animate_dot_\w+|entrance_lottie_\w+|pop_guide_\w+|checkin_\w+|one_checkin_\w+|lucky_bag_\w+|fans_packet_\w+|fans_envelope_\w+|comment_luck_bag_\w+)|p_supergroup_newbar_\w+|p_ug_navlottery_\w+|p_ad_\w+|wb_ad_\w+|p_search_card217_\w*|p_card_217_\w*|p_search_hot_widget_alert_\w*|p_hot_search_title_audio_bubble|p_video_hot_search_card_\w+|p_video_comment_hot_search_\w+|p_wbl_half_comment_float_\w+|p_wbl_sg_comment_redpacket_\w+|p_feed_(?:content_supertopic_enable|super_topic_forward_title_enable|vip_like_anim_enable)|p_msg_(?:noticeflow_supertopic_enable|super_topic_tags_enable)|p_hot_channel_bubble_enable_d94|p_discover_tab_lottie_a_enable|[^"]*(?:redpacket|red_packet)(?![^"]*(?:disable|fix))[^"]*)"\s*:\s*)(true|"true"|"True")/g;
+    let patched = rawBody
+      .replace(baseRe, (_, pfx, val) => pfx + (val.charAt(0) === '"' ? '"false"' : "false"))
+      .replace(/("p_sg_pagev2_c82_enable"\s*:\s*)"1"/g, '$1"0"');
+    if (args.clean_ai) {
+      const aiRe = /("(?:p_mm_half_ai_search_\w*|p_mm_chat_(?:log_)?ai_\w*|p_detail_dyna_\w*|p_ai_(?:anchor|bottom|comment|composer|image|preload|prload|search|share)\w*|p_aigc_\w*|p_sg_page_ai_\w*|p_feed_(?:detail_floating_ai_\w+|ai_\w+|detail_ai_\w+|detail_dyna_bottom_bar_\w+|footer_smart_search\w*|half_cmt_cp_ai_\w+|ruibin_enable_ai_vote)|p_enable_(?:ai_search_\w+|detail_dyna_btn_bar\w*|detail_page_dyna_btn_bar\w*)|p_msg_ai_\w*|p_search_(?:ai_\w+|footer_flota_\w+|result_ai_\w+)|p_searchall_half_zhisou|p_searchvc_add_ai_\w*|p_userinfo_ai\w*|p_video_ai_\w*|p_wbl_ai_\w*|wb_hot_ai_\w*)"\s*:\s*)(true|"true"|"True")/g;
+      patched = patched.replace(aiRe, (_, pfx, val) => pfx + (val.charAt(0) === '"' ? '"false"' : "false"));
+    }
+    if (url.includes("/2/client/get_grayfeature")) {
+      patched = patched.replace(/("ab_version"\s*:\s*)(\d+)/, (_, pfx, num) => pfx + String(Number(num) + 6));
+    }
+    return $done(patched === rawBody ? {} : { body: patched });
+  }
+
+  // 3. SDK 开屏广告（兼容尾部附带非标准 "OK" 字符串）
+  if (url.includes("/interface/sdk/sdkad.php")) {
+    try {
+      const s = rawBody.indexOf("{");
+      const e = rawBody.lastIndexOf("}");
+      if (s < 0 || e <= s) return $done({});
+      const o = JSON.parse(rawBody.slice(s, e + 1));
+      if (!o || typeof o !== "object" || Array.isArray(o)) return $done({});
+      Object.assign(o, {
+        needlocation: false, show_push_splash_ad: false,
+        background_delay_display_time: 31536000, lastAdShow_delay_display_time: 31536000,
+        realtime_ad_video_stall_time: 0, realtime_ad_timeout_duration: 0
+      });
+      if (Array.isArray(o.ads)) o.ads = [];
+      if (o.cached_ad && Array.isArray(o.cached_ad.ads)) o.cached_ad.ads = [];
+      return $done({ body: JSON.stringify(o) + (/OK\s*$/.test(rawBody) ? "OK" : "") });
+    } catch (_) {
+      return $done({});
+    }
+  }
+
+  // 识别是否为「微博轻享版（原国际版）」发往 api.weibo.cn 的请求：轻享版严禁裁剪正常博文/用户内部字段，保障本地浏览记录入库
+  const isIntl = url.includes("c=weicoabroad") || url.includes("Weibo_intl");
+  if (
+    isIntl && (
+      url.includes("/2/statuses/container_detail") ||
+      url.includes("/2/statuses/extend") ||
+      url.includes("/2/statuses/show") ||
+      url.includes("/2/statuses/longtext_show_batch")
+    )
+  ) {
+    return $done({});
+  }
+
+  let obj;
+  try {
+    obj = JSON.parse(rawBody);
+  } catch (_) {
+    return $done({});
+  }
+  if (!obj || typeof obj !== "object") return $done({});
+
+  const ALLOW_FOLLOW_GROUPS = new Set(["全部关注", "最新微博", "特别关注", "好友圈", "互相关注", "原创", "视频"]);
+  const COMMENT_AD_TYPES = new Set(["广告", "廣告", "相关内容", "推荐", "热推", "推薦", "荐读", "相关评论"]);
+  const DISCOVER_DROP_CARDS = new Set([22, 118, 206, 217, 247, 249, 261, 291]);
+  const TOP4_GRID_IDS = new Set(["100505_-_album", "100505_-_like", "100505_-_watchhistory", "100505_-_draft"]);
+  // 仅包含「更多功能」(mecard/revision) 内无法手动关闭的固定推广卡（凡 canEdit==="1" 的用户可自选模块一律保留）
+  const PROFILE_NON_REMOVABLE_DROP = new Set([
+    "100505_-_labelcard", "100505_-_newusertask", "100505_-_adphoto", "100505_-_advideo",
+    "100505_-_hongbao2022", "100505_-_hongrenjie2022", "100505_-_weibonight2023",
+    "mine_attent_title", "100505_-_meattent_pic"
+  ]);
+  const REMIND_JUNK_KEYS = [
+    "home_super_group", "supertopic_unread", "RedPackets", "qiandao", "daka", "sign_gift", "jifen",
+    "jieqian", "jieqian1", "jieqian2", "jieqian3", "licai", "licai1", "licai2", "licai3",
+    "xinyongka1", "xinyongka2", "xinyongka3", "jinrong1", "jinrong2", "jinrong3", "fafacredit",
+    "fenqi", "creditcard", "card_coupon", "card_privilegeone", "card_privilegetwo", "lucky_treasure",
+    "leguagua", "wccaipiao", "caipiao", "jingcai", "feed_remind_bubble", "thedot_test", "thedot_test02"
+  ];
+  const MENU_DENY = new Set([
+    "creatortypeask", "creator_task", "mblog_menus_avatar_widget", "mblog_menus_card_bg",
+    "mblog_menus_custom", "mblog_menus_home", "mblog_menus_novelty", "mblog_menus_open_reward",
+    "mblog_menus_popularize", "mblog_menus_promote", "mblog_menus_video_feedback",
+    "mblog_menus_video_later", "vip_like_animation"
+  ]);
+  const DM_JUNK_NAMES = new Set([
+    "活动通知", "钱包通知", "热搜简报", "微博智搜", "创作者小助手", "上新通知",
+    "微博小秘书", "微博会员小秘书", "微博会员", "微博红包", "种草小星星",
+    "闪聊", "绿洲", "微博任务", "微博钱包", "超话小秘书"
+  ]);
+  const DM_JUNK_UIDS = new Set([
+    "1642909335", "4771252927990411", "4773092491265397", "5032082252763255", "7892270010",
+    "4773091677573953", "4891891982403966", "5743923782", "2715025067", "5136362277", "6571964646"
+  ]);
+
+  const del = (o, keys) => {
+    if (o && typeof o === "object") for (const k of keys) delete o[k];
+  };
+  const finish = () => $done({ body: JSON.stringify(obj) });
+
+  try {
+    // 4. 开屏预载清理
+    if (url.includes("/ad/preload") || url.includes("/wbapplua/wbpullad.lua") || url.includes("/preload/get_ad")) {
+      if (Array.isArray(obj.ads)) obj.ads = [];
+      if (obj.ads && Array.isArray(obj.ads.creatives)) obj.ads.creatives = [];
+      if (obj.cached_ad && Array.isArray(obj.cached_ad.ads)) obj.cached_ad.ads = [];
+      obj.last_ad_show_interval = 31536000;
+      if ("background_interval" in obj) obj.background_interval = 31536000;
+      if ("realtime_api_timeout" in obj) obj.realtime_api_timeout = 0;
+      if ("realtime_video_stall_time" in obj) obj.realtime_video_stall_time = 0;
+      if ("foreground_req_preload" in obj) obj.foreground_req_preload = 0;
+      return finish();
+    }
+
+    // 5. 私信长连接入口配置（去消息页左上角发现群、福袋与 AI 机器人）
+    if (url.includes("dp.im.weibo.cn/entrance")) {
+      if (args.clean_message) {
+        obj.enable_lucky_bag = 0;
+        del(obj.ext, ["discovery_group_scheme", "goldfans_scheme", "goldfans_icon_url"]);
+        if (obj.multilingualism) obj.multilingualism.discovery_group_label = "";
+      }
+      if (args.clean_ai) {
+        obj.chatbot_ids = [];
+        obj.chatbot = {};
+      }
+      return finish();
+    }
+
+    // 6. 微博轻享版 portal.php 全接口处理（含 user_footprint_new 浏览记录/足迹开关恢复）
+    if (url.includes("weibointl.api.weibo.") && url.includes("/portal.php")) {
+      handleWeiboIntlPortal(url, obj);
+      return finish();
+    }
+
+    // 7. 桌面图标/底栏浅色皮肤解锁与客户端来源推广条清理
+    if (url.includes("/aj/appicon/")) {
+      if (obj.data && Array.isArray(obj.data.list)) {
+        for (const item of obj.data.list) if (item && item.cardType) item.cardType = 2;
+      }
+      return finish();
+    }
+    if (url.includes("/!/client/light_skin")) {
+      if (obj.data && typeof obj.data === "object") obj.data.canUse = 1;
+      return finish();
+    }
+    if (url.includes("/littleskin/preview")) {
+      if (obj.data && obj.data.skin_info) obj.data.skin_info.status = 1;
+      return finish();
+    }
+    if (url.includes("/2/device/get")) {
+      if (Array.isArray(obj.cards)) obj.cards = [];
+      return finish();
+    }
+
+    // 8. 登录、启动中断配置、全局激活与红点
+    if (url.includes("/2/account/login")) {
+      if (args.default_follow) {
+        if (typeof obj.tabbar === "string" && obj.tabbar.length > 2) {
+          try {
+            const tb = JSON.parse(obj.tabbar);
+            patchTabbarObject(tb);
+            obj.tabbar = JSON.stringify(tb);
+          } catch (_) {}
+        } else if (obj.tabbar) {
+          patchTabbarObject(obj.tabbar);
+        }
+      }
+      obj.interceptad_type = "";
+      return finish();
+    }
+
+    if (url.includes("/2/client/interrupt")) {
+      patchTabbarDefaultFollow(obj);
+      return finish();
+    }
+
+    if (url.includes("/2/push/active")) {
+      del(obj, [
+        "compose_add_guide", "floating_windows_force_show", "interceptad", "interceptad_cardlist",
+        "loginconfig", "profile_lotties", "ug_red_paper", "weibo_pic_banner", "pic_viewer_banner",
+        "surprise_config", "appointment_info", "vchannel_benefits", "free_traffic_config",
+        "evaluation_composer_data", "recom_interest_content"
+      ]);
+      Object.assign(obj, {
+        home_function: 0, sg_show_type: false, home_leftbar_icon: "",
+        navigate_extend: { navigate_type: 0, navigate_scheme: "" },
+        disable_floating_window: "1", floating_window_for_live_streaming: false,
+        floating_window_show_interval: 31536000, floating_windows: [],
+        feed_bubbles: { is_show: "0", show_times: [] }, video_edit_button_list: [],
+        check_clipboard_switch: 0, open_check_passcode: "0", passcode_rules: [],
+        forbid_open_spotlight: 1,
+        feed_redpacket: {
+          type: "0", icon: "", icon_reverse: "", pre_icon: "", pre_icon_reverse: "", finish_icon: "",
+          scheme: "", pre_scheme: "", guide: "", ext: "",
+          interval: "31536000", starttime: "2208960000", endtime: "2209046399"
+        }
+      });
+      if (obj.refresh_config) delete obj.refresh_config.groups_interval;
+      if (typeof obj.abtest_version_number === "number") obj.abtest_version_number += 6;
+      if (typeof obj.abserver_version === "string" && obj.abserver_version && !obj.abserver_version.endsWith("_wp6")) {
+        obj.abserver_version = obj.abserver_version.replace(/_wp\d+$/, "") + "_wp6";
+      }
+      if (args.default_follow) obj.feedlist_change_group = [];
+      if (args.clean_ai) obj.ai_preload_config = {};
+      if (args.clean_message) delete obj.groupscheme;
+      if (obj.remind_list && Array.isArray(obj.remind_list.cards)) {
+        obj.remind_list.cards = obj.remind_list.cards.filter((c) => {
+          if (!c || c.id === "supertopic_unread") return false;
+          if (args.clean_message && c.id === "message") c.childnode = [];
+          if (c.id === "public_function_entrance" && Array.isArray(c.childnode)) {
+            c.childnode = c.childnode.filter((sub) => sub && sub.id !== "home_super_group");
+          }
+          return true;
+        });
+      }
+      if (obj.video_config) obj.video_config.red_packet = { enable: "0" };
+      patchTabbarDefaultFollow(obj);
+      return finish();
+    }
+
+    if (url.includes("/2/remind/unread_count")) {
+      if (obj.ext) for (const k of REMIND_JUNK_KEYS) if (k in obj.ext) obj.ext[k] = 0;
+      if (obj.ext_new) {
+        for (const k of REMIND_JUNK_KEYS) {
+          if (obj.ext_new[k] && typeof obj.ext_new[k] === "object") obj.ext_new[k] = { count: 0 };
+        }
+      }
+      return finish();
+    }
+
+    if (url.includes("/2/checkin/show")) {
+      obj.show = 0;
+      obj.show_time = 0;
+      return finish();
+    }
+
+    if (url.includes("/2/client/publisher_list")) {
+      const keepNames = new Set(["写微博", "图片", "相册", "视频", "拍摄", "图片/视频", "长文", "文章", "头条文章"]);
+      const allowedIds = new Set();
+      if (Array.isArray(obj.elements)) {
+        obj.elements = obj.elements.filter((el) => {
+          if (!el || !keepNames.has(el.app_name) || String(el.scheme || "").includes("content=#")) return false;
+          if (el.id) allowedIds.add(String(el.id));
+          return true;
+        });
+      }
+      if (obj.config && allowedIds.size > 0) {
+        for (const cfg of Object.values(obj.config)) {
+          if (cfg && Array.isArray(cfg.element_ids)) {
+            cfg.element_ids = cfg.element_ids.filter((id) => allowedIds.has(String(id)));
+          }
+        }
+      }
+      obj.tips = [];
+      return finish();
+    }
+
+    if (url.includes("/2/video/remind_info")) {
+      Object.assign(obj, { bubble_dismiss_time: 0, exist_remind: false, image_dismiss_time: 0, image: "", tips: "" });
+      return finish();
+    }
+
+    // 9. 首页顶栏标签与关注流分组
+    if (url.includes("/2/groups/allgroups")) {
+      if (url.includes("/allgroups/v")) {
+        if (args.default_follow) {
+          obj.defaultPageId = "homeFeed";
+          obj.feed_default = 0;
+        }
+        if (Array.isArray(obj.pageDatas)) {
+          obj.pageDatas = obj.pageDatas.filter((item) => {
+            if (!item || item.pageDataType === "homeExtend") return false;
+            if (!isIntl && args.hide_home_hot && item.pageDataType === "homeHot") return false;
+            if (args.default_follow && Array.isArray(item.categories)) {
+              for (const cate of item.categories) {
+                if (cate && cate.title === "默认分组" && Array.isArray(cate.pageDatas)) {
+                  cate.pageDatas = cate.pageDatas.filter((g) => ALLOW_FOLLOW_GROUPS.has(g && g.title));
+                }
+              }
+            }
+            return true;
+          });
+        }
+      } else if (args.default_follow) {
+        obj.feed_default = 0;
+        if (Array.isArray(obj.groups)) {
+          for (const grp of obj.groups) {
+            if (grp && grp.title === "默认分组" && Array.isArray(grp.group)) {
+              grp.group = grp.group.filter((g) => ALLOW_FOLLOW_GROUPS.has(g && g.title));
+            }
+          }
+        }
+      }
+      return finish();
+    }
+
+    // 10. 主版长文展开、帖子详情、视频半屏评论区（去除左下角 detail_dynamic AI 智搜圆钮）与评论流
+    if (url.includes("/2/statuses/longtext_show_batch")) {
+      if (obj.longtexts && Array.isArray(obj.longtexts.data)) {
+        for (const lt of obj.longtexts.data) cleanMblog(lt);
+      }
+      return finish();
+    }
+
+    if (
+      (url.includes("/2/statuses/container_detail") && !url.includes("container_detail_")) ||
+      url.includes("/2/video/comment_half_screen")
+    ) {
+      if (obj.pageHeader && obj.pageHeader.data && Array.isArray(obj.pageHeader.data.items)) {
+        obj.pageHeader.data.items = obj.pageHeader.data.items.filter(
+          (i) => i && ((i.category === "detail" && i.type === "status") || (i.category === "cell" && i.type === "span"))
+        );
+      }
+      if (args.clean_ai) {
+        del(obj, ["bottom_bar_dyna", "ai_search_config"]);
+        // 核心：视频半屏评论区与帖子详情 pageFooter 从 detail_dynamic 降级为 detail_default，直接消除左下角 AI 智搜悬浮圆钮
+        if (obj.pageFooter && obj.pageFooter.type === "detail_dynamic") {
+          obj.pageFooter.type = "detail_default";
+        }
+        if (obj.pageTitle) {
+          if (obj.pageTitle.data) delete obj.pageTitle.data.hot_search_words;
+          if (obj.pageTitle.type === "video_detail_hotwords") {
+            obj.pageTitle.type = "detail_default";
+            obj.pageTitle.data = {};
+          }
+        }
+      }
+      if (obj.detailInfo) {
+        if (obj.detailInfo.status) cleanMblog(obj.detailInfo.status);
+        if (obj.detailInfo.extend) cleanDetailExtend(obj.detailInfo.extend);
+      }
+      return finish();
+    }
+
+    if (url.includes("/2/statuses/extend")) {
+      cleanDetailExtend(obj);
+      return finish();
+    }
+
+    if (url.includes("/2/statuses/show")) {
+      cleanMblog(obj);
+      if (obj.text && typeof obj.text === "object") cleanMblog(obj.text);
+      delete obj.reward_info;
+      return finish();
+    }
+
+    if (url.includes("/2/statuses/container_detail_comment") || url.includes("/2/statuses/container_detail_mix")) {
+      delete obj.tip_msg;
+      if (obj.pageHeader && obj.pageHeader.data && Array.isArray(obj.pageHeader.data.items)) {
+        obj.pageHeader.data.items = obj.pageHeader.data.items.filter((i) => i && i.category === "detail");
+      }
+      if (Array.isArray(obj.items)) {
+        obj.items = obj.items.filter((item) => {
+          if (!item || item.type === "trend" || item.commentAdType || item.type === "comment_header_tip") return false;
+          if (item.category === "card" || item.category === "wboxcard" || item.category === "group") return false;
+          const d = item.data;
+          if (d) {
+            if (!shouldKeepComment(d) || COMMENT_AD_TYPES.has(d.adType || "") || d.card_type === 6 || d.card_type === 236) return false;
+            if (!isIntl) cleanCommentItem(d);
+          }
+          return true;
+        });
+      }
+      return finish();
+    }
+
+    if (url.includes("/2/statuses/container_detail_forward")) {
+      if (Array.isArray(obj.items)) {
+        obj.items = obj.items.filter((item) => item && item.type === "forward" && !isAd(item.data));
+        if (!isIntl) for (const item of obj.items) if (item.data) cleanMblog(item.data);
+      }
+      return finish();
+    }
+
+    if (url.includes("/2/comments/build_comments") || url.includes("/2/comments/mix_comments")) {
+      if (Array.isArray(obj.datas)) {
+        obj.datas = obj.datas.filter((item) => {
+          if (!item || COMMENT_AD_TYPES.has(item.adType || "") || item.type === 6 || item.type === 15 || item.type === 41) return false;
+          const d = item.data;
+          if (d && d.ad_from_comment) return false;
+          if (!shouldKeepComment(d)) return false;
+          if (!isIntl) cleanCommentItem(d);
+          return true;
+        });
+      }
+      if (Array.isArray(obj.root_comments)) {
+        obj.root_comments = obj.root_comments.filter((item) => {
+          if (!shouldKeepComment(item)) return false;
+          if (!isIntl) cleanCommentItem(item);
+          return true;
+        });
+      }
+      if (!isIntl) {
+        if (Array.isArray(obj.comments)) for (const item of obj.comments) cleanCommentItem(item);
+        if (obj.rootComment) cleanCommentItem(obj.rootComment);
+        if (obj.status) cleanMblog(obj.status);
+      }
+      return finish();
+    }
+
+    if (url.includes("/2/statuses/repost_timeline")) {
+      for (const k of ["reposts", "hot_reposts"]) {
+        if (Array.isArray(obj[k])) obj[k] = filterFeedArray(obj[k]);
+      }
+      return finish();
+    }
+
+    // 11. 超话流、热门推荐流与关注流（轻享版仅去广告，不修改博文内部结构）
+    if (url.includes("/2/statuses/container_timeline_topicpage")) {
+      if (Array.isArray(obj.items)) obj.items = filterFeedArray(obj.items);
+      return finish();
+    }
+
+    if (url.includes("/2/statuses/unread_topic_timeline")) {
+      if (Array.isArray(obj.cards)) {
+        obj.cards = obj.cards.filter((c) => {
+          if (!c) return false;
+          if (c.mblog) {
+            if (isAd(c.mblog)) return false;
+            if (!isIntl) cleanMblog(c.mblog);
+            return true;
+          }
+          if (c.itemid === "bottom_mix_activity" || (c.top && c.top.title === "正在活跃") || (c.card_type === 200 && c.group)) return false;
+          if (Array.isArray(c.card_group) && c.card_group.length > 0) {
+            const firstId = String((c.card_group[0] && c.card_group[0].itemid) || "");
+            if (["guess_like_title", "cats_top_title", "chaohua_home_readpost_samecity_title"].includes(firstId)) return false;
+            c.card_group = c.card_group.filter((n) => n && !["chaohua_discovery_banner_1", "bottom_mix_activity"].includes(String(n.itemid || "")));
+          }
+          return true;
+        });
+      }
+      return finish();
+    }
+
+    if (url.includes("/2/statuses/container_timeline_topic")) {
+      if (obj.loadedInfo) delete obj.loadedInfo.headers;
+      if (obj.header && obj.header.data) delete obj.header.data.follow_guide_info;
+      if (Array.isArray(obj.items)) {
+        obj.items = obj.items.filter((item) => {
+          if (!item || isAd(item.data)) return false;
+          if (item.category === "feed" && item.data && !isIntl) cleanMblog(item.data);
+          if (item.category === "group" && Array.isArray(item.items)) {
+            item.items = item.items.filter((sub) => {
+              const sd = (sub && sub.data) || {};
+              const sid = String(sd.itemid || "");
+              const aid = String((sub && sub.itemExt && sub.itemExt.anchorId) || "");
+              if (isAd(sd) || sid.includes("banner") || aid === "chaohua_discovery_banner_1") return false;
+              if (sub.category === "feed" && !isIntl) cleanMblog(sd);
+              return true;
+            });
+            return item.items.length > 0;
+          }
+          return true;
+        });
+      }
+      return finish();
+    }
+
+    if (url.includes("/2/!/huati/discovery_home_bottom_channels")) {
+      delete obj.button_configs;
+      return finish();
+    }
+
+    if (
+      url.includes("/2/statuses/container_timeline_hot") ||
+      url.includes("/2/statuses/unread_hot_timeline") ||
+      url.includes("statuses_unread_hot_timeline")
+    ) {
+      stripTimelineEnvelope(obj, false);
+      if (Array.isArray(obj.items)) {
+        obj.items = obj.items.filter((item) => {
+          if (!item || item.category !== "feed") return false;
+          const src = item.data || item.status;
+          if (!src || isAd(src)) return false;
+          const tText = src.title && src.title.text;
+          if (typeof tText === "string" && /(?:的人也关注|你可能感兴趣|热推)/.test(tText)) return false;
+          if (!isIntl) cleanMblog(src);
+          return true;
+        });
+      }
+      return finish();
+    }
+
+    if (
+      url.includes("/2/statuses/container_timeline") ||
+      url.includes("/2/statuses/unread_friends_timeline") ||
+      url.includes("/2/statuses/friends/timeline") ||
+      url.includes("/2/statuses/friends_timeline") ||
+      url.includes("/2/groups/timeline") ||
+      /\/2\/\w{5}\/timeline/.test(url)
+    ) {
+      stripTimelineEnvelope(obj, !isIntl);
+      if (Array.isArray(obj.items)) {
+        const out = [];
+        for (const item of obj.items) {
+          if (!item || isJunkFollowGroup(item)) continue;
+          if (item.category === "feed") {
+            const src = item.data || item.status;
+            if (!src || isAd(src)) continue;
+            if (src.title && typeof src.title.text === "string" && /(?:为你推荐|热推)/.test(src.title.text)) continue;
+            if (!isIntl && src.user && src.user.following === false && !src.retweeted_status) continue;
+            if (!isIntl) cleanMblog(src);
+            out.push(item);
+          } else if (item.category === "feedBiz") {
+            out.push(item);
+          } else if (item.category === "group" && Array.isArray(item.items)) {
+            item.items = item.items.filter((sub) => {
+              if (!sub || sub.category !== "feed") return false;
+              const sd = sub.data || sub.status;
+              if (!sd || isAd(sd)) return false;
+              if (!isIntl) cleanMblog(sd);
+              return true;
+            });
+            if (item.items.length > 0) out.push(item);
+          }
+        }
+        obj.items = out;
+      }
+      return finish();
+    }
+
+    // 12. 搜索与发现页
+    if (url.includes("/2/search/finder")) {
+      del(obj, ["insert_data", "push_card"]);
+      if (obj.header) {
+        delete obj.header.insert_data;
+        if (obj.header.data) {
+          cleanDiscoverHeaderInfo(obj.header.data.loadedInfo);
+          if (Array.isArray(obj.header.data.items)) obj.header.data.items = filterDiscoverItems(obj.header.data.items);
+        }
+      }
+      if (obj.channelInfo && Array.isArray(obj.channelInfo.channels)) {
+        obj.channelInfo.channels = obj.channelInfo.channels.filter(
+          (ch) => ch && ch.key !== "star_product_channel" && ch.title !== "星品"
+        );
+        for (const ch of obj.channelInfo.channels) {
+          if (ch.params && typeof ch.params === "object") {
+            Object.assign(ch.params, {
+              hotSearchPushCard: 0, squaretab_advideo_enable: 0, channel_bigday: 0,
+              is_bigday_info: 0, square_bigday_enable: 0, square_new_bigday_enable: 0
+            });
+          }
+          if (ch.titleInfo && ch.titleInfo.style) delete ch.titleInfo.style.iconUrl;
+          if (ch.payload) {
+            cleanDiscoverHeaderInfo(ch.payload.loadedInfo);
+            if (ch.payload.moreInfo && ch.payload.moreInfo.params) ch.payload.moreInfo.params.hot_feed_push = 0;
+            if (Array.isArray(ch.payload.items)) ch.payload.items = filterDiscoverItems(ch.payload.items);
+          }
+        }
+      }
+      return finish();
+    }
+
+    if (url.includes("/2/search/container_discover") || url.includes("/2/search/container_timeline")) {
+      cleanDiscoverHeaderInfo(obj.loadedInfo);
+      if (obj.moreInfo && obj.moreInfo.params) obj.moreInfo.params.hot_feed_push = 0;
+      if (obj.header && obj.header.data && Array.isArray(obj.header.data.items)) {
+        obj.header.data.items = filterDiscoverItems(obj.header.data.items);
+      }
+      if (Array.isArray(obj.items)) obj.items = filterDiscoverItems(obj.items);
+      return finish();
+    }
+
+    if (url.includes("/2/searchall")) {
+      if (obj.header && obj.header.data) del(obj.header.data, ["bg_img", "background_scheme", "background_url"]);
+      if (obj.loadedInfo && obj.loadedInfo.serviceMap) delete obj.loadedInfo.serviceMap.layer;
+      if (obj.footer && obj.footer.data) {
+        del(obj.footer.data, ["bg_lottie", "bg_lottie_dark", "discuss_avatars"]);
+        if (Array.isArray(obj.footer.data.menus) && args.clean_ai) {
+          obj.footer.data.menus = obj.footer.data.menus.filter(
+            (m) => m && !/\d+_ai\./.test(m.pic || "") && m.button_style !== "search_expand"
+          );
+        }
+      }
+      if (Array.isArray(obj.cards)) cleanCardlistAdOnly(obj);
+      if (Array.isArray(obj.items)) obj.items = filterDiscoverItems(obj.items);
+      return finish();
+    }
+
+    if (url.includes("/2/flowlist")) {
+      if (safeDecode(url).includes("heroProduct")) {
+        obj.items = [];
+      } else if (Array.isArray(obj.items)) {
+        obj.items = filterDiscoverItems(obj.items);
+      }
+      return finish();
+    }
+
+    if (url.includes("/2/flowpage") || url.includes("/2/0flowpage") || url.includes("/cardlist") || url.includes("/2/page")) {
+      cleanCardlistAdOnly(obj);
+      if (Array.isArray(obj.items)) obj.items = filterDiscoverItems(obj.items);
+      return finish();
+    }
+
+    if (url.includes("/2/container/asyn") || url.includes("/2/container/get_item")) {
+      if (obj.card_type_name === "超话里的好友" || /infeed_may_interest_in|infeed_friends_recommend/.test(obj.itemid || "")) {
+        obj.card_group = [];
+      }
+      if (Array.isArray(obj.items)) {
+        obj.items = obj.items.filter((item) => {
+          if (!item || item.itemId === null || /infeed_may_interest_in/.test(item.itemId || "") || isAd(item.data)) return false;
+          if (item.data && !isIntl) cleanMblog(item.data);
+          return true;
+        });
+      }
+      return finish();
+    }
+
+    // 13. 视频频道、视频流与详情顶栏
+    if (url.includes("/2/video/home_channels")) {
+      if (obj.loadedInfo) delete obj.loadedInfo.redPacketInfo;
+      if (obj.pageTitle && obj.pageTitle.data && obj.pageTitle.data.infos) {
+        for (const entry of Object.values(obj.pageTitle.data.infos)) {
+          if (entry && Array.isArray(entry.button_configs_right)) {
+            entry.button_configs_right = entry.button_configs_right.filter(
+              (btn) => btn && btn.mold !== 10 && !String(btn.scheme || "").includes("videoHome")
+            );
+          }
+        }
+      }
+      if (obj.channelInfo && Array.isArray(obj.channelInfo.channels)) {
+        obj.channelInfo.channels = obj.channelInfo.channels.filter(
+          (c) => c && !String(c.apiPath || "").includes("podcast") && c.title !== "短剧"
+        );
+      }
+      return finish();
+    }
+
+    if (url.includes("/2/video/detail_frame")) {
+      if (obj.pageTitle && obj.pageTitle.data && Array.isArray(obj.pageTitle.data.rightButtons)) {
+        obj.pageTitle.data.rightButtons = obj.pageTitle.data.rightButtons.filter(
+          (btn) => btn && btn.mold !== 10 && !String(btn.scheme || "").includes("videoHome")
+        );
+      }
+      return finish();
+    }
+
+    if (
+      url.includes("/2/video/flow_video_list") ||
+      url.includes("/2/video/flow_stream") ||
+      url.includes("/2/video/full_screen_stream") ||
+      url.includes("/2/video/tiny_stream_mid_detail") ||
+      url.includes("/2/video/community_tab") ||
+      url.includes("/2/video/tiny_stream_video_list") ||
+      url.includes("/2/statuses/video_mixtimeline")
+    ) {
+      if (obj.loadedInfo) delete obj.loadedInfo.headers;
+      if (Array.isArray(obj.items)) obj.items = filterFeedArray(obj.items);
+      if (Array.isArray(obj.statuses)) obj.statuses = filterFeedArray(obj.statuses);
+      if (Array.isArray(obj.cards)) cleanCardlistAdOnly(obj);
+      return finish();
+    }
+
+    // 14. 「我」页面与个人主页（只去不可关推广，完全尊重用户在「更多功能」内的开关选择）
+    if (url.includes("/2/profile/me")) {
+      handleProfileMe(obj);
+      return finish();
+    }
+
+    if (url.includes("/2/profile/userinfo")) {
+      if (obj.header && obj.header.data && obj.header.data.userInfo) delete obj.header.data.userInfo.avatar_extend_info;
+      if (obj.profileSkin) delete obj.profileSkin.data;
+      if (obj.footer && obj.footer.data) cleanToolbarMenus(obj.footer.data.toolbar_menus_new);
+      return finish();
+    }
+
+    if (url.includes("/2/profile/container_timeline")) {
+      if (obj.loadedInfo) del(obj.loadedInfo, ["follow_guide_info", "headers"]);
+      if (Array.isArray(obj.items)) {
+        const out = [];
+        for (const item of obj.items) {
+          if (!item) continue;
+          if (item.category === "group") {
+            if ((item.itemId || "").includes("INTEREST_PEOPLE") || item.profile_type_id === "weibo_cardpics") continue;
+            if (item.items && item.items[0] && item.items[0].data && item.items[0].data.desc === "可能感兴趣的人") continue;
+            if (Array.isArray(item.items)) {
+              item.items = item.items.filter((sub) => {
+                if (!sub) return false;
+                if (sub.category === "feed") {
+                  if (isAd(sub.data)) return false;
+                  if (!isIntl) cleanMblog(sub.data);
+                }
+                return true;
+              });
+            }
+            out.push(item);
+          } else if (item.category === "feed") {
+            if (isAd(item.data)) continue;
+            if (!isIntl) cleanMblog(item.data);
+            out.push(item);
+          } else {
+            out.push(item);
+          }
+        }
+        obj.items = out;
+      }
+      return finish();
+    }
+
+    if (url.includes("/2/profile/statuses/tab")) {
+      cleanCardlistAdOnly(obj);
+      return finish();
+    }
+
+    if (url.includes("/2/profile/dealatt") || url.includes("/2/friendships/")) {
+      if (Array.isArray(obj.cards)) obj.cards = [];
+      cleanToolbarMenus(obj.toolbar_menus_new);
+      return finish();
+    }
+
+    // 15. 消息私信与动态页（补齐「微博小秘书」过滤）
+    if (url.includes("/2/direct_messages/user_list")) {
+      if (args.clean_message) obj.show_clear_trash_button = 0;
+      if (Array.isArray(obj.user_list)) {
+        obj.user_list = obj.user_list.filter((entry) => {
+          const usr = entry && entry.user;
+          if (!usr) return true;
+          const name = String(usr.name || usr.screen_name || "");
+          const uid = String(usr.idstr || usr.id || "");
+          if (args.clean_message) return !DM_JUNK_NAMES.has(name) && !DM_JUNK_UIDS.has(uid);
+          return name !== "活动通知" && name !== "闪聊";
+        });
+      }
+      return finish();
+    }
+
+    if (url.includes("/2/messageflow/notice")) {
+      if (Array.isArray(obj.messages)) {
+        obj.messages = obj.messages.filter((msg) => msg && !(msg.msg_card && msg.msg_card.ad_tag));
+      }
+      return finish();
+    }
+  } catch (_) {
+    return $done({});
+  }
+
+  return finish();
+
+  function handleProfileMe(root) {
+    delete root.vipHeaderBgImage;
+    if (!Array.isArray(root.items)) return;
+
+    const gridLimit = Number(args.profile_grid) === 4 ? 4 : 8;
+    const cleanProfile = Boolean(args.clean_profile);
+    const out = [];
+
+    for (const item of root.items) {
+      if (!item) continue;
+      const iid = String(item.itemId || "");
+      const dt = item.data || {};
+      const canEdit = String(item.canEdit || "");
+
+      if (iid === "profileme_mine") {
+        del(item.header, cleanProfile ? ["vipView", "vipCenter", "vipIcon", "social_status"] : ["vipView", "vipCenter", "vipIcon"]);
+        if (Array.isArray(item.items)) {
+          for (const d of item.items) {
+            const m0 = d && d.itemId === "mainnums_friends" && d.click && Array.isArray(d.click.modules) && d.click.modules[0];
+            if (m0 && typeof m0.scheme === "string") {
+              m0.scheme = m0.scheme.replace("231093_-_selfrecomm", "231093_-_selffollowed");
+            }
+          }
+        }
+        out.push(item);
+        continue;
+      }
+
+      if (iid === "100505_-_top8") {
+        if (Array.isArray(item.items)) {
+          if (gridLimit === 4) item.items = item.items.filter((sub) => sub && TOP4_GRID_IDS.has(sub.itemId));
+          if (cleanProfile) for (const sub of item.items) if (sub && sub.dot) delete sub.dot;
+        }
+        out.push(item);
+        continue;
+      }
+
+      // 广告横幅任何模式下均去除
+      if (/^100505_-_ad/.test(iid)) continue;
+
+      if (!cleanProfile) {
+        out.push(item);
+        continue;
+      }
+
+      // 仅去除「更多功能」(mecard/revision) 内无法关闭的固定推广位（如 card_type:236 每日签到/做任务排、新人任务、为你推荐等）
+      if (
+        (item.category === "card" && dt.card_type === 236) ||
+        (canEdit !== "1" && (
+          PROFILE_NON_REMOVABLE_DROP.has(iid) ||
+          /^100505_-_(?:meattent|hongbao|hongrenjie|weibonight)/.test(iid) ||
+          (iid === "100505_-_newcreator" && item.type !== "grid")
+        ))
+      ) {
+        continue;
+      }
+
+      // 「更多功能」入口：去掉下方未添加模块的推广预览 body 与橙色大按钮 footer，保留白底圆角 style 与右侧灰箭头 >
+      if (iid === "100505_-_manage" || iid === "100505_-_manage2") {
+        del(item, ["images", "body", "footer"]);
+        if (item.header && item.header.dot) {
+          item.header.dot.active = false;
+          item.header.dot.dotText = "";
+        }
+        out.push(item);
+        continue;
+      }
+
+      // 其余所有用户在「更多功能」里自行开启的模块（canEdit==="1"，如超话社区、我的钱包、超话大赏、最近访问等）100% 完整保留，仅消红点
+      if (item.header && item.header.dot) {
+        item.header.dot.active = false;
+        item.header.dot.dotText = "";
+      }
+      out.push(item);
+    }
+    root.items = out;
+  }
+
+  function handleWeiboIntlPortal(reqUrl, root) {
+    const d = root && root.data;
+    if (reqUrl.includes("a=open_app") && d && typeof d === "object" && !Array.isArray(d)) {
+      delete d.close_ad_setting;
+      Object.assign(d, {
+        detail_banner_ad: [], uve_feed_ad: 0, uve_hot_ad: 0, uve_feed_ad_block: 1,
+        new_ad_uve_android: 0, new_ad_status_timeline: 0, new_ad_status_search: 0, new_ad_status_hot: 0,
+        ad_cyt_regist_enable: 0, cytad_show_max_count: 0, httpdns_enable: 0, httpdns_enable_ios: 0,
+        httpdns_weibo_enable: 0, show_vipicon: 0, vip_title_blog: "", vip_title_ad: "",
+        new_browsing_history: 1, history_tab: 1,
+        comment_liked_open: 1, like_comment_need_vip_open: 0
+      });
+      if (args.clean_ai) {
+        Object.assign(d, {
+          search_ai_tab_enable: 0, search_ai_tab_scheme: "",
+          detail_top_card_to_ai_disable: 1, detail_top_card_ai_menu_disable: 1
+        });
+        delete d.ai_search_tips;
+      }
+    } else if (reqUrl.includes("a=user_footprint") && d && typeof d === "object" && !Array.isArray(d)) {
+      // 轻享版浏览记录页：将服务端返回的 enable=0 改为 1，恢复浏览足迹记录展示
+      d.enable = 1;
+    } else if (reqUrl.includes("a=get_coopen_ads")) {
+      root.data = {
+        ad_list: [], pic_ad: [], gdt_video_ad_ios: [], gdt_video_ad_android: {},
+        display_ad: 0, close_cyt: 1, ad_ios_id: null, app_ad_ios_id: null,
+        reserve_ad_ios_id: "", reserve_app_ad_ios_id: "", ad_duration: 604800, ad_cd_interval: 604800
+      };
+    } else if (reqUrl.includes("a=trends") && d && typeof d === "object" && !Array.isArray(d)) {
+      del(d, ["banner", "profile_accessrecord"]);
+      if (Array.isArray(d.order)) d.order = d.order.filter((k) => k !== "banner" && k !== "profile_accessrecord");
+      if (Array.isArray(d.discover)) d.discover = d.discover.filter((x) => x && x.schema !== "尊享会员");
+      if (d.search_topic && Array.isArray(d.search_topic.cards)) {
+        d.search_topic.cards = filterIntlHotAdOnly(d.search_topic.cards);
+      }
+    } else if (reqUrl.includes("a=search_topic")) {
+      if (Array.isArray(d)) root.data = filterIntlHotAdOnly(d);
+      else if (d && d.search_topic && Array.isArray(d.search_topic.cards)) {
+        d.search_topic.cards = filterIntlHotAdOnly(d.search_topic.cards);
+      }
+    } else if (reqUrl.includes("a=user_center") && d && Array.isArray(d.cards)) {
+      const dropTypes = args.clean_profile
+        ? new Set(["personal_vip", "ic_profile_wallpaper", "personal_accessrecord", "personal_wallpaper", "personal_topic"])
+        : new Set(["personal_vip"]);
+      d.cards = d.cards.filter((card) => {
+        if (!card || !Array.isArray(card.items)) return false;
+        card.items = card.items.filter((it) => it && !dropTypes.has(it.type || ""));
+        return card.items.length > 0;
+      });
+    } else if (reqUrl.includes("a=get_user_preference") && d && typeof d === "object") {
+      if (d.block) d.block.block_keyword_limit = 999;
+      if (d.block_limit) Object.assign(d.block_limit, { keyword_limit: 999, user_limit: 999, topic_limit: 999 });
+      d.block_msg = "";
+    }
+  }
+
+  function filterIntlHotAdOnly(cards) {
+    if (!Array.isArray(cards)) return [];
+    return cards.filter((c) => {
+      if (!c || c.type === "ad" || c.is_ad || c.promotion) return false;
+      const pic = String(c.pic || c.icon || "");
+      return !pic.includes("_ad.") && !pic.includes("_ad_");
+    });
+  }
+
+  function patchTabbarDefaultFollow(target) {
+    if (args.default_follow && target && target.tabbar) patchTabbarObject(target.tabbar);
+  }
+
+  function patchTabbarObject(tb) {
+    if (!tb || !Array.isArray(tb.uids)) return;
+    for (const u of tb.uids) {
+      if (u && u.feed) {
+        u.feed.homeDefaultPageId = "homeFeed";
+        u.feed.feedlistChangeGroup = [];
+      }
+      if (u && u.ug) {
+        u.ug.tab_selected_index = "";
+        u.ug.tab_selected_index_times = 0;
+      }
+    }
+  }
+
+  function cleanToolbarMenus(tb) {
+    if (!tb || typeof tb !== "object") return;
+    delete tb.lottie_guide;
+    if (tb.servicePopup) delete tb.servicePopup.subData;
+    if (Array.isArray(tb.items)) {
+      tb.items = tb.items.filter((i) => i && i.identifier !== "recommend" && i.identifier !== "urge" && !/^reward_/.test(i.identifier || ""));
+    }
+  }
+
+  function stripTimelineEnvelope(target, dropGroupStatus) {
+    del(target, ["ad", "advertises", "trends", "headers", "ad_version_2_weibo"]);
+    if (target.loadedInfo) delete target.loadedInfo.headers;
+    if (Array.isArray(target.statuses)) {
+      target.statuses = target.statuses.filter((s) => {
+        if (!s || isAd(s) || (dropGroupStatus && s.category === "group")) return false;
+        if (!isIntl) cleanMblog(s);
+        return true;
+      });
+    }
+  }
+
+  function filterFeedArray(items) {
+    return items.filter((item) => {
+      if (!item) return false;
+      const dt = item.data || item;
+      if (isAd(dt)) return false;
+      if (!isIntl) cleanMblog(dt);
+      return true;
+    });
+  }
+
+  function isAd(data) {
+    if (!data || typeof data !== "object") return false;
+    if (data.is_ad === 1 || data.ad_marked === true || data.is_ad_card === 1) return true;
+    if (data.ad_state === 1 && !String(data.mark || "").includes("WeiboADNatural") && !(data.user && data.user.following === true)) {
+      return true;
+    }
+    if (typeof data.mblogtypename === "string" && /(?:广告|廣告|热推|熱推|推广)/.test(data.mblogtypename)) return true;
+    if (data.promotion && ((typeof data.promotion.type === "string" && data.promotion.type.includes("ad")) || data.promotion.adtype)) return true;
+    if (data.page_info && data.page_info.actionlog && data.page_info.actionlog.source === "ad") return true;
+    if (data.content_auth_info && typeof data.content_auth_info.content_auth_title === "string" && /(?:广告|廣告)/.test(data.content_auth_info.content_auth_title)) {
+      return true;
+    }
+    return Boolean(data.ads_material_info && data.ads_material_info.is_ads === true);
+  }
+
+  function isJunkFollowGroup(item) {
+    if (!item || item.category !== "group") return false;
+    if (item.trend_name === "super_topic_recommend_card" || item.trend_name === "recommend_video_card") return true;
+    const first = Array.isArray(item.items) && item.items[0] && item.items[0].data;
+    return Boolean(first && first.desc === "可能感兴趣的人");
+  }
+
+  function shouldKeepComment(d) {
+    return Boolean(d && typeof d === "object" && !isAd(d) && !isCommentBotOrOfficialJunk(d.user));
+  }
+
+  function isCommentBotOrOfficialJunk(user) {
+    if (!user || typeof user !== "object") return false;
+    const nm = String(user.name || user.screen_name || "");
+    if (/^(?:超话社区|微博视频|微博开新年|微博热搜)$/.test(nm)) return true;
+    return Boolean(args.clean_ai && (/(?:微博智搜|罗伯特)/.test(nm) || (user.extend && user.extend.ai_type === 1)));
+  }
+
+  function removeAvatarAndDecor(data) {
+    if (!data || typeof data !== "object") return;
+    del(data, [
+      "block_card_bg", "cardid", "icons", "icons_material", "like_video_animation",
+      "pic_bg_new", "pic_bg_type", "pic_bg_scheme", "pic_bg_biz", "action_button_icon_dic"
+    ]);
+    const u = data.user;
+    if (u && typeof u === "object") {
+      del(u, ["avatargj_id", "avatar_extend_info", "cardid", "icons"]);
+      if (u.unfollowing_recom_switch === 1) u.unfollowing_recom_switch = 0;
+      if (args.clean_comment) {
+        Object.assign(u, { mbtype: 0, mbrank: 0, svip: 0, vvip: 0, hardfan_ability: 0, vclub_member: 0 });
+        del(u, ["badge", "mb_like_privilege", "svip_verified_detail"]);
+      }
+    }
+  }
+
+  function cleanMblog(mblog) {
+    if (!mblog || typeof mblog !== "object") return;
+    removeAvatarAndDecor(mblog);
+    if (mblog.retweeted_status) cleanMblog(mblog.retweeted_status);
+    if (mblog.readtimetype === "adMblog") mblog.readtimetype = "mblog";
+    del(mblog, [
+      "ad_state", "common_struct", "title_source", "screen_name_suffix_new",
+      "semantic_brand_params", "reward_exhibition_type", "reward_scheme", "reward_info"
+    ]);
+    if (mblog.alchemy_params) mblog.alchemy_params.ug_red_envelope = false;
+    if (mblog.extend_info) {
+      del(mblog.extend_info, args.clean_ai
+        ? ["shopwindow_cards", "ad_semantic_brand", "video_summary", "ai_vote_info"]
+        : ["shopwindow_cards", "ad_semantic_brand"]);
+    }
+    if (args.clean_ai) del(mblog, ["bottom_bar_dyna", "voice", "ask_zhisou"]);
+    if (mblog.page_info) delete mblog.page_info.video_limit;
+    if (mblog.video_info) {
+      del(mblog.video_info, args.clean_ai
+        ? ["forward_redpacket_info", "shopping", "float_info", "video_reward", "hot_search_words"]
+        : ["forward_redpacket_info", "shopping", "float_info", "video_reward"]);
+    }
+  }
+
+  function cleanDetailExtend(ext) {
+    if (!ext || typeof ext !== "object") return;
+    del(ext, [
+      "bubble_guide_data", "button_extra_info", "display_info", "extend_info", "floating_button",
+      "follow_data", "head_cards", "highlight", "interaction_extra_info", "page_alerts",
+      "reward_info", "reward_scheme", "reward_exhibition_type", "top_cards", "trend",
+      "loyal_fans_guide_info", "hot_page_head_card", "comment_guide_placeholder",
+      "semantic_brand_params", "ad_tag_nature"
+    ]);
+    if (args.clean_ai) del(ext, ["voice", "ai_search_config", "bottom_bar_dyna", "ask_zhisou"]);
+    if (Array.isArray(ext.dynamic_share_items)) {
+      ext.dynamic_share_items = ext.dynamic_share_items.filter((x) => x && x.text !== "超话");
+    }
+    Object.assign(ext, { has_common_struct: false, enable_comment_guide: false, forbid_bullet_screens: 1 });
+    if (ext.alchemy_params) ext.alchemy_params.ug_red_envelope = false;
+    if (Array.isArray(ext.custom_action_list)) {
+      const actions = [];
+      for (const item of ext.custom_action_list) {
+        if (!item || MENU_DENY.has(item.type)) continue;
+        if (item.type === "mblog_menus_copy_url") actions.unshift(item);
+        else actions.push(item);
+      }
+      ext.custom_action_list = actions;
+    }
+  }
+
+  function cleanCommentItem(c) {
+    if (!c || typeof c !== "object") return;
+    del(c, args.clean_comment
+      ? ["comment_bubble", "comment_bullet_screens_message", "vip_button", "comment_badge", "hot_icon", "title_tag", "comment_tag", "suffix_icons", "mark_type"]
+      : ["comment_bubble", "comment_bullet_screens_message", "vip_button", "comment_badge"]);
+    removeAvatarAndDecor(c);
+    if (c.reply_comment) cleanCommentItem(c.reply_comment);
+    if (Array.isArray(c.comments)) {
+      c.comments = c.comments.filter((sub) => sub && !isCommentBotOrOfficialJunk(sub.user));
+      for (const sub of c.comments) cleanCommentItem(sub);
+    }
+  }
+
+  function cleanDiscoverHeaderInfo(loadedInfo) {
+    if (!loadedInfo || typeof loadedInfo !== "object") return;
+    Object.assign(loadedInfo, { searchBarContent: [], bigDayMax: 0, is_bigDay: 0 });
+    del(loadedInfo, ["searchBarStyleInfo", "headerBack"]);
+  }
+
+  function cleanHotSearchGroups(groups) {
+    if (!Array.isArray(groups)) return;
+    for (let i = groups.length - 1; i >= 0; i--) {
+      const g = groups[i];
+      if (!g) {
+        groups.splice(i, 1);
+        continue;
+      }
+      const iid = String(g.itemid || "");
+      if (g.promotion || iid.includes("is_ad_pos") || iid.includes("ads_word") || iid.includes("t:51") || iid.includes("c_type:51")) {
+        groups.splice(i, 1);
+      }
+    }
+  }
+
+  function filterDiscoverItems(items) {
+    if (!Array.isArray(items)) return [];
+    const out = [];
+    for (const item of items) {
+      if (!item || item.type === "picCard" || isAd(item.data)) continue;
+      const cat = item.category;
+      const dt = item.data || {};
+      const ctype = dt.card_type;
+      const iid = String(dt.itemid || item.itemId || "");
+      const cate = String(dt.cate_id || item.cate_id || "");
+      const titleStr = String(dt.title || dt.desc || dt.title_sub || "");
+
+      if (
+        ctype === 217 ||
+        iid === "hot-search-push-notice" ||
+        iid.includes("missed_hot") ||
+        iid.includes("hot_search_push") ||
+        /错过了.*热[搜词]|你可能错过/.test(titleStr)
+      ) {
+        continue;
+      }
+      if (cate === "4009" || cate === "582") continue;
+      if (args.clean_ai && (cate === "647" || iid.includes("ai_summary") || ctype === 236)) continue;
+
+      if (cat === "feed") {
+        if (!isIntl) cleanMblog(dt);
+        out.push(item);
+      } else if (cat === "cell") {
+        out.push(item);
+      } else if (cat === "card" || !cat) {
+        if (DISCOVER_DROP_CARDS.has(ctype)) continue;
+        if (ctype === 42 && (dt.is_ads || dt.title_extra_text === "广告")) continue;
+        if ((ctype === 86 && iid === "ads_slide") || (ctype === 101 && cate === "1114")) continue;
+        if (iid === "finder_window" || iid === "ads_slide" || dt.is_ads === true || dt.title_extra_text === "广告") continue;
+        if (dt.promotion || iid.includes("c_type:51") || iid.includes("is_ad_pos")) continue;
+        if (ctype === 17) {
+          cleanHotSearchGroups(dt.group);
+          if (args.single_col_hot) dt.col = 1;
+        } else if (ctype === 235 && Array.isArray(dt.channel_list)) {
+          for (const ch of dt.channel_list) if (ch) cleanHotSearchGroups(ch.group);
+        }
+        out.push(item);
+      } else if (cat === "group" && Array.isArray(item.items)) {
+        item.items = filterDiscoverItems(item.items);
+        if (item.items.length > 0) out.push(item);
+      } else {
+        if (Array.isArray(item.items)) item.items = filterDiscoverItems(item.items);
+        out.push(item);
+      }
+    }
+    return out;
+  }
+
+  function cleanCardlistAdOnly(target) {
+    if (!Array.isArray(target.cards)) return;
+    target.cards = target.cards.filter((card) => {
+      if (!card) return false;
+      const iid = String(card.itemid || "");
+      if (
+        card.card_type === 217 || iid === "hot-search-push-notice" ||
+        iid.includes("infeed_weibo_mall") || iid.includes("ads_word") ||
+        card.promotion || (card.card_type === 42 && card.title_extra_text === "广告")
+      ) {
+        return false;
+      }
+      if (card.mblog) {
+        if (isAd(card.mblog)) return false;
+        if (!isIntl) cleanMblog(card.mblog);
+      }
+      if (Array.isArray(card.card_group)) {
+        card.card_group = card.card_group.filter((g) => {
+          if (!g || g.card_type === 217) return false;
+          const giid = String(g.itemid || "");
+          const ext = (g.actionlog && typeof g.actionlog.ext === "string" && g.actionlog.ext) || "";
+          if (g.card_type === 42 && g.title_extra_text === "广告") return false;
+          if (g.promotion || giid.includes("ads_word") || giid.includes("t:51") || ext.includes("ads_word") || ext.includes("res_from:ads")) {
+            return false;
+          }
+          if (g.mblog) {
+            if (isAd(g.mblog)) return false;
+            if (!isIntl) cleanMblog(g.mblog);
+          }
+          return true;
+        });
+        return card.card_group.length > 0;
+      }
+      return true;
+    });
+  }
+
+  function safeDecode(str) {
+    let cur = str;
+    for (let i = 0; i < 2; i++) {
+      try {
+        const next = decodeURIComponent(cur);
+        if (next === cur) break;
+        cur = next;
+      } catch (_) {
+        break;
+      }
+    }
+    return cur;
+  }
+})();
