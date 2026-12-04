@@ -57,6 +57,7 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/EconomistPure
 
 ### 2026-12-04
 
+- **经济学人去广告与全文音频解锁 v4**：修复客户端 1~12 小时本地缓存与阻断 `firebaseremoteconfigrealtime` 导致底栏/顶栏开关未拉取激活的问题（改为请求层实时下发新模板号主动触发重拉并注入唯一非空 `ETag` 强制激活），补齐 `FindHomepage` 条件头剥离防 `304` 跳过，并将默认底栏精简为 `Today / Weekly / For you` 极简 3 栏（默认一并移除播客栏与首页播客/视频横滑区，完整保留文章朗读音频）。
 - **微博去广告与极致精简 v15**：拦截 `!/task/external/claim` 等外部任务激励接口并补齐点赞推任务/大小写红包灰度开关与 `like/set_like` 兜底净化，根除点赞时突发的「领金币/+0.03元」弹窗。
 - **经济学人去广告与全文音频解锁 v3**：接管 Firebase `bottom_navbar_tabs_config` 支持按开关精简底部液态玻璃导航栏（默认移除 Video 视频栏），并从远程开关与顶栏网关彻底隐藏首页右上角「Insider」视频按钮。
 - **三联中读去广告与数字刊全文解锁 v6**：新增「精简我的页」开关，关闭两排常用图标下方的「Hi~ Ai速读，聊天回答」彩色横幅及礼品卡/分销/兑换角标等服务端推广项。

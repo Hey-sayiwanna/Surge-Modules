@@ -1,20 +1,20 @@
 #!name=经济学人去广告与全文音频解锁
-#!desc=支持按开关自由精简液态玻璃底栏（默认砍掉 Video 视频栏，还可一键再减 Podcasts 缩成 3 栏）并彻底隐藏首页右上角视频 Insider 按钮；从客户端 Firebase 远程开关根源拔除文章正文、首页、简报及话题页全部灰色 ADVERTISEMENT / SCROLL TO CONTINUE READING 广告占位框与 CISCO 赞助条；开启 HLS 首档低码率秒开起播；拦截 Sourcepoint 隐私弹窗、Permutive 画像与百余次追踪请求，解锁全文阅读与真人朗读音频。
+#!desc=支持按开关自由精简液态玻璃底栏（默认砍掉 Podcasts 播客与 Video 视频缩成极简 3 栏）并彻底隐藏首页右上角视频 Insider 按钮；联动 Firebase Realtime 实时失效通道突破客户端 1~12 小时本地开关缓存并注入动态 ETag 强制立即激活；从远程开关根源拔除全部灰色 ADVERTISEMENT 广告框与 CISCO 赞助条；开启 HLS 首档低码率秒开起播；拦截隐私弹窗、画像与百余次追踪请求，解锁全文阅读与真人朗读音频。
 #!author=Hey-sayiwanna
 #!category=Surge去广告
 #!date=2026-12-04
-#!version=3
-#!arguments=解锁全文与音频:1,加速视频起播:1,隐藏右上角Insider:1,保留底栏Weekly:1,保留底栏Podcasts:1,保留底栏Video:0,保留底栏ForYou:1,精简首页推广栏:1,隐藏首页游戏栏:0,脚本引擎:jsc
-#!arguments-desc=1. 解锁全文与音频：1=重写客户端 entitlements 权限接口为完整 TE.INSIDERDIGITAL 订阅态并清空免费篇数计量墙，畅读完整文章正文与真人朗读音频（默认），0=仅去广告与追踪\n2. 加速视频起播：1=启用客户端 AVPlayer 首档低码率极速起播（starts_on_first_eligible_variant），免去起播连拉多路高清大清单转圈等待（默认），0=保持官方默认\n3. 隐藏右上角Insider：1=从远程开关与顶栏网关同时关闭首页右上角带动画的「Insider」视频入口按钮并秒空 121KB 预拉取（默认），0=保留\n4. 保留底栏Weekly / Podcasts / Video / ForYou：自由精简底部液态玻璃导航栏（Today 常驻保留；默认关闭 Video 与 Games/Shorts 精简为 4 栏，若不听播客把「保留底栏Podcasts」改 0 即可缩成 Today/Weekly/For you 极简 3 栏）\n5. 精简首页推广栏：1=移除首页信息流中穿插的 Insider 活动预告与 Newsletter 邮件订阅推广栏（默认），0=保留\n6. 隐藏首页游戏栏：0=保留首页底部 Games 小游戏横栏（默认），1=隐藏\n7. 脚本引擎：jsc=极速高并发低内存（默认推荐），webview=兼容备用
+#!version=4
+#!arguments=解锁全文与音频:1,加速视频起播:1,隐藏右上角Insider:1,隐藏顶部话题栏:0,保留底栏Weekly:1,保留底栏Podcasts:0,保留底栏Video:0,保留底栏ForYou:1,精简首页推广栏:1,隐藏首页游戏栏:0,脚本引擎:jsc
+#!arguments-desc=1. 解锁全文与音频：1=重写客户端 entitlements 权限接口为完整订阅态并清空免费篇数计量墙，畅读完整文章正文与真人朗读音频（默认），0=仅去广告与追踪\n2. 加速视频起播：1=启用客户端 AVPlayer 首档低码率极速起播（starts_on_first_eligible_variant），免去起播连拉多路高清大清单转圈等待（默认），0=保持官方默认\n3. 隐藏右上角Insider：1=从远程开关与顶栏网关同时关闭首页右上角带动画的「Insider」视频入口按钮并在请求层 0ms 本地秒空 122KB 预拉取（默认），0=保留\n4. 隐藏顶部话题栏：0=保留首页顶部横向话题导航栏（默认），1=隐藏首页顶部横向话题子栏\n5. 保留底栏Weekly / Podcasts / Video / ForYou：自由精简底部液态玻璃导航栏（Today 常驻保留；默认同时去掉 Podcasts 播客与 Video 视频精简为 Today / Weekly / For you 极简 3 栏，同步移除首页播客与视频横滑栏并保留文章内真人朗读音频）\n6. 精简首页推广栏：1=移除首页信息流中穿插的 Insider 活动预告与 Newsletter 邮件订阅推广栏（默认），0=保留\n7. 隐藏首页游戏栏：0=保留首页底部 Games 小游戏横栏（默认），1=隐藏\n8. 脚本引擎：jsc=极速高并发低内存（默认推荐），webview=兼容备用
 
 [Rule]
 # 广告行为画像、付费墙营销 CDP、隐私合规弹窗（单次冷启动省约 490KB）、Instabug 全系 APM 会话上报与视频遥测秒断
+# 注意：绝不可封禁 firebaseremoteconfigrealtime.googleapis.com，需保留给脚本下发实时失效信号以突破本地远程配置缓存
 DOMAIN-SUFFIX,permutive.app,REJECT-NO-DROP,pre-matching
 DOMAIN-SUFFIX,privacy-mgmt.com,REJECT-NO-DROP,pre-matching
 DOMAIN,economist.blueconic.net,REJECT-NO-DROP,pre-matching
 DOMAIN-SUFFIX,instabug.com,REJECT-NO-DROP,pre-matching
 DOMAIN-SUFFIX,conviva.com,REJECT-NO-DROP,pre-matching
-DOMAIN,firebaseremoteconfigrealtime.googleapis.com,REJECT-NO-DROP,pre-matching
 
 # 高频行为埋点与遥测上报秒断（单次打开拦截 90+ 次 Amplitude/Tealium/Parse.ly/GTM 陪跑请求，大幅加快冷启动与翻页）
 DOMAIN-SUFFIX,amplitude.com,REJECT-NO-DROP,pre-matching
@@ -27,11 +27,13 @@ DOMAIN,www.google-analytics.com,REJECT-NO-DROP,pre-matching
 DOMAIN,www.googletagmanager.com,REJECT-NO-DROP,pre-matching
 
 [Header Rewrite]
-# 剥离 Firebase Remote Config 与顶栏 FindMasthead 的 ETag 缓存头，确保底栏精简、隐藏右上角 Insider 与去广告框总开关立即生效
+# 剥离 Firebase Remote Config 与首页/顶栏/简报 GraphQL 的条件缓存头（避免命中 304 空包跳过脚本净化；保留文章正文 ArticlesQuery 缓存以保秒开）
 ^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/economist-mobile-liskov\/ header-del if-none-match
 ^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/economist-mobile-liskov\/ header-del If-None-Match
-^https?:\/\/api\.economist\.com\/teg\/content\/b2c-mobile\/cp2-gateway\/graphql\?operationName=FindMasthead header-del if-none-match
-^https?:\/\/api\.economist\.com\/teg\/content\/b2c-mobile\/cp2-gateway\/graphql\?operationName=FindMasthead header-del If-None-Match
+^https?:\/\/api\.economist\.com\/teg\/content\/b2c-mobile\/cp2-gateway\/graphql\?operationName=(?:FindHomepage|FindMasthead|FindTwibChannelQuery)\b header-del if-none-match
+^https?:\/\/api\.economist\.com\/teg\/content\/b2c-mobile\/cp2-gateway\/graphql\?operationName=(?:FindHomepage|FindMasthead|FindTwibChannelQuery)\b header-del If-None-Match
+^https?:\/\/api\.economist\.com\/teg\/content\/b2c-mobile\/cp2-gateway\/graphql\?operationName=(?:FindHomepage|FindMasthead|FindTwibChannelQuery)\b header-del if-modified-since
+^https?:\/\/api\.economist\.com\/teg\/content\/b2c-mobile\/cp2-gateway\/graphql\?operationName=(?:FindHomepage|FindMasthead|FindTwibChannelQuery)\b header-del If-Modified-Since
 
 [Map Local]
 # 首方广告槽位 BFF 接口本地 0ms 秒空
@@ -42,8 +44,11 @@ DOMAIN,www.googletagmanager.com,REJECT-NO-DROP,pre-matching
 ^https?:\/\/device-api\.asnapieu\.com\/api\/user\/[^\/]+\/messages\/(?:\?|$) data-type=text data="{\"messages\":[]}" status-code=200 header="Content-Type:application/json"
 
 [Script]
-# 接管客户端远程开关（精简液态玻璃底栏 + 隐藏右上角 Insider + 拔除灰色广告框 + 视频秒开）、订阅权限解锁与 GraphQL 净化
-EconomistPure-Core = type=http-response,pattern=^https?:\/\/(?:api\.economist\.com\/(?:teg\/(?:user\/entitlements\/api\/v\d+|content\/b2c-mobile\/cp2-gateway\/graphql)|eco\/user\/all\/bff\/api\/v\d+\/ads)|video-api\.economist\.com\/events\/insider|firebaseremoteconfig\.googleapis\.com\/v1\/projects\/economist-mobile-liskov\/namespaces\/firebase:fetch)(?:\?|$),requires-body=1,max-size=2097152,timeout=8,engine={{{脚本引擎}}},argument="解锁全文与音频={{{解锁全文与音频}}}&加速视频起播={{{加速视频起播}}}&隐藏右上角Insider={{{隐藏右上角Insider}}}&保留底栏Weekly={{{保留底栏Weekly}}}&保留底栏Podcasts={{{保留底栏Podcasts}}}&保留底栏Video={{{保留底栏Video}}}&保留底栏ForYou={{{保留底栏ForYou}}}&精简首页推广栏={{{精简首页推广栏}}}&隐藏首页游戏栏={{{隐藏首页游戏栏}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/EconomistPure.v3.js,script-update-interval=86400
+# 请求层：1) 接管 Firebase Realtime 实时通道，当模块升级或开关变更时立即下发新模板版本号，强制客户端无视 1~12 小时缓存当场重拉 firebase:fetch；同步后静默休眠零耗电；2) 隐藏 Insider 时 0ms 本地秒空 122KB 节目单请求
+EconomistPure-Req = type=http-request,pattern=^https?:\/\/(?:firebaseremoteconfigrealtime\.googleapis\.com\/v1\/projects\/[^\/]+\/namespaces\/firebase:streamFetchInvalidations|video-api\.economist\.com\/events\/insider)(?:\?|$),requires-body=0,timeout=5,engine={{{脚本引擎}}},argument="解锁全文与音频={{{解锁全文与音频}}}&加速视频起播={{{加速视频起播}}}&隐藏右上角Insider={{{隐藏右上角Insider}}}&隐藏顶部话题栏={{{隐藏顶部话题栏}}}&保留底栏Weekly={{{保留底栏Weekly}}}&保留底栏Podcasts={{{保留底栏Podcasts}}}&保留底栏Video={{{保留底栏Video}}}&保留底栏ForYou={{{保留底栏ForYou}}}&精简首页推广栏={{{精简首页推广栏}}}&隐藏首页游戏栏={{{隐藏首页游戏栏}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/EconomistPure.v4.js,script-update-interval=86400
+
+# 响应层：接管客户端远程开关（精简液态玻璃底栏 + 默认去播客与视频 + 隐藏右上角 Insider + 注入新 ETag 强制激活 + 拔除灰色广告框 + 视频秒开）、订阅权限解锁与 GraphQL 净化
+EconomistPure-Core = type=http-response,pattern=^https?:\/\/(?:api\.economist\.com\/(?:teg\/(?:user\/entitlements\/api\/v\d+|content\/b2c-mobile\/cp2-gateway\/graphql)|eco\/user\/all\/bff\/api\/v\d+\/ads)|video-api\.economist\.com\/events\/insider|firebaseremoteconfig\.googleapis\.com\/v1\/projects\/economist-mobile-liskov\/namespaces\/firebase:fetch)(?:\?|$),requires-body=1,max-size=2097152,timeout=8,engine={{{脚本引擎}}},argument="解锁全文与音频={{{解锁全文与音频}}}&加速视频起播={{{加速视频起播}}}&隐藏右上角Insider={{{隐藏右上角Insider}}}&隐藏顶部话题栏={{{隐藏顶部话题栏}}}&保留底栏Weekly={{{保留底栏Weekly}}}&保留底栏Podcasts={{{保留底栏Podcasts}}}&保留底栏Video={{{保留底栏Video}}}&保留底栏ForYou={{{保留底栏ForYou}}}&精简首页推广栏={{{精简首页推广栏}}}&隐藏首页游戏栏={{{隐藏首页游戏栏}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/EconomistPure.v4.js,script-update-interval=86400
 
 [MITM]
-hostname = %APPEND% api.economist.com, video-api.economist.com, firebaseremoteconfig.googleapis.com, remote-data.asnapieu.com, device-api.asnapieu.com
+hostname = %APPEND% api.economist.com, video-api.economist.com, firebaseremoteconfig.googleapis.com, firebaseremoteconfigrealtime.googleapis.com, remote-data.asnapieu.com, device-api.asnapieu.com
