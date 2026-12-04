@@ -1,4 +1,4 @@
-// WeiboPure.v6.js — 微博 & 微博轻享版全合一极速去广告与精简脚本 (Hey-sayiwanna)
+// WeiboPure.v8.js — 微博 & 微博轻享版全合一极速去广告与精简脚本 (Hey-sayiwanna)
 (() => {
   if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 2) {
     return $done({});
@@ -14,7 +14,7 @@
   // 1. 参数解析（前置轻量解析，兼容中英文键名与旧版参数）
   const args = {
     default_follow: 1, hide_home_hot: 0, single_col_hot: 0, clean_comment: 1,
-    profile_grid: 8, clean_profile: 1, clean_message: 1, clean_ai: 1
+    profile_grid: 8, clean_profile: 1, clean_message: 1, clean_ai: 1, intl_msg_trends: 1
   };
   const ARG_MAP = {
     "默认进关注": "default_follow", default_follow: "default_follow",
@@ -24,7 +24,8 @@
     "我的页宫格": "profile_grid", profile_grid: "profile_grid",
     "精简我的页": "clean_profile", "我的页模块": "clean_profile", clean_profile: "clean_profile", profile_cards: "clean_profile",
     "精简消息页": "clean_message", "精简私信夹": "clean_message", clean_message: "clean_message",
-    "去除AI智搜": "clean_ai", clean_ai: "clean_ai"
+    "去除AI智搜": "clean_ai", clean_ai: "clean_ai",
+    "轻享消息动态": "intl_msg_trends", intl_msg_trends: "intl_msg_trends"
   };
   if (typeof $argument === "string" && $argument.length > 0) {
     for (const pair of $argument.split("&")) {
@@ -83,14 +84,32 @@
     }
   }
 
-  // 识别是否为「微博轻享版（原国际版）」发往 api.weibo.cn 的请求：轻享版严禁裁剪正常博文/用户内部字段，保障本地浏览记录入库
-  const isIntl = url.includes("c=weicoabroad") || url.includes("Weibo_intl");
+  // 识别是否为「微博轻享版（原国际版）」请求（兼顾 URL 参数与 POST 请求头 User-Agent: WeiboOverseas / com.weibo.international）
+  let reqUA = "";
+  const reqHeaders = $request && $request.headers;
+  if (reqHeaders && typeof reqHeaders === "object") {
+    reqUA = reqHeaders["User-Agent"] || reqHeaders["user-agent"] || "";
+    if (!reqUA) {
+      for (const hk of Object.keys(reqHeaders)) {
+        if (hk.toLowerCase() === "user-agent") {
+          reqUA = reqHeaders[hk] || "";
+          break;
+        }
+      }
+    }
+  }
+  const isIntl =
+    url.includes("c=weicoabroad") ||
+    url.includes("Weibo_intl") ||
+    url.includes("weibointl.") ||
+    /WeiboOverseas|Weibo_intl|Weibo(?:%20|\s)intl|com\.weibo\.international/i.test(String(reqUA));
   if (
     isIntl && (
-      url.includes("/2/statuses/container_detail") ||
+      (url.includes("/2/statuses/container_detail") && !url.includes("container_detail_")) ||
       url.includes("/2/statuses/extend") ||
       url.includes("/2/statuses/show") ||
-      url.includes("/2/statuses/longtext_show_batch")
+      url.includes("/2/statuses/longtext_show_batch") ||
+      url.includes("/2/profile/")
     )
   ) {
     return $done({});
@@ -170,7 +189,7 @@
       return finish();
     }
 
-    // 6. 微博轻享版 portal.php 全接口处理（含 user_footprint_new 浏览记录/足迹开关恢复）
+    // 6. 微博轻享版 portal.php 全接口处理
     if (url.includes("weibointl.api.weibo.") && url.includes("/portal.php")) {
       handleWeiboIntlPortal(url, obj);
       return finish();
@@ -868,7 +887,8 @@
         ad_cyt_regist_enable: 0, cytad_show_max_count: 0, httpdns_enable: 0, httpdns_enable_ios: 0,
         httpdns_weibo_enable: 0, show_vipicon: 0, vip_title_blog: "", vip_title_ad: "",
         new_browsing_history: 1, history_tab: 1,
-        comment_liked_open: 1, like_comment_need_vip_open: 0
+        comment_liked_open: 1, like_comment_need_vip_open: 0,
+        at_trends_mode: args.intl_msg_trends ? 1 : 0
       });
       if (args.clean_ai) {
         Object.assign(d, {
@@ -877,9 +897,7 @@
         });
         delete d.ai_search_tips;
       }
-    } else if (reqUrl.includes("a=user_footprint") && d && typeof d === "object" && !Array.isArray(d)) {
-      // 轻享版浏览记录页：将服务端返回的 enable=0 改为 1，恢复浏览足迹记录展示
-      d.enable = 1;
+
     } else if (reqUrl.includes("a=get_coopen_ads")) {
       root.data = {
         ad_list: [], pic_ad: [], gdt_video_ad_ios: [], gdt_video_ad_android: {},
@@ -911,6 +929,26 @@
       if (d.block) d.block.block_keyword_limit = 999;
       if (d.block_limit) Object.assign(d.block_limit, { keyword_limit: 999, user_limit: 999, topic_limit: 999 });
       d.block_msg = "";
+    } else if (reqUrl.includes("a=simple_setting")) {
+      if (root.retcode !== 0) {
+        root.retcode = 0;
+        root.info = "操作成功";
+        root.data = [];
+      }
+    } else if (reqUrl.includes("a=simple") && d && typeof d === "object" && Array.isArray(d.cards)) {
+      d.title_text = "极简模式设置";
+      d.btn_title = "";
+      delete d.footer;
+      for (const card of d.cards) {
+        if (!card || !Array.isArray(card.items)) continue;
+        for (const it of card.items) {
+          if (!it) continue;
+          it.status = "10";
+          const sid = String(it.id || "");
+          if (sid === "35") it.content = args.intl_msg_trends ? 1 : 0;
+          else if (sid === "25" || sid === "8" || sid === "28") it.content = 0;
+        }
+      }
     }
   }
 
