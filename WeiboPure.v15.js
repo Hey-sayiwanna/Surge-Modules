@@ -1,4 +1,4 @@
-// WeiboPure.v13.js — 微博 & 微博轻享版全合一极速去广告、频道锁定与精简脚本 (Hey-sayiwanna)
+// WeiboPure.v14.js — 微博 & 微博轻享版全合一极速去广告、60年免溢出防刷新与精简脚本 (Hey-sayiwanna)
 (() => {
   if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 2) {
     return $done({});
@@ -13,7 +13,7 @@
 
   // 1. 参数解析（前置轻量解析，兼容中英文键名与旧版参数）
   const args = {
-    default_follow: 1, hide_home_hot: 0, lock_hot_channels: "热门/实时/同城",
+    default_follow: 1, hide_home_hot: 0, lock_hot_channels: "0",
     single_col_hot: 0, clean_comment: 1, profile_grid: 8,
     clean_profile: 1, clean_message: 1, clean_ai: 1, intl_msg_trends: 1
   };
@@ -53,7 +53,7 @@
 
   // 2. 灰度开关零 JSON.parse 热补丁（阻断首页左上角超话、card217 错过了热搜、视频半屏评论左下角 AI 智搜 p_mm_half_ai_search_ios 与动态底栏）
   if (url.includes("/2/client/abserver_list") || url.includes("/2/client/get_grayfeature")) {
-    const baseRe = /("(?:p_checkin_\w+|p_sg_(?:new_home_\w+|newhome_\w+|page_new_home_\w+|home_\w+|top_super_group_\w+|v_supergroup_\w+|left_discover\w*|topleft_guide_\w+|side_pub_module_\w+|ugc_dot_view_\w+|ugc_animate_dot_\w+|entrance_lottie_\w+|pop_guide_\w+|checkin_\w+|one_checkin_\w+|lucky_bag_\w+|fans_packet_\w+|fans_envelope_\w+|comment_luck_bag_\w+)|p_supergroup_newbar_\w+|p_ug_navlottery_\w+|p_ad_\w+|wb_ad_\w+|p_search_card217_\w*|p_card_217_\w*|p_search_hot_widget_alert_\w*|p_hot_search_title_audio_bubble|p_video_hot_search_card_\w+|p_video_comment_hot_search_\w+|p_wbl_half_comment_float_\w+|p_wbl_sg_comment_redpacket_\w+|p_feed_(?:content_supertopic_enable|super_topic_forward_title_enable|vip_like_anim_enable)|p_msg_(?:noticeflow_supertopic_enable|super_topic_tags_enable)|p_hot_channel_bubble_enable_d94|p_hot_channel_\w+|p_feed_hot_channel_\w+|p_discover_tab_lottie_a_enable|[^"]*(?:redpacket|red_packet)(?![^"]*(?:disable|fix))[^"]*)"\s*:\s*)(true|"true"|"True")/g;
+    const baseRe = /("(?:p_checkin_\w+|p_sg_(?:new_home_\w+|newhome_\w+|page_new_home_\w+|home_\w+|top_super_group_\w+|v_supergroup_\w+|left_discover\w*|topleft_guide_\w+|side_pub_module_\w+|ugc_dot_view_\w+|ugc_animate_dot_\w+|entrance_lottie_\w+|pop_guide_\w+|checkin_\w+|one_checkin_\w+|lucky_bag_\w+|fans_packet_\w+|fans_envelope_\w+|comment_luck_bag_\w+)|p_supergroup_newbar_\w+|p_ug_navlottery_\w+|p_ad_\w+|wb_ad_\w+|p_search_card217_\w*|p_card_217_\w*|p_search_hot_widget_alert_\w*|p_hot_search_title_audio_bubble|p_video_hot_search_card_\w+|p_video_comment_hot_search_\w+|p_wbl_half_comment_float_\w+|p_wbl_sg_comment_redpacket_\w+|p_feed_(?:content_supertopic_enable|super_topic_forward_title_enable|vip_like_anim_enable)|p_msg_(?:noticeflow_supertopic_enable|super_topic_tags_enable)|p_hot_channel_bubble_enable_d94|p_hot_channel_\w+|p_feed_hot_channel_\w+|p_discover_tab_lottie_a_enable|p_task_(?:rp|time_box)_\w+|p_ug_(?:rp|signin)_\w+|p_search_gold_broadcast\w*|p_sg_(?:page_like_guide_\w+|pagestreamlikeguide_\w+)|p_feed_(?:push_taskrewards_like_enable|attitude_bar_show_reward_enable|content_show_reward_guide_enable)|[^"]*(?:[rR]ed[pP]ack(?:et)?|red_packet)(?![^"]*(?:disable|fix))[^"]*)"\s*:\s*)(true|"true"|"True")/g;
     let patched = rawBody
       .replace(baseRe, (_, pfx, val) => pfx + (val.charAt(0) === '"' ? '"false"' : "false"))
       .replace(/("p_sg_pagev2_c82_enable"\s*:\s*)"1"/g, '$1"0"');
@@ -62,7 +62,7 @@
       patched = patched.replace(aiRe, (_, pfx, val) => pfx + (val.charAt(0) === '"' ? '"false"' : "false"));
     }
     if (url.includes("/2/client/get_grayfeature")) {
-      patched = patched.replace(/("ab_version"\s*:\s*)(\d+)/, (_, pfx, num) => pfx + String(Number(num) + 6));
+      patched = patched.replace(/("ab_version"\s*:\s*)(\d+)/, (_, pfx, num) => pfx + String(Number(num) + 7));
     }
     return $done(patched === rawBody ? {} : { body: patched });
   }
@@ -117,6 +117,13 @@
     )
   ) {
     return $done({});
+  }
+
+  // 点赞接口零损耗快速放行：不含任务领金币/红包弹窗字段时 0ms 原样直通，绝不影响点赞落库与动效
+  if (url.includes("/2/like/set_like")) {
+    if (!/(?:"(?:task|task_info|external_task|t_token|ug_info|ug_task|redpacket|red_packet|hongbao|float_info|incentive_info)"|"金币"|"领现金")/i.test(rawBody)) {
+      return $done({});
+    }
   }
 
   let obj;
@@ -289,12 +296,12 @@
         }
       });
       if (obj.refresh_config) delete obj.refresh_config.groups_interval;
-      obj.hot_group_update_time_interval = 31536000;
+      obj.hot_group_update_time_interval = "525600";
       obj.sys_channel = 0;
       del(obj, ["hot_channel", "operate_channel", "force_channel"]);
-      if (typeof obj.abtest_version_number === "number") obj.abtest_version_number += 6;
-      if (typeof obj.abserver_version === "string" && obj.abserver_version && !obj.abserver_version.endsWith("_wp6")) {
-        obj.abserver_version = obj.abserver_version.replace(/_wp\d+$/, "") + "_wp6";
+      if (typeof obj.abtest_version_number === "number") obj.abtest_version_number += 7;
+      if (typeof obj.abserver_version === "string" && obj.abserver_version && !obj.abserver_version.endsWith("_wp7")) {
+        obj.abserver_version = obj.abserver_version.replace(/_wp\d+$/, "") + "_wp7";
       }
       if (args.default_follow) obj.feedlist_change_group = [];
       if (args.clean_ai) obj.ai_preload_config = {};
@@ -325,6 +332,16 @@
           if (obj.ext_new[k] && typeof obj.ext_new[k] === "object") obj.ext_new[k] = { count: 0 };
         }
       }
+      return finish();
+    }
+
+    if (url.includes("/2/like/set_like")) {
+      del(obj, [
+        "task", "task_info", "external_task", "ug_info", "ug_task", "ug_red_paper",
+        "redpacket", "red_packet", "hongbao", "reward_info", "float_info",
+        "toast", "popup", "dialog", "alert", "incentive_info"
+      ]);
+      if (obj.status && typeof obj.status === "object") cleanMblog(obj.status);
       return finish();
     }
 
@@ -1043,7 +1060,7 @@
         vip_lite_trend_recommand: anyTrendCard,
         vip_lite_search_ent: sw["3"] ? 1 : 0,
         vip_lite_search_city: sw["9"] ? 1 : 0,
-        new_browsing_history: 1, history_tab: 1,
+        new_browsing_history: 1, history_tab: 1, new_reload_duration_hot: 1892160000,
         comment_liked_open: 1, like_comment_need_vip_open: 0,
         at_trends_mode: msgTrendsOn, gray_trends_mode: msgTrendsOn
       });
@@ -1244,7 +1261,7 @@
   }
 
   function parseLockedHotChannels(raw) {
-    if (raw === undefined || raw === null) return ["热门", "实时", "同城"];
+    if (raw === undefined || raw === null) return [];
     const s = String(raw).trim();
     if (!s || s === "0" || /^(?:off|false|不锁定|关闭)$/i.test(s)) return [];
     const seen = new Set();

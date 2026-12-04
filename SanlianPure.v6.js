@@ -1,4 +1,4 @@
-// SanlianPure.v4.js — 三联中读去广告、去悬浮残影叉号、会员页极简点亮与数字刊全文+音频解锁脚本 (Hey-sayiwanna)
+// SanlianPure.v6.js — 三联中读去广告、去悬浮残影叉号、完整保留会员页功能仅隐藏到期时间与数字刊全文+音频解锁脚本 (Hey-sayiwanna)
 (() => {
   if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 2) {
     return $done({});
@@ -8,6 +8,8 @@
 
   const args = {
     unlock_mag: 1,
+    hide_expire: 1,
+    clean_mine: 1,
     default_tab: "0",
     keep_recommend: 1,
     keep_youth_news: 1,
@@ -17,12 +19,12 @@
     keep_youth_zone: 1,
     clean_tabs: 1,
     hide_banner: 1,
-    hide_market_tab: 1,
-    clean_vip_page: 1,
-    mag_vip_bar: 0
+    hide_market_tab: 1
   };
   const ARG_MAP = {
     "解锁数字刊全文": "unlock_mag", unlock_mag: "unlock_mag",
+    "隐藏到期时间": "hide_expire", hide_expire: "hide_expire",
+    "精简我的页": "clean_mine", clean_mine: "clean_mine",
     "默认频道": "default_tab", default_tab: "default_tab",
     "保留推荐": "keep_recommend", keep_recommend: "keep_recommend",
     "保留少年新闻": "keep_youth_news", keep_youth_news: "keep_youth_news",
@@ -32,9 +34,7 @@
     "保留青少专区": "keep_youth_zone", keep_youth_zone: "keep_youth_zone",
     "精简顶栏频道": "clean_tabs", "精简营销频道": "clean_tabs", clean_tabs: "clean_tabs",
     "隐藏轮播与金刚区": "hide_banner", hide_banner: "hide_banner",
-    "隐藏底栏大促": "hide_market_tab", hide_market_tab: "hide_market_tab",
-    "精简会员页": "clean_vip_page", clean_vip_page: "clean_vip_page",
-    "数字刊顶栏会员条": "mag_vip_bar", mag_vip_bar: "mag_vip_bar"
+    "隐藏底栏大促": "hide_market_tab", hide_market_tab: "hide_market_tab"
   };
 
   if (typeof $argument === "string" && $argument.length > 0) {
@@ -46,9 +46,9 @@
       try { k = decodeURIComponent(k); } catch (_) {}
       try { v = decodeURIComponent(v); } catch (_) {}
       const mapped = ARG_MAP[k];
-      if (!mapped || v === "" || v.startsWith("{{{")) continue;
+      if (!mapped || (v === "" && mapped !== "default_tab") || v.startsWith("{{{")) continue;
       if (mapped === "default_tab") {
-        args.default_tab = v;
+        args.default_tab = v || "0";
       } else {
         const n = Number(v);
         args[mapped] = Number.isNaN(n) ? args[mapped] : n;
@@ -76,6 +76,14 @@
   };
 
   const finish = () => $done({ body: JSON.stringify(obj) });
+  const expText = () => (args.hide_expire ? "" : "2099-12-31");
+
+  function clearExpireFieldsInSubCard(sub) {
+    if (!sub || typeof sub !== "object") return;
+    for (const k of ["vipExpiration", "expiration", "expireTimeStr", "expireDate", "endTimeStr", "endDate", "validDate"]) {
+      if (k in sub && typeof sub[k] === "string") sub[k] = expText();
+    }
+  }
 
   function getQueryParam(u, name) {
     const m = u.match(new RegExp("(?:[?&])" + name + "=([^&#]+)"));
@@ -138,7 +146,7 @@
   }
 
   try {
-    // 1. 全局基础配置：清空 3 秒开屏海报数组 model.list，彻底删除 IOS_FIVE_AD / IOS_FIVE_TOP_AD（杜绝 "{}" 非空字典挂载无图透明浮窗残留灰色叉号 ×）
+    // 1. 全局基础配置：清空 3 秒开屏海报数组 model.list，彻底删除 IOS_FIVE_AD / IOS_FIVE_TOP_AD（杜绝透明浮窗残留灰色叉号 ×）
     if (url.includes("/api/baseConfig/getIosNewConfig")) {
       if (obj.model && typeof obj.model === "object") {
         if (Array.isArray(obj.model.list)) {
@@ -151,8 +159,11 @@
           delete am.IOS_MANG_VIP;
           am.IOS_VERSION_UPDATE_SWITCH = "OFF";
           am.IOS_MANDATORY_VERSION_UPDATE_SWITCH = "OFF";
-          am.IOS_SIFTCARD_SWITCH = "OFF";
-          am.IOS_DISTRIBUTION_SWITCH = "OFF";
+          if (args.clean_mine) {
+            am.IOS_AI_SWITCH = "OFF";
+            am.IOS_SIFTCARD_SWITCH = "OFF";
+            am.IOS_DISTRIBUTION_SWITCH = "OFF";
+          }
           am.IOS_ARTICAL_COPY_FUNCTION_CLOSE = '{"type":"0","magazineIdArr":[]}';
           am.IOS_MAGAZINE_SUBSCRIBE__CLOSE = '{"type":"0","magazineIdArr":[],"prompt":""}';
           am.SERVER_MAGAZINE_PROTECTION = "[]";
@@ -259,7 +270,7 @@
       return finish();
     }
 
-    // 5. 数字刊首页净化：去广告位/轮播/金刚区/有赞纸刊导购链接，点亮数字刊会员皇冠图标并消除「开通会员」与到期时间
+    // 5. 数字刊首页净化：去广告位/轮播/金刚区/有赞纸刊导购链接，点亮数字刊会员皇冠并隐藏到期日期
     if (url.includes("/api/NewHomepage/magazine")) {
       const m = obj.model;
       if (m && typeof m === "object") {
@@ -284,7 +295,7 @@
         }
         if (args.unlock_mag) {
           m.userCost = null;
-          const expStr = args.mag_vip_bar === 2 ? "2099-12-31" : "";
+          const expStr = expText();
           if (Array.isArray(m.magazineVipInfo) && m.magazineVipInfo.length > 0) {
             for (const v of m.magazineVipInfo) {
               if (v && typeof v === "object") {
@@ -301,10 +312,10 @@
       return finish();
     }
 
-    // 6. 账号与会员中心状态：仅点亮皇冠图标（含数字刊 vipLevel:6 消除未开通促销条），清空全部卖卡套餐与价格卡片
+    // 6. 账号与会员界面状态：完整保留会员界面与我的页面全部原有功能，仅点亮皇冠并隐藏到期时间
     if (url.includes("/vip/loadMyVipV2")) {
       if (args.unlock_mag && Array.isArray(obj.model)) {
-        const expStr = args.mag_vip_bar === 2 ? "2099-12-31" : "";
+        const expStr = expText();
         let headPic = "";
         let uname = "";
         const seen = new Set();
@@ -328,34 +339,23 @@
           }
         }
         obj.model = nextList;
-      }
-      return finish();
-    }
-
-    if (url.includes("/vip/loadMyVipV3")) {
-      if (args.unlock_mag && obj.model && typeof obj.model === "object") {
-        obj.model.isYearMember = true;
-        if (args.clean_vip_page) {
-          obj.model.digital = null;
-          obj.model.doubleMember = null;
-          obj.model.knowledge = null;
+      } else if (args.hide_expire && Array.isArray(obj.model)) {
+        for (const v of obj.model) {
+          if (v && typeof v === "object") v.vipExpiration = "";
         }
       }
       return finish();
     }
 
-    if (url.includes("/api/vipHomepage")) {
-      if (args.clean_vip_page) {
-        obj.model = [];
-      }
-      return finish();
-    }
-
-    if (url.includes("/vip/magazineInfo") || url.includes("/vip/loadVipState")) {
-      if (args.clean_vip_page && obj.model && typeof obj.model === "object") {
-        obj.model.vipList = [];
-        obj.model.saveVip = 0;
-        if ("price" in obj.model) obj.model.price = 0;
+    if (url.includes("/vip/loadMyVipV3")) {
+      if (obj.model && typeof obj.model === "object") {
+        if (args.unlock_mag) obj.model.isYearMember = true;
+        if (args.hide_expire) {
+          clearExpireFieldsInSubCard(obj.model);
+          clearExpireFieldsInSubCard(obj.model.digital);
+          clearExpireFieldsInSubCard(obj.model.doubleMember);
+          clearExpireFieldsInSubCard(obj.model.knowledge);
+        }
       }
       return finish();
     }
@@ -365,6 +365,7 @@
       if (m && typeof m === "object") {
         m.msgRed = 0;
         m.buyMsgNum = 0;
+        if (args.clean_mine) m.arOpen = false;
         if (args.unlock_mag && m.userInfo && typeof m.userInfo === "object") {
           m.userInfo.isVip = true;
           m.userInfo.userVflag = 1;
@@ -378,14 +379,16 @@
       if (m && typeof m === "object") {
         m.msgRed = 0;
         m.followRed = 0;
-        if (args.clean_vip_page) {
+        if (args.clean_mine) {
           m.exchangeOpen = false;
+          m.podcastUpdate = false;
           m.couponNum = 0;
           m.couponNumber = 0;
         }
         if (args.unlock_mag) {
-          const expStr = args.mag_vip_bar === 2 ? "2099-12-31" : "";
-          Object.assign(m, { vip: true, vipValid: true, vipLevel: 5, userVflag: 1, expiration: expStr });
+          Object.assign(m, { vip: true, vipValid: true, vipLevel: 5, userVflag: 1, expiration: expText() });
+        } else if (args.hide_expire) {
+          m.expiration = "";
         }
       }
       return finish();
@@ -404,7 +407,7 @@
           themeFreeId: 0
         });
         if (m.vipInfo && typeof m.vipInfo === "object") {
-          Object.assign(m.vipInfo, { vip: true, vipValid: true, vipExpiration: "" });
+          Object.assign(m.vipInfo, { vip: true, vipValid: true, vipExpiration: expText() });
         }
       }
       return finish();
@@ -450,7 +453,7 @@
       Object.assign(m, { subscribe: 1, feeType: 0, attrib: 0, price: "0", originPrice: 0 });
       if (m.zhuanlan && typeof m.zhuanlan === "object") m.zhuanlan.feeType = 0;
       if (m.vipInfo && typeof m.vipInfo === "object") {
-        Object.assign(m.vipInfo, { vip: true, vipValid: true, vipExpiration: "" });
+        Object.assign(m.vipInfo, { vip: true, vipValid: true, vipExpiration: expText() });
       }
 
       const artId = String(m.id || getQueryParam(url, "id") || "");
