@@ -1,4 +1,4 @@
-// WeiboPure.v7.js — 微博 & 微博轻享版全合一极速去广告与精简脚本 (Hey-sayiwanna)
+// WeiboPure.v9.js — 微博 & 微博轻享版全合一极速去广告与精简脚本 (Hey-sayiwanna)
 (() => {
   if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 2) {
     return $done({});
@@ -14,7 +14,7 @@
   // 1. 参数解析（前置轻量解析，兼容中英文键名与旧版参数）
   const args = {
     default_follow: 1, hide_home_hot: 0, single_col_hot: 0, clean_comment: 1,
-    profile_grid: 8, clean_profile: 1, clean_message: 1, clean_ai: 1
+    profile_grid: 8, clean_profile: 1, clean_message: 1, clean_ai: 1, intl_msg_trends: 1
   };
   const ARG_MAP = {
     "默认进关注": "default_follow", default_follow: "default_follow",
@@ -24,7 +24,8 @@
     "我的页宫格": "profile_grid", profile_grid: "profile_grid",
     "精简我的页": "clean_profile", "我的页模块": "clean_profile", clean_profile: "clean_profile", profile_cards: "clean_profile",
     "精简消息页": "clean_message", "精简私信夹": "clean_message", clean_message: "clean_message",
-    "去除AI智搜": "clean_ai", clean_ai: "clean_ai"
+    "去除AI智搜": "clean_ai", clean_ai: "clean_ai",
+    "轻享消息动态": "intl_msg_trends", intl_msg_trends: "intl_msg_trends"
   };
   if (typeof $argument === "string" && $argument.length > 0) {
     for (const pair of $argument.split("&")) {
@@ -157,6 +158,18 @@
 
   const del = (o, keys) => {
     if (o && typeof o === "object") for (const k of keys) delete o[k];
+  };
+  const delDirty = (o, keys) => {
+    let changed = false;
+    if (o && typeof o === "object") {
+      for (const k of keys) {
+        if (k in o) {
+          delete o[k];
+          changed = true;
+        }
+      }
+    }
+    return changed;
   };
   const finish = () => $done({ body: JSON.stringify(obj) });
 
@@ -324,6 +337,9 @@
 
     // 9. 首页顶栏标签与关注流分组
     if (url.includes("/2/groups/allgroups")) {
+      if (isIntl && !args.default_follow && !url.includes("/allgroups/v")) {
+        return $done({});
+      }
       if (url.includes("/allgroups/v")) {
         if (args.default_follow) {
           obj.defaultPageId = "homeFeed";
@@ -435,7 +451,9 @@
     }
 
     if (url.includes("/2/comments/build_comments") || url.includes("/2/comments/mix_comments")) {
+      let changed = !isIntl;
       if (Array.isArray(obj.datas)) {
+        const origLen = obj.datas.length;
         obj.datas = obj.datas.filter((item) => {
           if (!item || COMMENT_AD_TYPES.has(item.adType || "") || item.type === 6 || item.type === 15 || item.type === 41) return false;
           const d = item.data;
@@ -444,19 +462,23 @@
           if (!isIntl) cleanCommentItem(d);
           return true;
         });
+        if (obj.datas.length !== origLen) changed = true;
       }
       if (Array.isArray(obj.root_comments)) {
+        const origLen = obj.root_comments.length;
         obj.root_comments = obj.root_comments.filter((item) => {
           if (!shouldKeepComment(item)) return false;
           if (!isIntl) cleanCommentItem(item);
           return true;
         });
+        if (obj.root_comments.length !== origLen) changed = true;
       }
       if (!isIntl) {
         if (Array.isArray(obj.comments)) for (const item of obj.comments) cleanCommentItem(item);
         if (obj.rootComment) cleanCommentItem(obj.rootComment);
         if (obj.status) cleanMblog(obj.status);
       }
+      if (isIntl && !changed) return $done({});
       return finish();
     }
 
@@ -528,8 +550,9 @@
       url.includes("/2/statuses/unread_hot_timeline") ||
       url.includes("statuses_unread_hot_timeline")
     ) {
-      stripTimelineEnvelope(obj, false);
+      let changed = stripTimelineEnvelope(obj, false);
       if (Array.isArray(obj.items)) {
+        const origLen = obj.items.length;
         obj.items = obj.items.filter((item) => {
           if (!item || item.category !== "feed") return false;
           const src = item.data || item.status;
@@ -539,7 +562,9 @@
           if (!isIntl) cleanMblog(src);
           return true;
         });
+        if (obj.items.length !== origLen || !isIntl) changed = true;
       }
+      if (isIntl && !changed) return $done({});
       return finish();
     }
 
@@ -551,8 +576,9 @@
       url.includes("/2/groups/timeline") ||
       /\/2\/\w{5}\/timeline/.test(url)
     ) {
-      stripTimelineEnvelope(obj, !isIntl);
+      let changed = stripTimelineEnvelope(obj, !isIntl);
       if (Array.isArray(obj.items)) {
+        const origLen = obj.items.length;
         const out = [];
         for (const item of obj.items) {
           if (!item || isJunkFollowGroup(item)) continue;
@@ -566,6 +592,7 @@
           } else if (item.category === "feedBiz") {
             out.push(item);
           } else if (item.category === "group" && Array.isArray(item.items)) {
+            const subOrigLen = item.items.length;
             item.items = item.items.filter((sub) => {
               if (!sub || sub.category !== "feed") return false;
               const sd = sub.data || sub.status;
@@ -573,11 +600,14 @@
               if (!isIntl) cleanMblog(sd);
               return true;
             });
+            if (item.items.length !== subOrigLen) changed = true;
             if (item.items.length > 0) out.push(item);
           }
         }
+        if (out.length !== origLen || !isIntl) changed = true;
         obj.items = out;
       }
+      if (isIntl && !changed) return $done({});
       return finish();
     }
 
@@ -880,14 +910,25 @@
     const d = root && root.data;
     if (reqUrl.includes("a=open_app") && d && typeof d === "object" && !Array.isArray(d)) {
       delete d.close_ad_setting;
+      const msgTrendsOn = args.intl_msg_trends ? 1 : 0;
       Object.assign(d, {
         detail_banner_ad: [], uve_feed_ad: 0, uve_hot_ad: 0, uve_feed_ad_block: 1,
         new_ad_uve_android: 0, new_ad_status_timeline: 0, new_ad_status_search: 0, new_ad_status_hot: 0,
         ad_cyt_regist_enable: 0, cytad_show_max_count: 0, httpdns_enable: 0, httpdns_enable_ios: 0,
-        httpdns_weibo_enable: 0, show_vipicon: 0, vip_title_blog: "", vip_title_ad: "",
+        httpdns_weibo_enable: 0, show_vipicon: 0, feed_vipicon_level: 0, vip_title_blog: "", vip_title_ad: "",
+        vip_lead: 0, intl_vip_lead: 0, show_intl_vip: 0,
+        me_intlvip: 1, me_not_intlvip: 0, me_isvip: 1, me_notvip: 0,
+        vip_download_img_orignal: 1, share_img_orignal: 1,
         new_browsing_history: 1, history_tab: 1,
-        comment_liked_open: 1, like_comment_need_vip_open: 0
+        comment_liked_open: 1, like_comment_need_vip_open: 0,
+        at_trends_mode: msgTrendsOn, gray_trends_mode: msgTrendsOn
       });
+      if (d.vip_info && typeof d.vip_info === "object") {
+        Object.assign(d.vip_info, {
+          is_intl_vip: 1, is_vip: 1, is_at_vip: 1,
+          intl_vip_etime: 4102415999, endtime: 4102415999
+        });
+      }
       if (args.clean_ai) {
         Object.assign(d, {
           search_ai_tab_enable: 0, search_ai_tab_scheme: "",
@@ -916,17 +957,46 @@
       }
     } else if (reqUrl.includes("a=user_center") && d && Array.isArray(d.cards)) {
       const dropTypes = args.clean_profile
-        ? new Set(["personal_vip", "ic_profile_wallpaper", "personal_accessrecord", "personal_wallpaper", "personal_topic"])
+        ? new Set(["personal_vip", "personal_accessrecord", "personal_wallpaper", "personal_topic"])
         : new Set(["personal_vip"]);
       d.cards = d.cards.filter((card) => {
         if (!card || !Array.isArray(card.items)) return false;
-        card.items = card.items.filter((it) => it && !dropTypes.has(it.type || ""));
+        card.items = card.items.filter((it) => {
+          if (!it || dropTypes.has(it.type || "")) return false;
+          if (it.type === "ic_profile_wallpaper") {
+            it.title = "极简模式设置";
+            it.sub_title = "";
+            it.right_type = "none";
+            it.right_text = "";
+            it.right_image = "";
+            if (it.icon_ext && it.icon_ext.merry) {
+              it.icon_ext.merry.icon = "https://h5.sinaimg.cn/upload/100/1378/2023/12/08/ic_profile_setting.png";
+            }
+          }
+          return true;
+        });
         return card.items.length > 0;
       });
     } else if (reqUrl.includes("a=get_user_preference") && d && typeof d === "object") {
       if (d.block) d.block.block_keyword_limit = 999;
       if (d.block_limit) Object.assign(d.block_limit, { keyword_limit: 999, user_limit: 999, topic_limit: 999 });
       d.block_msg = "";
+    } else if (reqUrl.includes("a=simple_setting")) {
+      root.retcode = 0;
+      root.info = "操作成功";
+      root.data = [];
+    } else if (reqUrl.includes("a=simple") && d && typeof d === "object" && Array.isArray(d.cards)) {
+      d.title_text = "极简模式（全部开关已解锁）";
+      d.btn_title = "";
+      delete d.footer;
+      for (const card of d.cards) {
+        if (!card || !Array.isArray(card.items)) continue;
+        for (const it of card.items) {
+          if (!it) continue;
+          it.status = "10";
+          it.img = "";
+        }
+      }
     }
   }
 
@@ -967,15 +1037,21 @@
   }
 
   function stripTimelineEnvelope(target, dropGroupStatus) {
-    del(target, ["ad", "advertises", "trends", "headers", "ad_version_2_weibo"]);
-    if (target.loadedInfo) delete target.loadedInfo.headers;
+    let changed = delDirty(target, ["ad", "advertises", "trends", "headers", "ad_version_2_weibo"]);
+    if (target.loadedInfo && "headers" in target.loadedInfo) {
+      delete target.loadedInfo.headers;
+      changed = true;
+    }
     if (Array.isArray(target.statuses)) {
+      const origLen = target.statuses.length;
       target.statuses = target.statuses.filter((s) => {
         if (!s || isAd(s) || (dropGroupStatus && s.category === "group")) return false;
         if (!isIntl) cleanMblog(s);
         return true;
       });
+      if (target.statuses.length !== origLen || !isIntl) changed = true;
     }
+    return changed;
   }
 
   function filterFeedArray(items) {
