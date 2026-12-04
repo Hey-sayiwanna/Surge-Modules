@@ -22,6 +22,12 @@ iPad 端（腾讯视频 HD 极速专享版）模块订阅链接：
 https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.sgmodule
 ```
 
+微博 / 微博轻享版模块订阅链接：
+
+```text
+https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.sgmodule
+```
+
 > [!TIP]
 > 两个订阅地址长期保持不变，请根据设备选择对应模块安装（手机端与 iPad 端请勿混装），后续直接在 Surge 模块页点击「更新」即可。
 

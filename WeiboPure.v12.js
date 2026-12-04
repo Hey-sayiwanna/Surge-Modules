@@ -1,4 +1,4 @@
-// WeiboPure.v10.js — 微博 & 微博轻享版全合一极速去广告与精简脚本 (Hey-sayiwanna)
+// WeiboPure.v12.js — 微博 & 微博轻享版全合一极速去广告与精简脚本 (Hey-sayiwanna)
 (() => {
   if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 2) {
     return $done({});
@@ -250,7 +250,7 @@
         }
       }
       if (isIntl && obj.user && typeof obj.user === "object") {
-        Object.assign(obj.user, { mbtype: 0, mbrank: 0, member_type: 0, svip: 0, vvip: 0 });
+        Object.assign(obj.user, { mbtype: 12, mbrank: 7, member_type: 1, svip: 1, vvip: 1 });
         del(obj.user, ["icons", "avatargj_id", "avatar_extend_info", "cardid"]);
       }
       obj.interceptad_type = "";
@@ -312,10 +312,6 @@
         for (const k of REMIND_JUNK_KEYS) {
           if (obj.ext_new[k] && typeof obj.ext_new[k] === "object") obj.ext_new[k] = { count: 0 };
         }
-      }
-      if (isIntl && readIntlSimpleSwitches()["35"] === 1) {
-        obj.messageflow_force_jump_type = 1;
-        obj.double_flow = 1;
       }
       return finish();
     }
@@ -962,14 +958,20 @@
       for (const el of node) unlockIntlIconItems(el);
       return;
     }
-    if ("status" in node && (node.status === "0" || node.status === 0)) node.status = "10";
+    if ("icon_name" in node || "icon_id" in node) {
+      node.status = 0;
+      node.forbidden = 0;
+      if ("img" in node) node.img = "";
+    } else if ("status" in node && (node.status === "0" || node.status === 0)) {
+      node.status = "10";
+    }
     if ("is_vip" in node) node.is_vip = 0;
     if ("need_vip" in node) node.need_vip = 0;
     if ("lock" in node) node.lock = 0;
     if ("is_lock" in node) node.is_lock = 0;
     if ("have" in node && node.have === false) node.have = true;
     if ("img" in node && node.img === "ic_card_supervip") node.img = "";
-    for (const k of ["cards", "items", "list", "icons", "data"]) {
+    for (const k of ["card", "cards", "items", "list", "icons", "data"]) {
       if (node[k] && typeof node[k] === "object") unlockIntlIconItems(node[k]);
     }
   }
@@ -1009,8 +1011,7 @@
           is_intl_vip: 1, is_vip: 1, is_svip: 1, is_at_vip: 1,
           intl_vip_etime: 4102415999, endtime: 4102415999, svip_etime: 4102415999,
           intl_vip_ctime: 1704067200, intl_vip_ment: 1,
-          vipicon: { icon: "", scheme: "", days: 3650, text: "", vip_code: 0, level: 0, svip_code: 0, svip_level: 0 },
-          tips: {}
+          vipicon: { icon: "", scheme: "", days: 3650, text: "", vip_code: 1, level: 7, svip_code: 1, svip_level: 7 }
         });
       }
       if (args.clean_ai) {
@@ -1025,15 +1026,19 @@
 
     if (reqUrl.includes("a=vip") && !reqUrl.includes("a=vip_") && d && typeof d === "object" && Array.isArray(d.cards)) {
       delete d.footer;
-      for (const card of d.cards) {
-        if (!card || !Array.isArray(card.items)) continue;
-        for (const it of card.items) {
-          if (!it) continue;
+      d.cards = d.cards.filter((card) => {
+        if (!card || !Array.isArray(card.items)) return false;
+        card.items = card.items.filter((it) => {
+          if (!it) return false;
+          const sid = String(it.id || "");
+          // 直接移除冗余「屏蔽信息流广告」(14) 与云端校验无法本地解锁的「PDF备份」(15)
+          if (sid === "14" || sid === "15") return false;
           it.status = "10";
           it.img = "";
-          if (String(it.id || "") === "14") it.content = 1;
-        }
-      }
+          return true;
+        });
+        return card.items.length > 0;
+      });
       return true;
     }
 
@@ -1070,6 +1075,7 @@
           const sid = String(it.id || "");
           if (sid === "29") it.title = "我常看的人";
           else if (sid === "2") it.title = "榜单丨同城丨超话社区";
+          else if (sid === "33") it.title = "我的（探索页丨趋势）";
           if (sid in sw) it.content = sw[sid];
         }
       }
@@ -1079,6 +1085,7 @@
     if (reqUrl.includes("a=discover_all") && Array.isArray(d)) {
       root.data = d.filter((x) => {
         if (!x) return false;
+        if (x.type === "trends" && sw["33"] === 0) return false;
         if (x.type === "native_topic" && sw["32"] === 0) return false;
         if (x.type === "native_tl" && sw["5"] === 0) return false;
         return true;
