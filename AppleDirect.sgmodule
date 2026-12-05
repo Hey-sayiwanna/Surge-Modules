@@ -1,5 +1,5 @@
-#!name=苹果直连 v6（仅 App Store / Apple Music / 云上贵州直连 + 广告秒断）
-#!desc=白名单精简架构：仅对 App Store（浏览/搜索/下载更新）、Apple Music（流媒体与曲库，排除 tv.applemusic.com）及中国区云上贵州（icloud.com.cn / icloud-content.com.cn / apple.com.cn）走 DIRECT 直连提速；其余苹果服务（Apple News、Apple 播客、Apple TV 策略组、定位、地图、天气、国际区 iCloud 等）完全不触碰，交由外层配置各自策略组分流；同时保留 pre-matching + REJECT-NO-DROP 秒断 fides-pol 空记录域名与内置 iAd 广告。
+#!name=苹果直连 v7（仅 App Store / Apple Music / 图书 / 云上贵州直连 + 广告秒断）
+#!desc=白名单精简架构：仅对 App Store（浏览/搜索/下载更新）、Apple Music（流媒体与曲库，排除 tv.applemusic.com）、Apple 图书（books.apple.com / books.itunes.apple.com / apple-ibooks.cn）及中国区云上贵州（icloud.com.cn / icloud-content.com.cn / apple.com.cn）走 DIRECT 直连提速；其余苹果服务（Apple News、Apple 播客、Apple TV 策略组、定位、地图、天气、国际区 iCloud 等）完全不触碰，交由外层配置各自策略组分流；同时保留 pre-matching + REJECT-NO-DROP 秒断 fides-pol 空记录域名与内置 iAd 广告。
 
 [Rule]
 # 1. 苹果无解析记录联邦学习域名与 Apple News 内置 iAd 广告秒断（零 DNS 查询、省掉 650ms DNS 与 50 秒挂死）
@@ -46,7 +46,12 @@ DOMAIN,radio.itunes.apple.com,DIRECT
 DOMAIN,radio-services.itunes.apple.com,DIRECT
 DOMAIN,radio-activity.itunes.apple.com,DIRECT
 
-# 4. 中国区云上贵州 iCloud 与国内官网直连（国际区 icloud.com / apple-cloudkit.com 不碰，留给外层策略组）
+# 4. Apple 图书（Books）书城与电子书下载直连（导入 PDF/EPUB 同步若为国区账号同步走下方云上贵州直连）
+DOMAIN-SUFFIX,books.apple.com,DIRECT
+DOMAIN,books.itunes.apple.com,DIRECT
+DOMAIN-SUFFIX,apple-ibooks.cn,DIRECT
+
+# 5. 中国区云上贵州 iCloud 与国内官网直连（国际区 icloud.com / apple-cloudkit.com 不碰，留给外层策略组）
 DOMAIN-SUFFIX,icloud.com.cn,DIRECT
 DOMAIN-SUFFIX,icloud-content.com.cn,DIRECT
 DOMAIN-SUFFIX,apple.com.cn,DIRECT
