@@ -1,0 +1,642 @@
+// EconomistUI.v1.js — 经济学人 (The Economist) 真实 Amplitude vardata 响应层无损合并、恢复首页 Topics you follow 与 For you 推荐流、保留原生视频/Insider 开关与去广告脚本 (Hey-sayiwanna)
+(() => {
+  const url = (typeof $request !== "undefined" && $request && $request.url) || "";
+  const isRequestPhase = typeof $response === "undefined";
+
+  const VALID_TABS = new Set(["games", "video", "shorts", "podcasts", "shows"]);
+  const TAB_ALIASES = { game: "games", short: "shorts", podcast: "podcasts", show: "shows", videos: "video" };
+  const PLAY_TIER_DEFAULT_REGIONS = ["CAN", "NOR", "DNK", "SWE", "DEU", "AUS", "NZL"];
+
+  const args = {
+    third_tab: "games",
+    keep_home_foryou: 1,
+    keep_home_video: 1,
+    hide_insider: 0,
+    fast_video_start: 1,
+    hide_top_subtabs: 0,
+    keep_tab_weekly: 1,
+    keep_tab_podcasts: 0,
+    keep_tab_foryou: 1,
+    clean_home_promos: 1,
+    hide_games: 0
+  };
+
+  const ARG_MAP = {
+    "底栏第3栏": "third_tab", third_tab: "third_tab",
+    "保留首页话题推荐": "keep_home_foryou", keep_home_foryou: "keep_home_foryou",
+    "保留首页视频栏": "keep_home_video", keep_home_video: "keep_home_video",
+    "隐藏右上角Insider": "hide_insider", hide_insider: "hide_insider",
+    "加速视频起播": "fast_video_start", fast_video_start: "fast_video_start",
+    "隐藏顶部话题栏": "hide_top_subtabs", hide_top_subtabs: "hide_top_subtabs",
+    "保留底栏Weekly": "keep_tab_weekly", keep_tab_weekly: "keep_tab_weekly",
+    "保留底栏Podcasts": "keep_tab_podcasts", keep_tab_podcasts: "keep_tab_podcasts",
+    "保留底栏ForYou": "keep_tab_foryou", keep_tab_foryou: "keep_tab_foryou",
+    "精简首页推广栏": "clean_home_promos", clean_home_promos: "clean_home_promos",
+    "隐藏首页游戏栏": "hide_games", hide_games: "hide_games"
+  };
+
+  if (typeof $argument === "string" && $argument.length > 0) {
+    for (const pair of $argument.split("&")) {
+      const eq = pair.indexOf("=");
+      if (eq <= 0) continue;
+      let k = pair.slice(0, eq).trim();
+      let v = pair.slice(eq + 1).trim();
+      try { k = decodeURIComponent(k); } catch (_) {}
+      try { v = decodeURIComponent(v); } catch (_) {}
+      const mapped = ARG_MAP[k];
+      if (mapped && v !== "" && !v.startsWith("{{{")) {
+        if (mapped === "third_tab") {
+          args.third_tab = v.toLowerCase();
+        } else {
+          const n = Number(v);
+          args[mapped] = Number.isNaN(n) ? args[mapped] : n;
+        }
+      }
+    }
+  }
+
+  const buildNavbarTabs = () => {
+    const tabs = ["today"];
+    if (args.keep_tab_weekly) tabs.push("weekly");
+    if (args.keep_tab_podcasts && !tabs.includes("podcasts")) tabs.push("podcasts");
+    if (args.third_tab && args.third_tab !== "0" && args.third_tab !== "none") {
+      const parts = args.third_tab.split(/[+,\s/]+/).map((s) => s.trim()).filter(Boolean);
+      for (const p of parts) {
+        const norm = TAB_ALIASES[p] || p;
+        if (VALID_TABS.has(norm) && !tabs.includes(norm)) {
+          tabs.push(norm);
+        }
+      }
+    }
+    if (args.keep_tab_foryou && !tabs.includes("for_you")) tabs.push("for_you");
+    return tabs;
+  };
+
+  const SIG_KEY = "EconomistUI_RC_Sig";
+  const VER_KEY = "EconomistUI_RC_Ver";
+  const TARGET_VER_KEY = "EconomistUI_RC_TargetVer";
+  // 高于 v14 已写入客户端缓存的 999807，确保无需重装 App 立即触发 Firebase 重拉激活
+  const BASE_VER = 999900;
+  const currentSig =
+    "ui_v1|" +
+    [
+      args.third_tab,
+      args.keep_home_foryou,
+      args.keep_home_video,
+      args.hide_insider,
+      args.fast_video_start,
+      args.hide_top_subtabs,
+      args.keep_tab_weekly,
+      args.keep_tab_podcasts,
+      args.keep_tab_foryou,
+      args.clean_home_promos,
+      args.hide_games
+    ].join(",");
+
+  const psRead = (key) => {
+    try {
+      if (typeof $persistentStore !== "undefined" && $persistentStore && typeof $persistentStore.read === "function") {
+        return $persistentStore.read(key) || "";
+      }
+    } catch (_) {}
+    return "";
+  };
+  const psWrite = (val, key) => {
+    try {
+      if (typeof $persistentStore !== "undefined" && $persistentStore && typeof $persistentStore.write === "function") {
+        $persistentStore.write(String(val), key);
+      }
+    } catch (_) {}
+    return "";
+  };
+
+  // ==================== A. 请求阶段 (type=http-request) ====================
+  if (isRequestPhase) {
+    // A0. 放行 Amplitude vardata 请求直达真实服务器（顶掉旧模块在 http-request 捏造的残缺假响应）
+    if (url.includes("amplitude.com/") && url.includes("vardata")) {
+      return $done({});
+    }
+
+    // A1. Firebase Realtime 失效通道：当参数或脚本版本变化时推高模板号至 999901+，秒级触发客户端重拉 firebase:fetch
+    if (url.includes("firebaseremoteconfigrealtime.googleapis.com") && url.includes("streamFetchInvalidations")) {
+      const appliedSig = psRead(SIG_KEY);
+      if (appliedSig !== currentSig) {
+        const prevVer = Number(psRead(VER_KEY)) || BASE_VER;
+        const nextTarget = Math.max(prevVer, BASE_VER) + 1;
+        psWrite(nextTarget, TARGET_VER_KEY);
+        return $done({
+          response: {
+            status: 200,
+            headers: {
+              "content-type": "application/json; charset=UTF-8",
+              "cache-control": "no-store"
+            },
+            body: JSON.stringify({
+              latestTemplateVersionNumber: String(nextTarget),
+              retryIntervalSeconds: 8
+            })
+          }
+        });
+      }
+      return $done({
+        response: {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=UTF-8",
+            "cache-control": "no-store"
+          },
+          body: JSON.stringify({
+            retryIntervalSeconds: 600
+          })
+        }
+      });
+    }
+
+    // A2. 右上角 Insider：默认放行真实节目单请求；仅当手动设隐藏右上角Insider=1 时本地秒空
+    if (url.includes("video-api.economist.com/events/insider")) {
+      if (args.hide_insider) {
+        return $done({
+          response: {
+            status: 200,
+            headers: {
+              "content-type": "application/json; charset=UTF-8",
+              "cache-control": "no-store"
+            },
+            body: '{"data":[]}'
+          }
+        });
+      }
+      return $done({});
+    }
+
+    return $done({});
+  }
+
+  // ==================== B. 响应阶段 (type=http-response) ====================
+  if (!$response || typeof $response.body !== "string" || $response.body.length < 2) {
+    return $done({});
+  }
+  const rawBody = $response.body;
+
+  // B0. 真实 Amplitude vardata 53 项无损合并：完整保留服务端 evaluationId 与原生 7 国 Play 名单，恢复 Topics you follow 与 For you Feed
+  if (url.includes("amplitude.com/") && url.includes("vardata")) {
+    let vd;
+    try {
+      vd = JSON.parse(rawBody);
+    } catch (_) {
+      return $done({});
+    }
+    if (!vd || typeof vd !== "object" || Array.isArray(vd)) {
+      return $done({});
+    }
+
+    const navTabs = buildNavbarTabs();
+    vd.bottom_navbar_tabs_config = {
+      key: "on",
+      value: "on",
+      payload: {
+        legacy: navTabs,
+        play: navTabs,
+        premium: navTabs
+      }
+    };
+
+    // 确保 play_tier_enabled 保持官方 7 国轻享测试名单，绝不混入 HK / CN / US 防止把普通账号挤进轻享实验分支
+    if (vd.play_tier_enabled && vd.play_tier_enabled.payload && Array.isArray(vd.play_tier_enabled.payload.regions)) {
+      vd.play_tier_enabled.payload.regions = PLAY_TIER_DEFAULT_REGIONS.slice();
+    }
+
+    // 按开关控制 Today 首页「Topics you follow」（默认保持官方开启态并保留原 evaluationId）
+    if (!args.keep_home_foryou && vd.home_topics_you_follow_enabled) {
+      vd.home_topics_you_follow_enabled = Object.assign({}, vd.home_topics_you_follow_enabled, {
+        key: "false",
+        value: "false"
+      });
+    }
+
+    // 清空引导气泡白名单并关掉赞助商广告与视频续播同步提示（保留原对象 metadata）
+    if (vd.amplitude_tooltip_whitelist && vd.amplitude_tooltip_whitelist.payload) {
+      vd.amplitude_tooltip_whitelist.payload.tooltip_list = [];
+    } else {
+      vd.amplitude_tooltip_whitelist = {
+        key: "ios",
+        value: "ios",
+        metadata: { segmentName: "iOS" },
+        payload: { tooltip_list: [] }
+      };
+    }
+    for (const k of [
+      "ads_sponsorship_enabled",
+      "ads_gam_sponsorship_enabled",
+      "ads_gam_sponsorship_tealium_analytics_enabled",
+      "puwilo_api_sync_enabled"
+    ]) {
+      if (vd[k] && typeof vd[k] === "object") {
+        vd[k] = Object.assign({}, vd[k], { key: "false", value: "false" });
+      } else {
+        vd[k] = { key: "false", value: "false" };
+      }
+    }
+
+    const outH = Object.assign({}, $response.headers || {});
+    for (const hk of Object.keys(outH)) {
+      if (hk.toLowerCase() === "etag" || hk.toLowerCase() === "content-length") {
+        delete outH[hk];
+      }
+    }
+    outH["cache-control"] = "no-store";
+    return $done({ headers: outH, body: JSON.stringify(vd) });
+  }
+
+  // B1. 首方广告配置、Insider 节目单去赞助标、PUWILO 剔除短视频续播浮层、网页交互长文注入去广告样式
+  if (url.includes("/bff/api/") && url.includes("/ads")) {
+    return $done({ body: '{"data":{"bsc":[],"abs":[]}}' });
+  }
+
+  if (url.includes("video-api.economist.com/events/insider")) {
+    if (args.hide_insider) return $done({ body: '{"data":[]}' });
+    try {
+      const ins = JSON.parse(rawBody);
+      let insChanged = false;
+      const stripSponsorship = (node) => {
+        if (!node || typeof node !== "object") return;
+        if (Array.isArray(node)) {
+          for (const el of node) stripSponsorship(el);
+          return;
+        }
+        for (const k of ["sponsorship", "sponsor"]) {
+          if (k in node && node[k] !== null) {
+            node[k] = null;
+            insChanged = true;
+          }
+        }
+        for (const k of Object.keys(node)) {
+          if (node[k] && typeof node[k] === "object") stripSponsorship(node[k]);
+        }
+      };
+      stripSponsorship(ins);
+      if (insChanged) return $done({ body: JSON.stringify(ins) });
+    } catch (_) {}
+    return $done({});
+  }
+
+  if (url.includes("/puwilo/api/") && url.includes("/contents")) {
+    try {
+      const pw = JSON.parse(rawBody);
+      const keepNonVideo = (it) => {
+        if (!it || typeof it !== "object") return false;
+        const ct = String(it.content_type || it.contentType || it.type || "").toLowerCase();
+        const act = String(it.activity || "").toLowerCase();
+        return ct !== "video" && ct !== "short" && ct !== "shorts" && act !== "watch";
+      };
+      let pwChanged = false;
+      if (Array.isArray(pw)) {
+        const nextArr = pw.filter(keepNonVideo);
+        return nextArr.length !== pw.length ? $done({ body: JSON.stringify(nextArr) }) : $done({});
+      }
+      if (pw && typeof pw === "object") {
+        for (const pk of ["data", "contents", "items", "results"]) {
+          if (Array.isArray(pw[pk])) {
+            const nextList = pw[pk].filter(keepNonVideo);
+            if (nextList.length !== pw[pk].length) {
+              pw[pk] = nextList;
+              pwChanged = true;
+            }
+          }
+        }
+        return pwChanged ? $done({ body: JSON.stringify(pw) }) : $done({});
+      }
+    } catch (_) {}
+    return $done({});
+  }
+
+  if (url.includes("://www.economist.com/")) {
+    const respHeaders = ($response && $response.headers) || {};
+    let ctype = "";
+    for (const hk of Object.keys(respHeaders)) {
+      if (hk.toLowerCase() === "content-type") {
+        ctype = String(respHeaders[hk] || "").toLowerCase();
+        break;
+      }
+    }
+    const looksHtml = ctype.includes("text/html") || /^\s*<!doctype html/i.test(rawBody) || rawBody.includes("</head>");
+    if (!looksHtml || rawBody.includes('id="ep-noads"')) return $done({});
+    const adHideCss = '<style id="ep-noads">[class*="_advert_"],[class*="_adcontainer_"],[class*="_adSlot_"],[class*="_adWrapper_"],[id^="econincontent-"],[id^="econtop-"],[id^="google_ads_"],[data-testid*="advert"],aside[aria-label*="Advert" i]{display:none!important;min-height:0!important;height:0!important;max-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important}</style>';
+    let patchedHtml = rawBody;
+    if (patchedHtml.includes("</head>")) {
+      patchedHtml = patchedHtml.replace("</head>", adHideCss + "</head>");
+    } else if (patchedHtml.includes("</body>")) {
+      patchedHtml = patchedHtml.replace("</body>", adHideCss + "</body>");
+    } else {
+      patchedHtml = adHideCss + patchedHtml;
+    }
+    const outH = Object.assign({}, respHeaders);
+    for (const hk of Object.keys(outH)) {
+      if (hk.toLowerCase() === "content-length" || hk.toLowerCase() === "etag") {
+        delete outH[hk];
+      }
+    }
+    return $done({ headers: outH, body: patchedHtml });
+  }
+
+  // B2. Firebase Remote Config：仅处理去广告、底栏与首档低码率秒开，100% 保留 Google 官方下发的 for_you_* / video_* / insider_* 原生开关
+  if (url.includes("firebaseremoteconfig.googleapis.com") && url.includes("economist-mobile-liskov")) {
+    let rc;
+    try {
+      rc = JSON.parse(rawBody);
+    } catch (_) {
+      return $done({});
+    }
+    if (!rc || typeof rc !== "object") return $done({});
+
+    const entries = rc.entries && typeof rc.entries === "object" ? rc.entries : {};
+    const AD_FALSE_KEYS = [
+      "ads_articles_enabled",
+      "interscroller_ads_enabled",
+      "ads_nexd_interscroller_enabled",
+      "ads_nexd_interscroller_tablets_portrait_enabled",
+      "ads_nexd_interscroller_tablets_landscape_enabled",
+      "ads_home_enabled",
+      "ads_home2_enabled",
+      "ads_play_home_enabled",
+      "ads_topics_enabled",
+      "ads_manual_topics_enabled",
+      "ads_twib_enabled",
+      "ads_dv_twib_enabled",
+      "ads_dv_bff_enabled",
+      "ads_v2_enabled",
+      "ads_video_enabled",
+      "ads_weekly_interstitials_enabled",
+      "ads_weekly_swiping_enabled",
+      "ads_limited_enabled",
+      "ads_pageview_id_enabled",
+      "multiple_ads_enabled",
+      "insider_sponsorship_enabled",
+      "insider_acquisition_purchase_enabled",
+      "permutive_enabled",
+      "dv_enabled",
+      "eng_ads_dv_abs_enabled",
+      "eng_ads_google_analytics_enabled",
+      "eng_ads_send_permutive_values_to_tealium_enabled",
+      "analytics_airship_enabled",
+      "analytics_alchemer_enabled",
+      "analytics_tealium_enabled",
+      "analytics_ga_enabled",
+      "blueconic_enabled"
+    ];
+    for (const k of AD_FALSE_KEYS) {
+      entries[k] = "false";
+    }
+
+    entries.maxAdsCount = "0";
+    entries.max_ads_count = "0";
+    entries.ads_load_retry_limit = "0";
+    entries.ads_weekly_interstitial_timeout = "0";
+    entries.ads_home2_ad_configuration = '{"interval":999,"first_ad_position":999,"max_ads":0}';
+    entries.ads_play_home_ad_configuration = '{"interval":999,"first_ad_position":999,"max_ads":0}';
+    entries.ads_simple_topics_placement_configuration = '{"interval":999,"first_ad_position":999,"max_ads":0}';
+    entries.ads_topics_preloading_config = '{"on_first_load":0,"on_scroll_addition":0}';
+    entries.adSizes = '{"adSizes":{"article":{"mpu":[],"interscroller":[]}}}';
+    entries.ad_sizes = '{"adSizes":{"article":{"mpu":[],"interscroller":[]}}}';
+    entries.settings_clear_cache_button_enabled = "true";
+
+    entries.eng_sub_type_switch_enabled = "false";
+    const navTabs = buildNavbarTabs();
+    entries.bottom_navbar_tabs_config = JSON.stringify({
+      legacy: navTabs,
+      play: navTabs,
+      premium: navTabs
+    });
+
+    entries.eng_tooltips_enabled = "false";
+    entries.tooltip_weekly_enabled = "false";
+    entries.ai_summary_tooltip_enabled = "false";
+    entries.auto_download_opt_in_prompt_enabled = "false";
+    entries.remote_saved_stories_xe_prompt_enabled = "false";
+
+    if (!args.keep_tab_podcasts) {
+      entries.featured_podcast_enabled = "false";
+      entries.featured_podcast_cue_enabled = "false";
+      entries.featured_podcast = "{}";
+      entries.podcast_continue_listening_section_enabled = "false";
+    }
+
+    if (args.hide_insider) {
+      entries.insider_enabled = "false";
+      entries.insider_featured_home_enabled = "false";
+      entries.insider_circular_animation_enabled = "false";
+    }
+
+    if (args.hide_top_subtabs) {
+      entries.nested_tabs_home_enabled = "false";
+    }
+
+    if (args.fast_video_start) {
+      let vc = {
+        cache_expiration_time_mins: 15,
+        carousel_cache_expiration_time: 30,
+        carousel_page_size: 50,
+        playlist_page_size: 15,
+        starts_on_first_eligible_variant: true,
+        video_save_interval_seconds: 10,
+        puwilo_video_delete_duration: 30,
+        controls_auto_hide_interval_seconds: 5
+      };
+      if (typeof entries.video_config === "string" && entries.video_config.length > 2) {
+        try {
+          const parsedVc = JSON.parse(entries.video_config);
+          if (parsedVc && typeof parsedVc === "object") {
+            vc = Object.assign(parsedVc, { starts_on_first_eligible_variant: true });
+          }
+        } catch (_) {}
+      }
+      entries.video_config = JSON.stringify(vc);
+    }
+
+    rc.entries = entries;
+    rc.state = "UPDATE";
+    const curVer = Number(rc.templateVersion) || 0;
+    const prevVer = Number(psRead(VER_KEY)) || BASE_VER;
+    const targetVer = Number(psRead(TARGET_VER_KEY)) || (BASE_VER + 1);
+    const finalVer = Math.max(curVer + 10, prevVer + 1, targetVer, BASE_VER + 1);
+    rc.templateVersion = String(finalVer);
+
+    psWrite(finalVer, VER_KEY);
+    psWrite(currentSig, SIG_KEY);
+
+    const outHeaders = Object.assign({}, $response.headers || {});
+    for (const hk of Object.keys(outHeaders)) {
+      if (hk.toLowerCase() === "etag" || hk.toLowerCase() === "content-length") {
+        delete outHeaders[hk];
+      }
+    }
+    outHeaders.etag = `etag-economist-ui-${finalVer}-${Date.now()}`;
+    return $done({ headers: outHeaders, body: JSON.stringify(rc) });
+  }
+
+  // B3. GraphQL 首页/顶栏/文章广告净化（默认保留 Today 首页 FeaturedVideoCollection 与 VideoCarouselCollection 视频入口）
+  if (url.includes("/cp2-gateway/graphql")) {
+    const hasAds = rawBody.includes('"adData"') || rawBody.includes('"sponsor"');
+    const isHomepage = url.includes("operationName=FindHomepage") || rawBody.includes('"findHomepage"');
+    const isMasthead = url.includes("operationName=FindMasthead") || rawBody.includes('"findMasthead"');
+    if (!hasAds && !isHomepage && !isMasthead) {
+      return $done({});
+    }
+
+    let obj;
+    try {
+      obj = JSON.parse(rawBody);
+    } catch (_) {
+      return $done({});
+    }
+    if (!obj || typeof obj !== "object" || !obj.data) return $done({});
+
+    let changed = false;
+
+    if (isMasthead && obj.data.findMasthead && typeof obj.data.findMasthead === "object") {
+      const mh = obj.data.findMasthead;
+      const shouldDropNavItem = (it) => {
+        if (!it || typeof it !== "object") return false;
+        const txt = String(it.text || "").trim();
+        const cu = String((it.url && it.url.canonicalUrl) || "");
+        if (args.hide_insider && (/\binsider\b/i.test(txt) || /\/insider(?:\/|$)/i.test(cu))) return true;
+        if (!args.keep_tab_podcasts && (/\bpodcasts?\b/i.test(txt) || /\/podcasts?(?:\/|$)/i.test(cu))) return true;
+        if (args.hide_games && (/^games$/i.test(txt) || /\/games(?:\/|$)/i.test(cu))) return true;
+        return false;
+      };
+      if (Array.isArray(mh.featured)) {
+        const nextF = mh.featured.filter((it) => !shouldDropNavItem(it));
+        if (nextF.length !== mh.featured.length) {
+          mh.featured = nextF;
+          changed = true;
+        }
+      }
+      if (args.hide_top_subtabs && Array.isArray(mh.quickNav) && mh.quickNav.length > 0) {
+        mh.quickNav = [];
+        changed = true;
+      } else if (Array.isArray(mh.quickNav)) {
+        const nextQ = mh.quickNav.filter((it) => !shouldDropNavItem(it));
+        if (nextQ.length !== mh.quickNav.length) {
+          mh.quickNav = nextQ;
+          changed = true;
+        }
+      }
+      if (Array.isArray(mh.sections)) {
+        const origSecLen = mh.sections.length;
+        mh.sections = mh.sections.filter((sec) => {
+          if (!sec || typeof sec !== "object") return false;
+          const st = String(sec.title || "").trim();
+          if (!args.keep_tab_podcasts && /\bpodcasts?\b/i.test(st)) return false;
+          if (Array.isArray(sec.items)) {
+            const nextItems = sec.items.filter((it) => !shouldDropNavItem(it));
+            if (nextItems.length !== sec.items.length) {
+              sec.items = nextItems;
+              changed = true;
+            }
+          }
+          return true;
+        });
+        if (mh.sections.length !== origSecLen) changed = true;
+      }
+    }
+
+    function scrubNode(node) {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) {
+        for (const item of node) scrubNode(item);
+        return;
+      }
+      if (node.ads && typeof node.ads === "object" && node.ads.adData) {
+        const ad = node.ads.adData;
+        if ((Array.isArray(ad.ABS) && ad.ABS.length > 0) || (Array.isArray(ad.BSC) && ad.BSC.length > 0)) {
+          node.ads.adData = { ABS: [], BSC: [] };
+          changed = true;
+        }
+      }
+      if ("sponsor" in node && node.sponsor !== null) {
+        node.sponsor = null;
+        changed = true;
+      }
+      for (const k of Object.keys(node)) {
+        const val = node[k];
+        if (val && typeof val === "object") {
+          if (k === "body" || k === "tags" || k === "leadComponent" || k === "teaserImage") continue;
+          scrubNode(val);
+        }
+      }
+    }
+
+    if (isHomepage && obj.data.findHomepage && Array.isArray(obj.data.findHomepage.components)) {
+      const comps = obj.data.findHomepage.components;
+      const origLen = comps.length;
+      obj.data.findHomepage.components = comps.filter((c) => {
+        if (!c || typeof c !== "object") return false;
+        const tn = String(c.__typename || "");
+        const tp = String(c.type || "");
+        const hl = String(c.headline || "").trim();
+        const ctaLink = String((c.cta && c.cta.link) || "");
+        if (args.hide_insider && (tn === "FeaturedInsiderEventCollection" || tp === "FEATURED_INSIDER_EVENT" || /\binsider\b/i.test(hl))) {
+          return false;
+        }
+        if (!args.keep_tab_podcasts) {
+          if (
+            /podcast|episode/i.test(tn) ||
+            /podcast|episode/i.test(tp) ||
+            /^podcasts?$/i.test(hl) ||
+            ctaLink.includes("://podcasts") ||
+            /\/podcasts?(?:\/|$)/i.test(ctaLink)
+          ) {
+            return false;
+          }
+        }
+        if (!args.keep_home_video) {
+          if (
+            tn === "FeaturedVideoCollection" ||
+            tn === "VideoCarouselCollection" ||
+            tp === "FEATURED_VIDEO" ||
+            tp === "VIDEO_CAROUSEL" ||
+            /^(?:videos?|featured video)$/i.test(hl) ||
+            ctaLink.includes("://shorts") ||
+            ctaLink.includes("://video")
+          ) {
+            return false;
+          }
+        }
+        if (args.clean_home_promos) {
+          if (
+            tn === "FeaturedInsiderEventCollection" ||
+            tp === "FEATURED_INSIDER_EVENT" ||
+            hl === "Newsletter highlights" ||
+            /^(?:Sponsored|Advertisement|Promoted)$/i.test(hl)
+          ) {
+            return false;
+          }
+        }
+        if (!args.keep_home_foryou && (/TopicsYouFollow|FollowedTopics/i.test(tn) || /TOPICS_YOU_FOLLOW|FOLLOWED_TOPICS/i.test(tp) || /^Topics you follow$/i.test(hl))) {
+          return false;
+        }
+        if (args.hide_games && (tn === "DiscoverRailCollection" || tp === "DISCOVER_RAIL" || hl === "Games")) {
+          return false;
+        }
+        return true;
+      });
+      if (obj.data.findHomepage.components.length !== origLen) changed = true;
+    }
+
+    if (hasAds) {
+      scrubNode(obj.data);
+    }
+
+    if (!changed) return $done({});
+    const outHeaders = Object.assign({}, $response.headers || {});
+    for (const hk of Object.keys(outHeaders)) {
+      if (hk.toLowerCase() === "etag" || hk.toLowerCase() === "content-length") {
+        delete outHeaders[hk];
+      }
+    }
+    outHeaders["cache-control"] = "no-store";
+    return $done({ headers: outHeaders, body: JSON.stringify(obj) });
+  }
+
+  return $done({});
+})();

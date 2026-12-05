@@ -1,0 +1,32 @@
+#!name=经济学人推荐与视频修复补丁
+#!desc=放在「经济学人去广告与全文音频解锁」正下方叠加生效：1) 请求层放行 Amplitude vardata 并在响应层合并官方完整 53 项配置（保留 evaluationId 与原生 7 国 Play 名单，恢复 Today「Topics you follow」与 For you 个性化推荐流）；2) 接管 Firebase 仅做去广告与首档低码率秒开（版本号升至 999900+ 自动刷新缓存），完整保留官方推荐、视频与右上角 Insider 开关；3) 默认开启 Today 首页视频板块（保留首页视频栏=1），底栏支持第 3 栏填 games / video / shorts 或填 video,games 五栏并存。
+#!author=Hey-sayiwanna
+#!category=Surge去广告
+#!date=2026-12-05
+#!version=1
+#!arguments=底栏第3栏:games,保留首页话题推荐:1,保留首页视频栏:1,隐藏右上角Insider:0,加速视频起播:1,隐藏顶部话题栏:0,保留底栏Weekly:1,保留底栏Podcasts:0,保留底栏ForYou:1,精简首页推广栏:1,隐藏首页游戏栏:0,脚本引擎:jsc
+#!arguments-desc=1. 底栏第3栏：默认 games（底栏为 Today / Weekly / Games / For you 四栏）；也可填 video、shorts、podcasts，或填 video,games 组成五栏并存\n2. 保留首页话题推荐：1=恢复 Today 首页「Topics you follow」与 For you 个性化推荐流（默认），0=隐藏首页话题推荐栏\n3. 保留首页视频栏：1=在 Today 首页保留 Featured video 与视频横滑栏（默认，方便随时点播），0=隐藏首页视频横栏\n4. 隐藏右上角Insider：0=保留首页右上角 Insider 视频入口并剥离赞助广告（默认），1=隐藏清空\n5. 加速视频起播：1=开启客户端 AVPlayer 首档低码率极速起播（默认），0=官方默认\n6. 隐藏顶部话题栏：0=保留首页顶部横向话题导航栏（默认），1=隐藏\n7. 保留底栏Weekly / Podcasts / ForYou：控制对应底栏及首页播客推广横栏显隐\n8. 精简首页推广栏：1=移除首页穿插的 Newsletter 与活动推广卡片（默认），0=保留\n9. 隐藏首页游戏栏：0=保留首页底部 Games 小游戏横栏（默认），1=隐藏\n10. 脚本引擎：jsc=极速低内存（默认推荐），webview=兼容备用
+
+[Rule]
+# 精准拦截 Amplitude 行为埋点域名，避免宽泛拦截误伤 api.lab.eu.amplitude.com 实验配置，让实验配置走正常分流
+DOMAIN,api.amplitude.com,REJECT-NO-DROP,pre-matching
+DOMAIN,api2.amplitude.com,REJECT-NO-DROP,pre-matching
+DOMAIN,api.eu.amplitude.com,REJECT-NO-DROP,pre-matching
+DOMAIN,api2.eu.amplitude.com,REJECT-NO-DROP,pre-matching
+
+[Header Rewrite]
+# 剥离 Amplitude vardata、Firebase Remote Config 与首页/顶栏 GraphQL 的条件缓存头，防止 304 空包跳过响应合并
+^https?:\/\/api\.lab(?:\.eu)?\.amplitude\.com\/(?:sdk\/(?:v2\/)?|v1\/)vardata header-del if-none-match
+^https?:\/\/api\.lab(?:\.eu)?\.amplitude\.com\/(?:sdk\/(?:v2\/)?|v1\/)vardata header-del If-None-Match
+^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/economist-mobile-liskov\/ header-del if-none-match
+^https?:\/\/firebaseremoteconfig\.googleapis\.com\/v1\/projects\/economist-mobile-liskov\/ header-del If-None-Match
+
+[Script]
+# 请求层（置于原模块下方接管同类请求）：1) 放行 Amplitude vardata 直达服务端拉取真实 53 项配置；2) 将 Firebase Realtime 模板号推至 999900+ 秒级刷新本地旧缓存；3) 按开关控制右上角 Insider 预拉取
+EconomistUI-Req = type=http-request,pattern=^https?:\/\/(?:api\.lab(?:\.eu)?\.amplitude\.com\/(?:sdk\/(?:v2\/)?|v1\/)vardata|firebaseremoteconfigrealtime\.googleapis\.com\/v1\/projects\/[^\/]+\/namespaces\/firebase:streamFetchInvalidations|video-api\.economist\.com\/events\/insider)(?:\?|$),requires-body=0,timeout=5,engine={{{脚本引擎}}},argument="底栏第3栏={{{底栏第3栏}}}&保留首页话题推荐={{{保留首页话题推荐}}}&保留首页视频栏={{{保留首页视频栏}}}&隐藏右上角Insider={{{隐藏右上角Insider}}}&加速视频起播={{{加速视频起播}}}&隐藏顶部话题栏={{{隐藏顶部话题栏}}}&保留底栏Weekly={{{保留底栏Weekly}}}&保留底栏Podcasts={{{保留底栏Podcasts}}}&保留底栏ForYou={{{保留底栏ForYou}}}&精简首页推广栏={{{精简首页推广栏}}}&隐藏首页游戏栏={{{隐藏首页游戏栏}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/EconomistUI.v1.js,script-update-interval=86400
+
+# 响应层：1) 合并真实 53 项 Amplitude vardata（保留 evaluationId 与原生 7 国 Play 名单，注入底栏配置并清气泡）；2) 精简 Firebase 仅改广告与视频起播项，原样保留官方 For you / Video / Insider 开关；3) GraphQL 首页去广告并按开关保留首页视频板块与 PUWILO 去续播弹窗
+EconomistUI-Resp = type=http-response,pattern=^https?:\/\/(?:api\.lab(?:\.eu)?\.amplitude\.com\/(?:sdk\/(?:v2\/)?|v1\/)vardata|api\.economist\.com\/(?:teg\/content\/b2c-mobile\/cp2-gateway\/graphql|eco\/user\/all\/(?:bff\/api\/v\d+\/ads|puwilo\/api\/v\d+\/contents))|www\.economist\.com\/(?!(?:cdn-cgi|api|_app|media-assets|engassets)\/)|video-api\.economist\.com\/events\/insider|firebaseremoteconfig\.googleapis\.com\/v1\/projects\/economist-mobile-liskov\/namespaces\/firebase:fetch)(?:\?|$|\/|\.+$),requires-body=1,max-size=2097152,timeout=8,engine={{{脚本引擎}}},argument="底栏第3栏={{{底栏第3栏}}}&保留首页话题推荐={{{保留首页话题推荐}}}&保留首页视频栏={{{保留首页视频栏}}}&隐藏右上角Insider={{{隐藏右上角Insider}}}&加速视频起播={{{加速视频起播}}}&隐藏顶部话题栏={{{隐藏顶部话题栏}}}&保留底栏Weekly={{{保留底栏Weekly}}}&保留底栏Podcasts={{{保留底栏Podcasts}}}&保留底栏ForYou={{{保留底栏ForYou}}}&精简首页推广栏={{{精简首页推广栏}}}&隐藏首页游戏栏={{{隐藏首页游戏栏}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/EconomistUI.v1.js,script-update-interval=86400
+
+[MITM]
+hostname = %APPEND% api.economist.com, www.economist.com, video-api.economist.com, firebaseremoteconfig.googleapis.com, firebaseremoteconfigrealtime.googleapis.com, api.lab.amplitude.com, api.lab.eu.amplitude.com
