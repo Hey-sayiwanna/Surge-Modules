@@ -1,12 +1,17 @@
-// EconomistPure.v10.js — 经济学人 (The Economist) 补齐内嵌网页交互长文 HTML 去广告样式注入、多维清除 Shorts 续播与气泡弹窗 (PUWILO + Firebase + Amplitude)、保持 4 栏底栏与全文音频朗读解锁脚本 (Hey-sayiwanna)
+// EconomistPure.v12.js — 经济学人 (The Economist) 底栏第 3 栏默认改为 Games (支持参数自由切换)、动态补齐 Amplitude vardata 恢复首页你关注的话题与 For you 推荐流 (可开关)、开启全链路视频与右上角 Insider 播放开关及去广告脚本 (Hey-sayiwanna)
 (() => {
   const url = (typeof $request !== "undefined" && $request && $request.url) || "";
   const isRequestPhase = typeof $response === "undefined";
 
+  const VALID_THIRD_TABS = new Set(["games", "video", "shorts", "podcasts", "shows"]);
+  const TAB_ALIASES = { game: "games", short: "shorts", podcast: "podcasts", show: "shows" };
+
   const args = {
+    third_tab: "games",
+    keep_home_foryou: 1,
     unlock_entitlements: 1,
     fast_video_start: 1,
-    hide_insider: 1,
+    hide_insider: 0,
     hide_top_subtabs: 0,
     keep_tab_weekly: 1,
     keep_tab_podcasts: 0,
@@ -16,13 +21,15 @@
     hide_games: 0
   };
   const ARG_MAP = {
+    "底栏第3栏": "third_tab", third_tab: "third_tab",
+    "保留首页话题推荐": "keep_home_foryou", keep_home_foryou: "keep_home_foryou",
     "解锁全文与音频": "unlock_entitlements", unlock_entitlements: "unlock_entitlements",
     "加速视频起播": "fast_video_start", fast_video_start: "fast_video_start",
     "隐藏右上角Insider": "hide_insider", hide_insider: "hide_insider",
     "隐藏顶部话题栏": "hide_top_subtabs", hide_top_subtabs: "hide_top_subtabs",
     "保留底栏Weekly": "keep_tab_weekly", keep_tab_weekly: "keep_tab_weekly",
     "保留底栏Podcasts": "keep_tab_podcasts", keep_tab_podcasts: "keep_tab_podcasts",
-    "保留底栏Video": "keep_tab_video", keep_tab_video: "keep_tab_video",
+    "保留首页视频栏": "keep_tab_video", "保留底栏Video": "keep_tab_video", keep_tab_video: "keep_tab_video",
     "保留底栏ForYou": "keep_tab_foryou", keep_tab_foryou: "keep_tab_foryou",
     "精简首页推广栏": "clean_home_promos", clean_home_promos: "clean_home_promos",
     "隐藏首页游戏栏": "hide_games", hide_games: "hide_games"
@@ -38,19 +45,35 @@
       try { v = decodeURIComponent(v); } catch (_) {}
       const mapped = ARG_MAP[k];
       if (mapped && v !== "" && !v.startsWith("{{{")) {
-        const n = Number(v);
-        args[mapped] = Number.isNaN(n) ? args[mapped] : n;
+        if (mapped === "third_tab") {
+          const norm = TAB_ALIASES[v.toLowerCase()] || v.toLowerCase();
+          if (VALID_THIRD_TABS.has(norm)) args.third_tab = norm;
+          else if (norm === "0" || norm === "none") args.third_tab = "";
+        } else {
+          const n = Number(v);
+          args[mapped] = Number.isNaN(n) ? args[mapped] : n;
+        }
       }
     }
   }
 
+  const buildNavbarTabs = () => {
+    const tabs = ["today"];
+    if (args.keep_tab_weekly) tabs.push("weekly");
+    if (args.third_tab && !tabs.includes(args.third_tab)) tabs.push(args.third_tab);
+    if (args.keep_tab_foryou && !tabs.includes("for_you")) tabs.push("for_you");
+    return tabs;
+  };
+
   const SIG_KEY = "EconomistPure_RC_Sig";
   const VER_KEY = "EconomistPure_RC_Ver";
   const TARGET_VER_KEY = "EconomistPure_RC_TargetVer";
-  const BASE_VER = 999600;
+  const BASE_VER = 999800;
   const currentSig =
-    "v10|" +
+    "v12|" +
     [
+      args.third_tab,
+      args.keep_home_foryou,
       args.unlock_entitlements,
       args.fast_video_start,
       args.hide_insider,
@@ -81,6 +104,84 @@
 
   // ==================== A. 请求阶段拦截 (type=http-request) ====================
   if (isRequestPhase) {
+    // A0. Amplitude Experiment vardata：动态返回完整功能开关 + 4 栏底栏，恢复首页「你关注的话题」与 For you 推荐流并保持气泡清空
+    if (url.includes("amplitude.com/") && url.includes("vardata")) {
+      const navTabs = buildNavbarTabs();
+      const homeTopicsVal = args.keep_home_foryou ? "true" : "false";
+      const podCarouselVal = args.keep_tab_podcasts ? "true" : "false";
+      const gamesEnabledVal = (!args.hide_games || navTabs.includes("games")) ? "true" : "false";
+      const vardata = {
+        bottom_navbar_tabs_config: {
+          key: "on",
+          value: "on",
+          payload: {
+            legacy: navTabs,
+            play: navTabs,
+            premium: navTabs
+          }
+        },
+        amplitude_tooltip_whitelist: {
+          key: "ios",
+          value: "ios",
+          metadata: { segmentName: "iOS" },
+          payload: { tooltip_list: [] }
+        },
+        eng_tooltips_enabled: { key: "false", value: "false" },
+        tooltip_weekly_enabled: { key: "false", value: "false" },
+        ai_summary_tooltip_enabled: { key: "off", metadata: { default: true, segmentName: "All Other Users" } },
+        puwilo_api_sync_enabled: { key: "false", value: "false" },
+        ads_gam_sponsorship_enabled: { key: "false", value: "false" },
+        ads_gam_sponsorship_tealium_analytics_enabled: { key: "false", value: "false" },
+        ads_sponsorship_enabled: { key: "false", value: "false" },
+        game_items_enabled: { key: gamesEnabledVal, value: gamesEnabledVal },
+        home_topics_you_follow_enabled: { key: homeTopicsVal, value: homeTopicsVal },
+        for_you_badging_config: {
+          key: "treatment",
+          value: "treatment",
+          metadata: { experimentKey: "exp-1", segmentName: "All Other Users" },
+          payload: { dismissDurationHours: 72, enableNewLabel: true, enableRedDot: true }
+        },
+        for_you_downloads_enabled: { key: "true", value: "true" },
+        for_you_downloads_pdf_enabled: { key: "true", value: "true" },
+        for_you_feed_b2b_enabled: { key: "true", value: "true" },
+        for_you_feed_b2c_enabled: { key: "true", value: "true" },
+        for_you_feed_enabled: { key: "true", value: "true" },
+        for_you_feed_for_play_enabled: { key: "true", value: "true" },
+        for_you_feed_most_popular_enabled: { key: "true", value: "true" },
+        for_you_feed_recommended_episodes_enabled: { key: "true", value: "true" },
+        for_you_newsletters_enabled: { key: "true", value: "true" },
+        for_you_unexpected_reads_app: { key: "treatment", value: "treatment" },
+        topic_feed_ordering_app: { key: "treatment-latest-article-published", value: "treatment-latest-article-published" },
+        home_play_enabled: { key: "true", value: "true" },
+        home_play_podcast_continue_listening_enabled: { key: podCarouselVal, value: podCarouselVal },
+        home_podcast_carousel_enabled: { key: podCarouselVal, value: podCarouselVal },
+        home_twib_podcast_enabled: { key: "true", value: "true" },
+        new_epiosde_teaser_enabled: { key: podCarouselVal, value: podCarouselVal },
+        podcasts_bff_enabled: { key: "true", value: "true" },
+        podcasts_show_slug_deeplink_enabled: { key: "true", value: "true" },
+        twib_2_0_podcast_enabled: { key: "true", value: "true" },
+        unified_av_show_page_enabled: { key: "true", value: "true" },
+        b2b_pro_enabled: { key: "true", value: "true" },
+        replace_liskov_user_agent_enabled: { key: "true", value: "true" },
+        play_tier_enabled: {
+          key: "cohort-regions",
+          value: "cohort-regions",
+          payload: {
+            regions: ["CAN", "NOR", "DNK", "SWE", "DEU", "AUS", "NZL", "HKG", "CHN", "USA", "GBR", "SGP", "JPN", "TWN", "HK", "CN", "US"]
+          }
+        }
+      };
+      return $done({
+        response: {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=UTF-8",
+            "cache-control": "no-store"
+          },
+          body: JSON.stringify(vardata)
+        }
+      });
+    }
     // A1. Firebase Realtime Config 实时失效流：模块升级或改参数后幂等下发目标模板号触发 0~3s 内重拉，同步完成后返回 3600s 长休眠且不抛错
     if (url.includes("firebaseremoteconfigrealtime.googleapis.com") && url.includes("streamFetchInvalidations")) {
       const appliedSig = psRead(SIG_KEY);
@@ -147,7 +248,30 @@
     return $done({ body: '{"data":{"bsc":[],"abs":[]}}' });
   }
   if (url.includes("video-api.economist.com/events/insider")) {
-    return args.hide_insider ? $done({ body: '{"data":[]}' }) : $done({});
+    if (args.hide_insider) return $done({ body: '{"data":[]}' });
+    try {
+      const ins = JSON.parse(rawBody);
+      let insChanged = false;
+      const stripSponsorship = (node) => {
+        if (!node || typeof node !== "object") return;
+        if (Array.isArray(node)) {
+          for (const el of node) stripSponsorship(el);
+          return;
+        }
+        for (const k of ["sponsorship", "sponsor"]) {
+          if (k in node && node[k] !== null) {
+            node[k] = null;
+            insChanged = true;
+          }
+        }
+        for (const k of Object.keys(node)) {
+          if (node[k] && typeof node[k] === "object") stripSponsorship(node[k]);
+        }
+      };
+      stripSponsorship(ins);
+      if (insChanged) return $done({ body: JSON.stringify(ins) });
+    } catch (_) {}
+    return $done({});
   }
   // B0-1. 剔除 PUWILO (Pick Up Where I Left Off) 中的短视频续播记录，消除「继续看 Shorts」浮动弹窗，100% 保留文章阅读与真人音频朗读进度
   if (url.includes("/puwilo/api/") && url.includes("/contents")) {
@@ -275,15 +399,29 @@
     // v8（原 v7，未上线）：v5/v6 强开此总开关后，配置已激活但 3 栏、5 栏底栏均被无视；改回 Google 原值 "false"，测试客户端是否只在关闭时才读 legacy 分支
     entries.eng_sub_type_switch_enabled = "false";
 
-    // 与 Amplitude vardata 保持一致固定为 4 栏 today / weekly / shorts / for_you，并彻底关闭 Shorts 续播弹窗与气泡引导（不影响音频朗读进度）
-    const fixedFourTabs = ["today", "weekly", "shorts", "for_you"];
+    // 与 Amplitude vardata 保持一致动态组装底栏（默认 today / weekly / games / for_you）
+    const navTabs = buildNavbarTabs();
     entries.bottom_navbar_tabs_config = JSON.stringify({
-      legacy: fixedFourTabs,
-      play: fixedFourTabs,
-      premium: fixedFourTabs
+      legacy: navTabs,
+      play: navTabs,
+      premium: navTabs
     });
     entries.for_you_enabled = args.keep_tab_foryou ? "true" : "false";
-    entries.video_enabled = args.keep_tab_video ? "true" : "false";
+    entries.for_you_feed_enabled = "true";
+    entries.eng_game_items_share_enabled = "true";
+    // 保持全链路视频与竖屏播放器、节目页跳转开关全部开启（方便直接从右上角 Insider 或菜单流畅点播视频）
+    entries.video_enabled = "true";
+    entries.eng_video_homescreen_enabled = "true";
+    entries.eng_show_video_control_enabled = "true";
+    entries.featured_video_home_enabled = args.keep_tab_video ? "true" : "false";
+    entries.show_page_deeplink_enabled = "true";
+    entries.vertical_video_deeplink_enabled = "true";
+    entries.vertical_video_scrub_enabled = "true";
+    entries.vertical_video_share_enabled = "true";
+    entries.vertical_video_speed_controls_enabled = "true";
+    entries.shorts_in_search_result_enabled = "true";
+    entries.video_autoplay_settings_enabled = "true";
+    // 关闭短视频续播浮层与引导气泡（不碰播放器开关，不影响音频朗读进度）
     entries.video_puwilo_enabled_home_n_hub = "false";
     entries.puwilo_video_enabled = "false";
     entries.eng_tooltips_enabled = "false";
@@ -291,14 +429,8 @@
     entries.ai_summary_tooltip_enabled = "false";
     entries.auto_download_opt_in_prompt_enabled = "false";
     entries.remote_saved_stories_xe_prompt_enabled = "false";
-    if (!args.keep_tab_video) {
-      entries.featured_video_home_enabled = "false";
-      entries.eng_video_homescreen_enabled = "false";
-      entries.shorts_in_search_result_enabled = "false";
-      entries.vertical_video_deeplink_enabled = "false";
-    }
 
-    // 默认去掉播客栏时同步关闭首页推荐播客横条与继续收听推广（完整保留文章内真人朗读与周刊连播 TTS/Audio 开关）
+    // 默认去掉播客栏时仅关闭首页推荐播客横条与继续收听推广（不关 show_page_deeplink_enabled，完整保留音视频节目页与文章朗读）
     if (!args.keep_tab_podcasts) {
       entries.featured_podcast_enabled = "false";
       entries.featured_podcast_cue_enabled = "false";
@@ -307,20 +439,17 @@
       entries.podcast_downloads_enabled = "false";
       entries.podcast_season_tabs_enabled = "false";
       entries.eng_podcastV2_enabled = "false";
-      entries.show_page_deeplink_enabled = "false";
       entries.podcast_tab_configuration = '{"collection_sort_priority":{},"trailers_to_include":[],"collection_to_exclude":[],"episode_list_page_size":0,"header_background_color":{}}';
     }
 
-    // 隐藏首页右上角视频 Insider 按钮及动效光圈（同时关死付费升级引导以防出现促销角标）
+    // 默认保留右上角 Insider 视频入口与章节功能（仅关升级购买广告与首页推广横幅）；若手动设隐藏右上角Insider=1 则关闭
+    entries.insider_acquisition_purchase_enabled = "false";
     if (args.hide_insider) {
       entries.insider_enabled = "false";
       entries.insider_featured_home_enabled = "false";
       entries.insider_circular_animation_enabled = "false";
-      entries.insider_acquisition_purchase_enabled = "false";
       entries.insider_remember_pause_state_enabled = "false";
       entries.insider_video_chapters_enabled = "false";
-      entries.eng_video_homescreen_enabled = "false";
-      entries.featured_video_home_enabled = "false";
       entries.insider_hub_faq_enabled = "false";
       entries.insider_gifting_enabled = "false";
       entries.insider_sharing_enabled = "false";
@@ -328,6 +457,13 @@
       entries.insider_faq = "{}";
       entries.insider_banner = "";
       entries.insider_video_bg_url = "";
+    } else {
+      entries.insider_enabled = "true";
+      entries.insider_video_chapters_enabled = "true";
+      entries.insider_remember_pause_state_enabled = "true";
+      if (args.clean_home_promos) {
+        entries.insider_featured_home_enabled = "false";
+      }
     }
 
     // 可选：隐藏首页顶部横向话题子栏
@@ -370,7 +506,7 @@
     const curVer = Number(rc.templateVersion) || 0;
     const prevVer = Number(psRead(VER_KEY)) || BASE_VER;
     const targetVer = Number(psRead(TARGET_VER_KEY)) || (BASE_VER + 1);
-    const finalVer = Math.max(curVer + 10, prevVer + 1, targetVer);
+    const finalVer = Math.max(curVer + 10, prevVer + 1, targetVer, BASE_VER + 1);
     rc.templateVersion = String(finalVer);
 
     psWrite(finalVer, VER_KEY);
@@ -450,7 +586,7 @@
         const cu = String((it.url && it.url.canonicalUrl) || "");
         if (args.hide_insider && (/\binsider\b/i.test(txt) || /\/insider(?:\/|$)/i.test(cu))) return true;
         if (!args.keep_tab_podcasts && (/\bpodcasts?\b/i.test(txt) || /\/podcasts?(?:\/|$)/i.test(cu))) return true;
-        if (!args.keep_tab_video && (/\b(?:videos?|shorts|films?)\b/i.test(txt) || /\/(?:videos?|shorts|films?)(?:\/|$)/i.test(cu))) return true;
+        if (args.hide_insider && !args.keep_tab_video && (/\b(?:videos?|shorts|films?)\b/i.test(txt) || /\/(?:videos?|shorts|films?)(?:\/|$)/i.test(cu))) return true;
         if (args.hide_games && (/^games$/i.test(txt) || /\/games(?:\/|$)/i.test(cu))) return true;
         return false;
       };
@@ -477,7 +613,7 @@
           if (!sec || typeof sec !== "object") return false;
           const st = String(sec.title || "").trim();
           if (!args.keep_tab_podcasts && /\bpodcasts?\b/i.test(st)) return false;
-          if (!args.keep_tab_video && /\b(?:videos?|insider)\b/i.test(st)) return false;
+          if (args.hide_insider && !args.keep_tab_video && /\b(?:videos?|insider)\b/i.test(st)) return false;
           if (Array.isArray(sec.items)) {
             const nextItems = sec.items.filter((it) => !shouldDropNavItem(it));
             if (nextItems.length !== sec.items.length) {
@@ -562,6 +698,9 @@
           ) {
             return false;
           }
+        }
+        if (!args.keep_home_foryou && (/TopicsYouFollow|FollowedTopics/i.test(tn) || /TOPICS_YOU_FOLLOW|FOLLOWED_TOPICS/i.test(tp) || /^Topics you follow$/i.test(hl))) {
+          return false;
         }
         if (args.hide_games && (tn === "DiscoverRailCollection" || tp === "DISCOVER_RAIL" || hl === "Games")) {
           return false;
