@@ -1,4 +1,4 @@
-// EconomistPure.v13.js — 经济学人 (The Economist) 单包合一版：响应层无损合并官方 Amplitude 53 项配置、底栏默认 Today/Weekly/Games/For you (支持自由切换)、开启首页与 Insider 视频点播、全文音频解锁与全站去广告脚本 (Hey-sayiwanna)
+// EconomistPure.v15.js — 经济学人 (The Economist) v17：iPhone (4.116.0+) 与 iPad (4.106.0+) 双端通用，移除无用的隐藏周末参数，双写 Amplitude/Firebase 底栏与推荐流开关，拔除 WebView 测试弹窗与广告弹窗及锁滚样式 (Hey-sayiwanna)
 (() => {
   const url = (typeof $request !== "undefined" && $request && $request.url) || "";
   const isRequestPhase = typeof $response === "undefined";
@@ -7,9 +7,84 @@
   const TAB_ALIASES = { game: "games", short: "shorts", podcast: "podcasts", show: "shows", videos: "video" };
   const PLAY_TIER_DEFAULT_REGIONS = ["CAN", "NOR", "DNK", "SWE", "DEU", "AUS", "NZL"];
 
+  // 顶部横向栏目中英文与简写映射表（统一映射至标准键名）
+  const TOP_TAB_ALIASES = {
+    "world ahead": "world ahead",
+    "the world ahead": "world ahead",
+    "the world ahead 2027": "world ahead",
+    "world": "world ahead",
+    "前瞻": "world ahead",
+    "世界前瞻": "world ahead",
+    "opinion": "opinion",
+    "leaders": "opinion",
+    "观点": "opinion",
+    "评论": "opinion",
+    "us": "us",
+    "u.s.": "us",
+    "usa": "us",
+    "united states": "us",
+    "america": "us",
+    "美国": "us",
+    "finance": "finance & economics",
+    "economics": "finance & economics",
+    "finance & economics": "finance & economics",
+    "finance and economics": "finance & economics",
+    "财经": "finance & economics",
+    "金融": "finance & economics",
+    "经济": "finance & economics",
+    "business": "business",
+    "商业": "business",
+    "international": "international",
+    "国际": "international",
+    "china": "china",
+    "中国": "china",
+    "asia": "asia",
+    "亚洲": "asia",
+    "europe": "europe",
+    "欧洲": "europe",
+    "americas": "americas",
+    "the americas": "americas",
+    "美洲": "americas",
+    "britain": "britain",
+    "uk": "britain",
+    "英国": "britain",
+    "science": "science & tech",
+    "tech": "science & tech",
+    "technology": "science & tech",
+    "science & tech": "science & tech",
+    "science & technology": "science & tech",
+    "science and technology": "science & tech",
+    "科技": "science & tech",
+    "科学": "science & tech",
+    "culture": "culture",
+    "文化": "culture",
+    "games": "games",
+    "game": "games",
+    "游戏": "games",
+    "1843": "1843",
+    "ai": "artificial intelligence",
+    "artificial intelligence": "artificial intelligence",
+    "人工智能": "artificial intelligence",
+    "world economy": "the world economy",
+    "the world economy": "the world economy",
+    "世界经济": "the world economy",
+    "geopolitics": "geopolitics",
+    "地缘政治": "geopolitics",
+    "climate": "climate change",
+    "climate change": "climate change",
+    "气候": "climate change",
+    "ukraine": "war in ukraine",
+    "war in ukraine": "war in ukraine",
+    "乌克兰": "war in ukraine",
+    "middle east": "war in the middle east",
+    "war in the middle east": "war in the middle east",
+    "中东": "war in the middle east"
+  };
+
   const args = {
     third_tab: "games",
-    keep_home_video: 1,
+    keep_home_video: 0,
+    custom_top_tabs: "all",
     hide_insider: 0,
     keep_home_foryou: 1,
     unlock_entitlements: 1,
@@ -25,9 +100,10 @@
   const ARG_MAP = {
     "底栏第3栏": "third_tab", third_tab: "third_tab",
     "保留首页视频栏": "keep_home_video", "保留底栏Video": "keep_home_video", keep_home_video: "keep_home_video", keep_tab_video: "keep_home_video",
+    "自选顶部栏目": "custom_top_tabs", custom_top_tabs: "custom_top_tabs",
     "隐藏右上角Insider": "hide_insider", hide_insider: "hide_insider",
     "保留首页话题推荐": "keep_home_foryou", keep_home_foryou: "keep_home_foryou",
-    "解锁全文与音频": "unlock_entitlements", unlock_entitlements: "unlock_entitlements",
+    "解锁全文与音频": "unlock_entitlements", "去除测试与广告弹窗": "unlock_entitlements", unlock_entitlements: "unlock_entitlements",
     "加速视频起播": "fast_video_start", fast_video_start: "fast_video_start",
     "隐藏顶部话题栏": "hide_top_subtabs", hide_top_subtabs: "hide_top_subtabs",
     "保留底栏Weekly": "keep_tab_weekly", keep_tab_weekly: "keep_tab_weekly",
@@ -49,6 +125,8 @@
       if (mapped && v !== "" && !v.startsWith("{{{")) {
         if (mapped === "third_tab") {
           args.third_tab = v.toLowerCase();
+        } else if (mapped === "custom_top_tabs") {
+          args.custom_top_tabs = v.trim();
         } else {
           const n = Number(v);
           args[mapped] = Number.isNaN(n) ? args[mapped] : n;
@@ -56,6 +134,12 @@
       }
     }
   }
+
+  const isTopTabsHidden = Boolean(
+    args.hide_top_subtabs ||
+    args.custom_top_tabs.toLowerCase() === "0" ||
+    args.custom_top_tabs.toLowerCase() === "none"
+  );
 
   const buildNavbarTabs = () => {
     const tabs = ["today"];
@@ -77,13 +161,13 @@
   const SIG_KEY = "EconomistPure_RC_Sig";
   const VER_KEY = "EconomistPure_RC_Ver";
   const TARGET_VER_KEY = "EconomistPure_RC_TargetVer";
-  // 高于此前写入缓存的 999807 / 999901，确保无需重装 App 即刻触发远程配置更新
-  const BASE_VER = 999920;
+  const BASE_VER = 999980;
   const currentSig =
-    "v13|" +
+    "v15|" +
     [
       args.third_tab,
       args.keep_home_video,
+      args.custom_top_tabs,
       args.hide_insider,
       args.keep_home_foryou,
       args.unlock_entitlements,
@@ -114,12 +198,11 @@
 
   // ==================== A. 请求阶段拦截 (type=http-request) ====================
   if (isRequestPhase) {
-    // A0. 若旧规则匹配到 Amplitude vardata，直接放行至真实服务端，交由响应阶段无损合并
     if (url.includes("amplitude.com/") && url.includes("vardata")) {
       return $done({});
     }
 
-    // A1. Firebase Realtime 失效通道：脚本或开关变更时推高模板号，触发客户端重拉最新配置
+    // A1. Firebase Realtime 失效通道：仅在脚本或参数变更时下发无 backoff 的纯版本失效通知；已同步时原样放行真实长连接，避免客户端进入 10 分钟退避锁死
     if (url.includes("firebaseremoteconfigrealtime.googleapis.com") && url.includes("streamFetchInvalidations")) {
       const appliedSig = psRead(SIG_KEY);
       if (appliedSig !== currentSig) {
@@ -134,24 +217,12 @@
               "cache-control": "no-store"
             },
             body: JSON.stringify({
-              latestTemplateVersionNumber: String(nextTarget),
-              retryIntervalSeconds: 8
-            })
+              latestTemplateVersionNumber: String(nextTarget)
+            }) + "\n"
           }
         });
       }
-      return $done({
-        response: {
-          status: 200,
-          headers: {
-            "content-type": "application/json; charset=UTF-8",
-            "cache-control": "no-store"
-          },
-          body: JSON.stringify({
-            retryIntervalSeconds: 600
-          })
-        }
-      });
+      return $done({});
     }
 
     // A2. 右上角 Insider：默认放行真实节目单请求；仅当手动设隐藏右上角Insider=1 时本地秒空
@@ -248,7 +319,7 @@
     return $done({ headers: outH, body: JSON.stringify(vd) });
   }
 
-  // B1. 首方广告配置、Insider 节目单去赞助标、PUWILO 剔除短视频续播浮层、内嵌交互长文注入去广告样式
+  // B1. 首方广告配置、Insider 节目单去赞助标、PUWILO 去短视频续播浮层、WebView 会话刷新与长文/问答网页去测试弹窗与广告弹窗
   if (url.includes("/bff/api/") && url.includes("/ads")) {
     return $done({ body: '{"data":{"bsc":[],"abs":[]}}' });
   }
@@ -311,27 +382,68 @@
     return $done({});
   }
 
-  // B1-2. 内嵌 WebView 交互长文注入去广告 CSS，消除正文中间 ADVERTISEMENT 灰框
-  if (url.includes("://www.economist.com/")) {
-    const respHeaders = ($response && $response.headers) || {};
-    let ctype = "";
-    for (const hk of Object.keys(respHeaders)) {
-      if (hk.toLowerCase() === "content-type") {
-        ctype = String(respHeaders[hk] || "").toLowerCase();
-        break;
-      }
+  // B1-2a. WebView 会话刷新接口 (/api/auth/refresh)：消除欢迎测试弹窗标记并同步权限态
+  if (url.includes("://www.economist.com/api/auth/refresh")) {
+    if (!args.unlock_entitlements || ($response.status && $response.status !== 200)) {
+      return $done({});
     }
-    const looksHtml = ctype.includes("text/html") || /^\s*<!doctype html/i.test(rawBody) || rawBody.includes("</head>");
-    if (!looksHtml || rawBody.includes('id="ep-noads"')) return $done({});
-    const adHideCss = '<style id="ep-noads">[class*="_advert_"],[class*="_adcontainer_"],[class*="_adSlot_"],[class*="_adWrapper_"],[id^="econincontent-"],[id^="econtop-"],[id^="google_ads_"],[data-testid*="advert"],aside[aria-label*="Advert" i]{display:none!important;min-height:0!important;height:0!important;max-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important}</style>';
-    let patchedHtml = rawBody;
+    try {
+      const auth = JSON.parse(rawBody);
+      if (auth && typeof auth === "object" && !Array.isArray(auth)) {
+        auth.isSubscriber = true;
+        auth.isEspressoSubscriber = true;
+        auth.isPodcastSubscriber = true;
+        auth.showWelcomeModalLogo = "false";
+        if (!Array.isArray(auth.entitlements) || auth.entitlements.length === 0) {
+          auth.entitlements = ["TE.WEB", "TE.APP"];
+        }
+        const outH = Object.assign({}, $response.headers || {});
+        for (const hk of Object.keys(outH)) {
+          if (hk.toLowerCase() === "content-length" || hk.toLowerCase() === "etag") {
+            delete outH[hk];
+          }
+        }
+        return $done({ headers: outH, body: JSON.stringify(auth) });
+      }
+    } catch (_) {}
+    return $done({});
+  }
+
+  // B1-2b. 内嵌 WebView 交互长文 (interactive/briefing/1843) 与问答游戏网页：拔除测试弹窗与广告弹窗、解除 overflow:hidden 锁滚并注入去广告样式
+  // 严格校验真实 HTML 标签结构，绝不触碰被 Cloudflare 误标为 text/html 的 CSV/JSON 数据文件
+  if (url.includes("://www.economist.com/")) {
+    const cleanPath = url.split("?")[0].split("#")[0];
+    if (/\.(?:js|mjs|css|csv|tsv|json|xml|svg|png|jpe?g|gif|webp|avif|ico|woff2?|ttf|otf|mp[34]|m4a|m3u8|ts|wasm|map)$/i.test(cleanPath)) {
+      return $done({});
+    }
+    const hasHtmlStructure =
+      rawBody.includes("</head>") ||
+      rawBody.includes("</body>") ||
+      /^\s*<!doctype html/i.test(rawBody) ||
+      /^\s*<html[\s>]/i.test(rawBody);
+    if (!hasHtmlStructure || rawBody.includes('id="ep-pure-v15"')) return $done({});
+
+    let patchedHtml = rawBody.replace(/<style id="ep-pure-v1[45]">[\s\S]*?<\/style>/g, "");
+    if (args.unlock_entitlements) {
+      patchedHtml = patchedHtml
+        .replace(/window\.paywallEnforced\s*=\s*true\s*;?/g, "window.paywallEnforced=false;")
+        .replace(/<style>\s*html\s*,\s*body\s*\{[^<]*overflow\s*:\s*hidden\s*!important[^<]*<\/style>/gi, "")
+        .replace(/<script\b[^>]*wall-ui-cdn\.p\.aws\.economist\.com[^>]*><\/script>/gi, "")
+        .replace(/<teg-page-wall\b[^>]*>[\s\S]*?<\/teg-page-wall>/gi, "")
+        .replace(/window\.wallInfo\s*=\s*\{[\s\S]*?\};/g, 'window.wallInfo = {"status":"unwalled","type":"unwalled"};')
+        .replace(/window\.tedl\.screen\.wall\s*=\s*['"](?:paywall|regwall)['"]/g, "window.tedl.screen.wall = 'none'")
+        .replace(/IsSubscriber\s*:\s*false/g, "IsSubscriber: true");
+    }
+
+    const adHideCss =
+      '<style id="ep-pure-v15">teg-page-wall,[id*="paywall" i],[class*="paywall" i],[data-testid*="paywall" i],[data-testid*="regwall" i],[class*="_advert_"],[class*="_adcontainer_"],[class*="_adSlot_"],[class*="_adWrapper_"],[id^="econincontent-"],[id^="econtop-"],[id^="google_ads_"],[data-testid*="advert"],aside[aria-label*="Advert" i]{display:none!important;min-height:0!important;height:0!important;max-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important}</style>';
     if (patchedHtml.includes("</head>")) {
       patchedHtml = patchedHtml.replace("</head>", adHideCss + "</head>");
     } else if (patchedHtml.includes("</body>")) {
       patchedHtml = patchedHtml.replace("</body>", adHideCss + "</body>");
-    } else {
-      patchedHtml = adHideCss + patchedHtml;
     }
+
+    const respHeaders = ($response && $response.headers) || {};
     const outH = Object.assign({}, respHeaders);
     for (const hk of Object.keys(outH)) {
       if (hk.toLowerCase() === "content-length" || hk.toLowerCase() === "etag") {
@@ -341,7 +453,7 @@
     return $done({ headers: outH, body: patchedHtml });
   }
 
-  // B2. Firebase Remote Config：精简去广告与首档低码率秒开，保留官方原生视频与 Insider 播放链路，写入小写 etag 激活
+  // B2. Firebase Remote Config：兼容 iPad 4.106.0 与 iPhone 4.116.0+，精简去广告与首档低码率秒开，同步底栏/For you 推荐流与 Insider 激活态，写入小写 etag 激活
   if (url.includes("firebaseremoteconfig.googleapis.com") && url.includes("economist-mobile-liskov")) {
     let rc;
     try {
@@ -350,11 +462,16 @@
       return $done({});
     }
     if (!rc || typeof rc !== "object") return $done({});
+    if (rc.state !== "UPDATE" && (!rc.entries || Object.keys(rc.entries).length === 0)) {
+      return $done({});
+    }
 
     const entries = rc.entries && typeof rc.entries === "object" ? rc.entries : {};
     const AD_FALSE_KEYS = [
       "ads_articles_enabled",
       "interscroller_ads_enabled",
+      "tablet_interscroller_enabled",
+      "ads_tablet_interscroller_enabled",
       "ads_nexd_interscroller_enabled",
       "ads_nexd_interscroller_tablets_portrait_enabled",
       "ads_nexd_interscroller_tablets_landscape_enabled",
@@ -410,6 +527,10 @@
       premium: navTabs
     });
 
+    // 同步 iPad 4.106.0 等版本的 For you 推荐流开关（原厂 Firebase 默认为 false）
+    entries.for_you_enabled = args.keep_tab_foryou ? "true" : "false";
+    entries.for_you_feed_enabled = args.keep_tab_foryou ? "true" : "false";
+
     entries.video_puwilo_enabled_home_n_hub = "false";
     entries.puwilo_video_enabled = "false";
     entries.eng_tooltips_enabled = "false";
@@ -417,6 +538,10 @@
     entries.ai_summary_tooltip_enabled = "false";
     entries.auto_download_opt_in_prompt_enabled = "false";
     entries.remote_saved_stories_xe_prompt_enabled = "false";
+
+    if (!args.keep_home_video) {
+      entries.featured_video_home_enabled = "false";
+    }
 
     if (!args.keep_tab_podcasts) {
       entries.featured_podcast_enabled = "false";
@@ -429,10 +554,17 @@
       entries.insider_enabled = "false";
       entries.insider_featured_home_enabled = "false";
       entries.insider_circular_animation_enabled = "false";
+    } else {
+      entries.insider_enabled = "true";
+      entries.insider_circular_animation_enabled = "true";
+      entries.insider_hub_faq_enabled = "true";
+      entries.insider_video_chapters_enabled = "true";
     }
 
-    if (args.hide_top_subtabs) {
+    if (isTopTabsHidden) {
       entries.nested_tabs_home_enabled = "false";
+    } else {
+      entries.nested_tabs_home_enabled = "true";
     }
 
     if (args.unlock_entitlements) {
@@ -486,7 +618,7 @@
     return $done({ headers: outHeaders, body: JSON.stringify(rc) });
   }
 
-  // B3. 客户端订阅权限与免费阅读额度解锁（使用纯净数字版 premium 权限集，不混入 TE.PLAY）
+  // B3. 客户端访问权限与测试弹窗净化（使用完整数字版权限集，不混入 TE.PLAY 以免地区限制误伤推荐与视频）
   if (url.includes("/teg/user/entitlements/api/")) {
     if (!args.unlock_entitlements) return $done({});
     const fcxList = [
@@ -521,7 +653,7 @@
     return $done({ body: JSON.stringify(unlocked) });
   }
 
-  // B4. GraphQL 核心内容网关：零解析快速直通无广告文章查询，定向净化首页推广栏、顶栏 Masthead 与内嵌广告槽
+  // B4. GraphQL 核心内容网关：零解析快速直通无广告文章查询，处理顶栏自选排序、首页直接删视频栏与内嵌广告净化
   if (url.includes("/cp2-gateway/graphql")) {
     const hasAds = rawBody.includes('"adData"') || rawBody.includes('"sponsor"');
     const isHomepage = url.includes("operationName=FindHomepage") || rawBody.includes('"findHomepage"');
@@ -552,6 +684,58 @@
         if (args.hide_games && (/^games$/i.test(txt) || /\/games(?:\/|$)/i.test(cu))) return true;
         return false;
       };
+
+      const customTabSpec = String(args.custom_top_tabs || "").trim();
+      const hasCustomList =
+        !isTopTabsHidden &&
+        customTabSpec.length > 0 &&
+        customTabSpec.toLowerCase() !== "all" &&
+        customTabSpec !== "*";
+
+      let topicPool = null;
+      let rootAnchor = null;
+      if (hasCustomList && Array.isArray(mh.quickNav)) {
+        topicPool = new Map();
+        const registerCandidate = (rawIt) => {
+          if (!rawIt || typeof rawIt !== "object" || !rawIt.url) return;
+          const u = rawIt.url;
+          const cu = String(u.canonicalUrl || "");
+          if (/^https?:\/\/www\.economist\.com\/?$/i.test(cu) || !u.id) {
+            if (!rootAnchor && rawIt.__typename === "NavSectionItem") rootAnchor = rawIt;
+            return;
+          }
+          if (u.type !== "TOPIC") return;
+          const navIt = {
+            __typename: "NavSectionItem",
+            text: String(rawIt.text || "").trim(),
+            url: u
+          };
+          const normText = navIt.text.toLowerCase();
+          if (normText && !topicPool.has(normText)) {
+            topicPool.set(normText, navIt);
+          }
+          const slugMatch = cu.match(/\/topics\/([^/?#]+)/i);
+          if (slugMatch) {
+            const slug = slugMatch[1].toLowerCase();
+            if (!topicPool.has(slug)) topicPool.set(slug, navIt);
+            const slugWords = slug.replace(/-/g, " ");
+            if (!topicPool.has(slugWords)) topicPool.set(slugWords, navIt);
+          }
+        };
+
+        for (const it of mh.quickNav) registerCandidate(it);
+        if (Array.isArray(mh.sections)) {
+          for (const sec of mh.sections) {
+            if (sec && Array.isArray(sec.items)) {
+              for (const it of sec.items) registerCandidate(it);
+            }
+          }
+        }
+        if (Array.isArray(mh.featured)) {
+          for (const it of mh.featured) registerCandidate(it);
+        }
+      }
+
       if (Array.isArray(mh.featured)) {
         const nextF = mh.featured.filter((it) => !shouldDropNavItem(it));
         if (nextF.length !== mh.featured.length) {
@@ -559,9 +743,31 @@
           changed = true;
         }
       }
-      if (args.hide_top_subtabs && Array.isArray(mh.quickNav) && mh.quickNav.length > 0) {
+
+      if (isTopTabsHidden && Array.isArray(mh.quickNav) && mh.quickNav.length > 0) {
         mh.quickNav = [];
         changed = true;
+      } else if (hasCustomList && topicPool && Array.isArray(mh.quickNav)) {
+        const tokens = customTabSpec
+          .split(/[,，/|;；]+/)
+          .map((s) => s.trim().toLowerCase())
+          .filter(Boolean);
+        const picked = [];
+        const seenIds = new Set();
+        for (const tok of tokens) {
+          if (tok === "today" || tok === "weekend" || tok === "首页" || tok === "主页") continue;
+          const mappedKey = TOP_TAB_ALIASES[tok] || tok;
+          const found = topicPool.get(mappedKey) || topicPool.get(tok) || topicPool.get(tok.replace(/\s+/g, "-"));
+          if (found && found.url && !seenIds.has(found.url.id)) {
+            seenIds.add(found.url.id);
+            picked.push(found);
+          }
+        }
+        if (picked.length > 0) {
+          const anchor = rootAnchor || mh.quickNav[0];
+          mh.quickNav = anchor ? [anchor, ...picked] : picked;
+          changed = true;
+        }
       } else if (Array.isArray(mh.quickNav)) {
         const nextQ = mh.quickNav.filter((it) => !shouldDropNavItem(it));
         if (nextQ.length !== mh.quickNav.length) {
@@ -569,6 +775,7 @@
           changed = true;
         }
       }
+
       if (Array.isArray(mh.sections)) {
         const origSecLen = mh.sections.length;
         mh.sections = mh.sections.filter((sec) => {
