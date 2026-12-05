@@ -1,4 +1,4 @@
-// EconomistPure.v14.js — 经济学人 (The Economist) v16：直接移除首页视频横栏、新增首页 Weekend 开关与顶部栏目中英文自选排序、彻底拔除 WebView 交互长文/小游戏付费墙弹窗与锁滚样式、修复 Firebase Insider 激活态与 CSV 数据防误伤 (Hey-sayiwanna)
+// EconomistPure.v16.js — 经济学人 (The Economist) v18：精简无用编辑参数（默认保留底栏 Weekly、首页话题推荐与右上角 Insider），修复 iPad (4.106.0) FindMasthead 缓存头锁死导致顶部栏目自选不刷新的问题，手机端逻辑零改动 (Hey-sayiwanna)
 (() => {
   const url = (typeof $request !== "undefined" && $request && $request.url) || "";
   const isRequestPhase = typeof $response === "undefined";
@@ -76,15 +76,22 @@
     "ukraine": "war in ukraine",
     "war in ukraine": "war in ukraine",
     "乌克兰": "war in ukraine",
-    "middle east": "war in the middle east",
+    "middle east": "middle east",
+    "中东": "middle east",
+    "africa": "africa",
+    "非洲": "africa",
+    "middle east & africa": "middle east & africa",
+    "middle east and africa": "middle east & africa",
+    "mea": "middle east & africa",
+    "中东与非洲": "middle east & africa",
+    "中东和非洲": "middle east & africa",
     "war in the middle east": "war in the middle east",
-    "中东": "war in the middle east"
+    "中东战争": "war in the middle east"
   };
 
   const args = {
     third_tab: "games",
     keep_home_video: 0,
-    hide_weekend: 1,
     custom_top_tabs: "all",
     hide_insider: 0,
     keep_home_foryou: 1,
@@ -101,11 +108,10 @@
   const ARG_MAP = {
     "底栏第3栏": "third_tab", third_tab: "third_tab",
     "保留首页视频栏": "keep_home_video", "保留底栏Video": "keep_home_video", keep_home_video: "keep_home_video", keep_tab_video: "keep_home_video",
-    "隐藏首页Weekend": "hide_weekend", hide_weekend: "hide_weekend",
     "自选顶部栏目": "custom_top_tabs", custom_top_tabs: "custom_top_tabs",
     "隐藏右上角Insider": "hide_insider", hide_insider: "hide_insider",
     "保留首页话题推荐": "keep_home_foryou", keep_home_foryou: "keep_home_foryou",
-    "解锁全文与音频": "unlock_entitlements", unlock_entitlements: "unlock_entitlements",
+    "解锁全文与音频": "unlock_entitlements", "去除测试与广告弹窗": "unlock_entitlements", unlock_entitlements: "unlock_entitlements",
     "加速视频起播": "fast_video_start", fast_video_start: "fast_video_start",
     "隐藏顶部话题栏": "hide_top_subtabs", hide_top_subtabs: "hide_top_subtabs",
     "保留底栏Weekly": "keep_tab_weekly", keep_tab_weekly: "keep_tab_weekly",
@@ -163,13 +169,12 @@
   const SIG_KEY = "EconomistPure_RC_Sig";
   const VER_KEY = "EconomistPure_RC_Ver";
   const TARGET_VER_KEY = "EconomistPure_RC_TargetVer";
-  const BASE_VER = 999960;
+  const BASE_VER = 1000010;
   const currentSig =
-    "v14|" +
+    "v16|" +
     [
       args.third_tab,
       args.keep_home_video,
-      args.hide_weekend,
       args.custom_top_tabs,
       args.hide_insider,
       args.keep_home_foryou,
@@ -205,7 +210,7 @@
       return $done({});
     }
 
-    // A1. Firebase Realtime 失效通道：仅在脚本或参数变更时下发无 backoff 的纯版本失效通知；已同步时原样放行真实长连接，彻底避免客户端进入 10 分钟退避锁死
+    // A1. Firebase Realtime 失效通道：仅在脚本或参数变更时下发无 backoff 的纯版本失效通知；已同步时原样放行真实长连接，避免客户端进入 10 分钟退避锁死
     if (url.includes("firebaseremoteconfigrealtime.googleapis.com") && url.includes("streamFetchInvalidations")) {
       const appliedSig = psRead(SIG_KEY);
       if (appliedSig !== currentSig) {
@@ -322,7 +327,7 @@
     return $done({ headers: outH, body: JSON.stringify(vd) });
   }
 
-  // B1. 首方广告配置、Insider 节目单去赞助标、PUWILO 去短视频续播浮层、WebView 鉴权与长文/问答网页去弹窗解锁
+  // B1. 首方广告配置、Insider 节目单去赞助标、PUWILO 去短视频续播浮层、WebView 会话刷新与长文/问答网页去测试弹窗与广告弹窗
   if (url.includes("/bff/api/") && url.includes("/ads")) {
     return $done({ body: '{"data":{"bsc":[],"abs":[]}}' });
   }
@@ -385,7 +390,7 @@
     return $done({});
   }
 
-  // B1-2a. WebView 会话刷新接口 (/api/auth/refresh)：消除欢迎弹窗标记并同步订阅态
+  // B1-2a. WebView 会话刷新接口 (/api/auth/refresh)：消除欢迎测试弹窗标记并同步权限态
   if (url.includes("://www.economist.com/api/auth/refresh")) {
     if (!args.unlock_entitlements || ($response.status && $response.status !== 200)) {
       return $done({});
@@ -412,7 +417,7 @@
     return $done({});
   }
 
-  // B1-2b. 内嵌 WebView 交互长文 (interactive/briefing/1843) 与问答游戏网页：拔除付费墙底部弹窗、解除 overflow:hidden 锁滚并注入去广告样式
+  // B1-2b. 内嵌 WebView 交互长文 (interactive/briefing/1843) 与问答游戏网页：拔除测试弹窗与广告弹窗、解除 overflow:hidden 锁滚并注入去广告样式
   // 严格校验真实 HTML 标签结构，绝不触碰被 Cloudflare 误标为 text/html 的 CSV/JSON 数据文件
   if (url.includes("://www.economist.com/")) {
     const cleanPath = url.split("?")[0].split("#")[0];
@@ -424,9 +429,9 @@
       rawBody.includes("</body>") ||
       /^\s*<!doctype html/i.test(rawBody) ||
       /^\s*<html[\s>]/i.test(rawBody);
-    if (!hasHtmlStructure || rawBody.includes('id="ep-pure-v14"')) return $done({});
+    if (!hasHtmlStructure || rawBody.includes('id="ep-pure-v16"')) return $done({});
 
-    let patchedHtml = rawBody.replace(/<style id="ep-pure-v14">[\s\S]*?<\/style>/g, "");
+    let patchedHtml = rawBody.replace(/<style id="ep-pure-v1[456]">[\s\S]*?<\/style>/g, "");
     if (args.unlock_entitlements) {
       patchedHtml = patchedHtml
         .replace(/window\.paywallEnforced\s*=\s*true\s*;?/g, "window.paywallEnforced=false;")
@@ -439,7 +444,7 @@
     }
 
     const adHideCss =
-      '<style id="ep-pure-v14">teg-page-wall,[id*="paywall" i],[class*="paywall" i],[data-testid*="paywall" i],[data-testid*="regwall" i],[class*="_advert_"],[class*="_adcontainer_"],[class*="_adSlot_"],[class*="_adWrapper_"],[id^="econincontent-"],[id^="econtop-"],[id^="google_ads_"],[data-testid*="advert"],aside[aria-label*="Advert" i]{display:none!important;min-height:0!important;height:0!important;max-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important}</style>';
+      '<style id="ep-pure-v16">teg-page-wall,[id*="paywall" i],[class*="paywall" i],[data-testid*="paywall" i],[data-testid*="regwall" i],[class*="_advert_"],[class*="_adcontainer_"],[class*="_adSlot_"],[class*="_adWrapper_"],[id^="econincontent-"],[id^="econtop-"],[id^="google_ads_"],[data-testid*="advert"],aside[aria-label*="Advert" i]{display:none!important;min-height:0!important;height:0!important;max-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important}</style>';
     if (patchedHtml.includes("</head>")) {
       patchedHtml = patchedHtml.replace("</head>", adHideCss + "</head>");
     } else if (patchedHtml.includes("</body>")) {
@@ -456,7 +461,7 @@
     return $done({ headers: outH, body: patchedHtml });
   }
 
-  // B2. Firebase Remote Config：精简去广告与首档低码率秒开，显式恢复 Insider 激活态覆盖历史缓存，写入小写 etag 激活
+  // B2. Firebase Remote Config：兼容 iPad 4.106.0 与 iPhone 4.116.0+，精简去广告与首档低码率秒开，同步底栏/For you 推荐流与 Insider 激活态，写入小写 etag 激活
   if (url.includes("firebaseremoteconfig.googleapis.com") && url.includes("economist-mobile-liskov")) {
     let rc;
     try {
@@ -473,6 +478,8 @@
     const AD_FALSE_KEYS = [
       "ads_articles_enabled",
       "interscroller_ads_enabled",
+      "tablet_interscroller_enabled",
+      "ads_tablet_interscroller_enabled",
       "ads_nexd_interscroller_enabled",
       "ads_nexd_interscroller_tablets_portrait_enabled",
       "ads_nexd_interscroller_tablets_landscape_enabled",
@@ -528,6 +535,10 @@
       premium: navTabs
     });
 
+    // 同步 iPad 4.106.0 等版本的 For you 推荐流开关（原厂 Firebase 默认为 false）
+    entries.for_you_enabled = args.keep_tab_foryou ? "true" : "false";
+    entries.for_you_feed_enabled = args.keep_tab_foryou ? "true" : "false";
+
     entries.video_puwilo_enabled_home_n_hub = "false";
     entries.puwilo_video_enabled = "false";
     entries.eng_tooltips_enabled = "false";
@@ -562,6 +573,15 @@
       entries.nested_tabs_home_enabled = "false";
     } else {
       entries.nested_tabs_home_enabled = "true";
+    }
+
+    // 针对 iPad 4.106.0 (构建号 4789281)：当配置了自选顶部栏目或参数刚变更时，缩短内容缓存周期避免本地 QuickNavCollectionObject 卡住旧栏目
+    const reqHeaders = (typeof $request !== "undefined" && $request && $request.headers) || {};
+    const reqUA = String(reqHeaders["User-Agent"] || reqHeaders["user-agent"] || "");
+    const customSpecNorm = String(args.custom_top_tabs || "").trim().toLowerCase();
+    const hasActiveCustomTop = isTopTabsHidden || (customSpecNorm.length > 0 && customSpecNorm !== "all" && customSpecNorm !== "*");
+    if (reqUA.includes("4789281") && (hasActiveCustomTop || psRead(SIG_KEY) !== currentSig)) {
+      entries.content_cache_max_age = "0";
     }
 
     if (args.unlock_entitlements) {
@@ -615,7 +635,7 @@
     return $done({ headers: outHeaders, body: JSON.stringify(rc) });
   }
 
-  // B3. 客户端订阅权限与免费阅读额度解锁（使用纯净数字版 premium 权限集，不混入 TE.PLAY）
+  // B3. 客户端访问权限与测试弹窗净化（使用完整数字版权限集，不混入 TE.PLAY 以免地区限制误伤推荐与视频）
   if (url.includes("/teg/user/entitlements/api/")) {
     if (!args.unlock_entitlements) return $done({});
     const fcxList = [
@@ -650,7 +670,7 @@
     return $done({ body: JSON.stringify(unlocked) });
   }
 
-  // B4. GraphQL 核心内容网关：零解析快速直通无广告文章查询，处理顶栏自选排序、首页直接删视频栏、Weekend 开关与内嵌广告净化
+  // B4. GraphQL 核心内容网关：零解析快速直通无广告文章查询，处理顶栏自选排序、首页直接删视频栏与内嵌广告净化
   if (url.includes("/cp2-gateway/graphql")) {
     const hasAds = rawBody.includes('"adData"') || rawBody.includes('"sponsor"');
     const isHomepage = url.includes("operationName=FindHomepage") || rawBody.includes('"findHomepage"');
@@ -689,7 +709,6 @@
         customTabSpec.toLowerCase() !== "all" &&
         customTabSpec !== "*";
 
-      // 若配置了「自选顶部栏目」，在裁剪前先汇总 quickNav / sections / featured 里所有官方 TOPIC 候选池
       let topicPool = null;
       let rootAnchor = null;
       if (hasCustomList && Array.isArray(mh.quickNav)) {
@@ -702,7 +721,7 @@
             if (!rootAnchor && rawIt.__typename === "NavSectionItem") rootAnchor = rawIt;
             return;
           }
-          if (u.type !== "TOPIC") return;
+          if (u.type !== "TOPIC" && u.type !== "SECTION") return;
           const navIt = {
             __typename: "NavSectionItem",
             text: String(rawIt.text || "").trim(),
@@ -856,11 +875,6 @@
             return false;
           }
         }
-        if (args.hide_weekend) {
-          if (/^weekend\b/i.test(hl) || /weekend/i.test(tn) || /weekend/i.test(tp)) {
-            return false;
-          }
-        }
         if (args.clean_home_promos) {
           if (
             tn === "FeaturedInsiderEventCollection" ||
@@ -886,15 +900,16 @@
       scrubNode(obj.data);
     }
 
-    if (!changed) return $done({});
+    if (!changed && !isMasthead) return $done({});
     const outHeaders = Object.assign({}, $response.headers || {});
     for (const hk of Object.keys(outHeaders)) {
-      if (hk.toLowerCase() === "etag" || hk.toLowerCase() === "content-length") {
+      const low = hk.toLowerCase();
+      if (low === "etag" || low === "content-length" || low === "cache-control" || low === "expires") {
         delete outHeaders[hk];
       }
     }
-    outHeaders["cache-control"] = "no-store";
-    return $done({ headers: outHeaders, body: JSON.stringify(obj) });
+    outHeaders["cache-control"] = "no-store, no-cache, max-age=0";
+    return changed ? $done({ headers: outHeaders, body: JSON.stringify(obj) }) : $done({ headers: outHeaders });
   }
 
   return $done({});
