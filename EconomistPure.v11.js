@@ -1,4 +1,4 @@
-// EconomistPure.v9.js — 经济学人 (The Economist) 补齐内嵌网页交互长文 HTML 去广告样式注入、多维清除 Shorts 续播与气泡弹窗 (PUWILO + Firebase + Amplitude)、保持 4 栏底栏与全文音频朗读解锁脚本 (Hey-sayiwanna)
+// EconomistPure.v11.js — 经济学人 (The Economist) 修复底栏 Shorts 视频播放总开关 (恢复 video_enabled / vertical_video 全链路开关，仅在首页隐藏视频横栏)、清除 Shorts 气泡与续播弹窗、内嵌网页长文去广告与全文音频解锁脚本 (Hey-sayiwanna)
 (() => {
   const url = (typeof $request !== "undefined" && $request && $request.url) || "";
   const isRequestPhase = typeof $response === "undefined";
@@ -47,9 +47,9 @@
   const SIG_KEY = "EconomistPure_RC_Sig";
   const VER_KEY = "EconomistPure_RC_Ver";
   const TARGET_VER_KEY = "EconomistPure_RC_TargetVer";
-  const BASE_VER = 999500;
+  const BASE_VER = 999700;
   const currentSig =
-    "v9|" +
+    "v11|" +
     [
       args.unlock_entitlements,
       args.fast_video_start,
@@ -97,7 +97,7 @@
             },
             body: JSON.stringify({
               latestTemplateVersionNumber: String(nextTarget),
-              retryIntervalSeconds: 15
+              retryIntervalSeconds: 10
             })
           }
         });
@@ -110,7 +110,7 @@
             "cache-control": "no-store"
           },
           body: JSON.stringify({
-            retryIntervalSeconds: 3600
+            retryIntervalSeconds: 120
           })
         }
       });
@@ -283,7 +283,17 @@
       premium: fixedFourTabs
     });
     entries.for_you_enabled = args.keep_tab_foryou ? "true" : "false";
-    entries.video_enabled = args.keep_tab_video ? "true" : "false";
+    // 底栏固定含 Shorts，必须保持原生视频/竖屏播放器总开关全部开启（否则只拉取 home-feed 列表但拒绝初始化播放器请求 playback/playlists）
+    entries.video_enabled = "true";
+    entries.eng_video_homescreen_enabled = "true";
+    entries.eng_show_video_control_enabled = "true";
+    entries.vertical_video_deeplink_enabled = "true";
+    entries.vertical_video_scrub_enabled = "true";
+    entries.vertical_video_share_enabled = "true";
+    entries.vertical_video_speed_controls_enabled = "true";
+    entries.shorts_in_search_result_enabled = "true";
+    entries.video_autoplay_settings_enabled = "true";
+    // 继续关闭短视频续播浮层与引导气泡（不碰播放器开关，不影响音频朗读进度）
     entries.video_puwilo_enabled_home_n_hub = "false";
     entries.puwilo_video_enabled = "false";
     entries.eng_tooltips_enabled = "false";
@@ -293,9 +303,6 @@
     entries.remote_saved_stories_xe_prompt_enabled = "false";
     if (!args.keep_tab_video) {
       entries.featured_video_home_enabled = "false";
-      entries.eng_video_homescreen_enabled = "false";
-      entries.shorts_in_search_result_enabled = "false";
-      entries.vertical_video_deeplink_enabled = "false";
     }
 
     // 默认去掉播客栏时同步关闭首页推荐播客横条与继续收听推广（完整保留文章内真人朗读与周刊连播 TTS/Audio 开关）
@@ -319,8 +326,6 @@
       entries.insider_acquisition_purchase_enabled = "false";
       entries.insider_remember_pause_state_enabled = "false";
       entries.insider_video_chapters_enabled = "false";
-      entries.eng_video_homescreen_enabled = "false";
-      entries.featured_video_home_enabled = "false";
       entries.insider_hub_faq_enabled = "false";
       entries.insider_gifting_enabled = "false";
       entries.insider_sharing_enabled = "false";
@@ -370,7 +375,7 @@
     const curVer = Number(rc.templateVersion) || 0;
     const prevVer = Number(psRead(VER_KEY)) || BASE_VER;
     const targetVer = Number(psRead(TARGET_VER_KEY)) || (BASE_VER + 1);
-    const finalVer = Math.max(curVer + 10, prevVer + 1, targetVer);
+    const finalVer = Math.max(curVer + 10, prevVer + 1, targetVer, BASE_VER + 1);
     rc.templateVersion = String(finalVer);
 
     psWrite(finalVer, VER_KEY);

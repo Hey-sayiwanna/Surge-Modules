@@ -1,4 +1,4 @@
-// WeiboPure.v17.js — 微博 & 微博轻享版全合一极速去广告、双端屏蔽投票水帖、60年免溢出防刷新与精简脚本 (Hey-sayiwanna)
+// WeiboPure.v19.js — 微博 & 微博轻享版全合一极速去广告、双端屏蔽投票水帖、60年免溢出防刷新与精简脚本 (Hey-sayiwanna)
 (() => {
   if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 2) {
     return $done({});
