@@ -1,0 +1,59 @@
+#!name=京东去广告与界面极致精简
+#!desc=适配京东 16.2+ 最新根路径网关与 Taro Native「我的」页架构：去除开屏广告、弹窗引流、刷视频「看视频赚现金」挂件、底栏「最高减15」动效角标与购物车悬浮彩蛋；底栏默认去除「逛」「秒送」，首页去除顶部「秒送·特价·国补·直播」等多余频道、子分类横滑栏、大促通栏横幅与十宫格营销图标；「我的」页去除学生/PLUS黑卡广告、点评气泡、红包横条、白条/金条借款与东东农场/互动游戏栏及底部推荐流；同时净化「消息」页底部瀑布流与秒送外卖页，并将后台海量监控日志本地秒回。
+#!author=Hey-sayiwanna
+#!category=Surge去广告
+#!date=2026-12-05
+#!version=1
+#!arguments=底栏去逛与秒送:1,底栏保留消息:1,精简首页顶栏:1,精简首页分类栏:1,隐藏首页金刚区:1,精简我的页:1,隐藏我的钱包与游戏栏:1,精简秒送外卖页:1,脚本引擎:jsc
+#!arguments-desc=1. 底栏去逛与秒送：1=过滤底部导航栏「逛」「秒送/新品」并清除「最高减15」动效角标（首次开启若京东已缓存旧底栏，在京东「设置->通用->清空缓存」后划掉重开即可拉取新底栏，默认），0=保留\n2. 底栏保留消息：1=底栏保留「消息」栏（默认），0=连同底栏「消息」一并隐藏仅留「首页·购物车·我的」\n3. 精简首页顶栏：1=去除首页最顶部「秒送·特价·国补·直播·试用」等多余切换项，仅留「首页」（默认），0=保留\n4. 精简首页分类栏：1=去除首页搜索框下方「电脑办公·手机·食品饮料...频道」横滑子分类条（默认），0=保留\n5. 隐藏首页金刚区：1=隐藏首页两排10个营销图标（秒送·超市·国补·特价·看病买药等）及大促通栏横幅（默认），0=保留十宫格仅去横幅与浮窗\n6. 精简我的页：1=适配京东 16.2+ 新版 Taro Native 我的页，去除顶部点评气泡、右侧学生/PLUS开卡礼、资产卡内红包诱导条、底栏推荐瀑布流及消息页「开启系统通知」横条（默认），0=仅去弹窗\n7. 隐藏我的钱包与游戏栏：1=隐藏「我的」页中部「钱包（白条/金条借款）·京东服务（领京豆）·互动游戏（签到/刮卡/赚红包）」及旧版东东农场/京喜农场整栏（默认），0=保留该栏\n8. 精简秒送外卖页：1=同步净化京东秒送/外卖与点评页多余营销卡片及推荐流（默认），0=不处理\n9. 脚本引擎：jsc=极速低内存（默认推荐），webview=兼容备用
+
+[Rule]
+# 阻断 QUIC 与京东私有双栈 HTTPDNS（101.124.19.122 / 2402:db40:5100:1011::5），防止核心接口绕过 MITM
+AND,((DOMAIN-SUFFIX,jd.com,extended-matching),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,jddj.com,extended-matching),(PROTOCOL,QUIC)),REJECT
+AND,((DOMAIN-SUFFIX,360buyimg.com,extended-matching),(PROTOCOL,QUIC)),REJECT
+DOMAIN,dns.jd.com,REJECT-NO-DROP,extended-matching,pre-matching
+IP-CIDR,101.124.19.122/32,REJECT-NO-DROP,no-resolve,pre-matching
+IP-CIDR6,2402:db40:5100:1011::5/128,REJECT-NO-DROP,no-resolve,pre-matching
+
+# 纯广告投放、联盟追踪与网络诊断域名秒断
+DOMAIN-SUFFIX,jddebug.com,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,jzt.jd.com,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,img-x.jd.com,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,du.jd.com,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,c-nfa.jd.com,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,cm.jd.com,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,ad.3.cn,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,bdsp.x.jd.com,REJECT-NO-DROP,pre-matching
+DOMAIN-SUFFIX,jd.c-ptsp.com.cn,REJECT-NO-DROP,pre-matching
+DOMAIN,sh.jd.com,REJECT-NO-DROP,pre-matching
+
+# 核心业务与图片 CDN 直连快速通道（跳过末尾 GEOIP CN 同步 DNS 解析锁）
+DOMAIN-SUFFIX,jd.com,DIRECT
+DOMAIN-SUFFIX,jddj.com,DIRECT
+DOMAIN-SUFFIX,360buyimg.com,DIRECT
+DOMAIN-SUFFIX,3.cn,DIRECT
+DOMAIN-SUFFIX,jdpay.com,DIRECT
+
+[Map Local]
+# 京东后台高频监控日志与埋点上报（占日常抓包请求超 43%）本地 0ms 秒回合法 JSON，省电防重试
+^https?:\/\/(?:mars\.jd\.com\/log\/|uranus\.jd\.com\/log\/|perf\.m\.jd\.com\/app_monitor\/|ex\.m\.jd\.com\/exception_monitor\/|cactus\.jd\.com\/behavior_report|h5speed\.m\.jd\.com\/(?:v\d+|event)\/|cltm\.jd\.com\/event\/|anti-sdk-report\.m\.jd\.com\/|dsap\.jd\.com\/api\/v\d+\/websdk\/report|mllog\.jd\.com\/|policy\.jd\.com\/m\/log\/|sgm-w\.jd\.com\/h5) data-type=text data="{\"code\":0,\"c\":\"0\"}" status-code=200 header="Content-Type:application/json"
+
+# 屏蔽刷视频「看视频赚现金」活动页、直播悬浮小窗、页面弹窗与引导气泡
+^https?:\/\/pro\.m\.jd\.com\/mall\/active\/3LdUeBmbQLYm1FK7rnv7E2tLuNLS\/ data-type=text data="" status-code=200 header="Content-Type:text/html"
+^https?:\/\/api\.m\.jd\.com\/client\.action\?(?:.*&)?functionId=(?:queryPagePopWindow|babelGetGuideTips|getWidgetV\d+|stationPullService|pendant|videoRedPacket)(?:&|$) data-type=text data="{\"code\":\"0\",\"subCode\":\"0\",\"isShow\":\"0\",\"msg\":\"success\"}" status-code=200 header="Content-Type:application/json"
+
+# 屏蔽消息页/购物车/个人中心底部的「为你推荐 / AI推荐」商品瀑布流及搜索框热词推广
+^https?:\/\/api\.m\.jd\.com\/client\.action\?(?:.*&)?functionId=(?:uniformRecommend\w*|searchBoxWord|hotWords|hotSearchTerms)(?:&|$) data-type=text data="{\"code\":\"0\",\"data\":[],\"list\":[]}" status-code=200 header="Content-Type:application/json"
+^https?:\/\/color\.jddj\.com\/client\.action\?(?:.*&)?functionId=(?:uniformRecommend\w*|search_recommendRanking)(?:&|$) data-type=text data="{\"code\":\"0\",\"result\":[]}" status-code=200 header="Content-Type:application/json"
+
+# 屏蔽底栏「最高减15」4字动效角标与购物车右侧砸金蛋悬浮挂件
+^https?:\/\/storage\.jd\.com\/appcms\/\d+homeLabel\w*\.json data-type=text data="{}" status-code=200 header="Content-Type:application/json"
+^https?:\/\/storage\.360buyimg\.com\/appcartsoa\/client\/cart_egg_entry\.json data-type=text data="{}" status-code=200 header="Content-Type:application/json"
+
+[Script]
+# 兼容京东 16.2+ 根路径 POST https://api.m.jd.com/ 与传统 /client.action?functionId= 双形态核心网关及秒送外卖网关
+JDPure-Core = type=http-response,pattern=^https?:\/\/(?:api\.m\.jd\.com\/(?:client\.action(?:\?|$)|\?|$)|color\.jddj\.com\/client\.action(?:\?|$)),requires-body=1,max-size=2097152,timeout=8,engine={{{脚本引擎}}},argument="底栏去逛与秒送={{{底栏去逛与秒送}}}&底栏保留消息={{{底栏保留消息}}}&精简首页顶栏={{{精简首页顶栏}}}&精简首页分类栏={{{精简首页分类栏}}}&隐藏首页金刚区={{{隐藏首页金刚区}}}&精简我的页={{{精简我的页}}}&隐藏我的钱包与游戏栏={{{隐藏我的钱包与游戏栏}}}&精简秒送外卖页={{{精简秒送外卖页}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v1.js,script-update-interval=86400
+
+[MITM]
+hostname = %APPEND% api.m.jd.com, color.jddj.com, pro.m.jd.com, storage.jd.com, storage.360buyimg.com, mars.jd.com, uranus.jd.com, perf.m.jd.com, ex.m.jd.com, cactus.jd.com, h5speed.m.jd.com, cltm.jd.com, anti-sdk-report.m.jd.com, dsap.jd.com, mllog.jd.com, policy.jd.com, sgm-w.jd.com
