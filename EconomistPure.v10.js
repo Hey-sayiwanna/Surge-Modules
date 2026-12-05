@@ -1,4 +1,4 @@
-// EconomistPure.v8.js — 经济学人 (The Economist) 恢复 eng_sub_type_switch_enabled 原值 false、精简液态玻璃底栏（客户端要求满 5 栏：去掉播客/视频后以 Games、Shorts 补位）、隐藏右上角 Insider、修复 Firebase SDK 小写 etag 激活、根除灰色广告框、视频秒开与全文+音频解锁脚本 (Hey-sayiwanna)
+// EconomistPure.v10.js — 经济学人 (The Economist) 补齐内嵌网页交互长文 HTML 去广告样式注入、多维清除 Shorts 续播与气泡弹窗 (PUWILO + Firebase + Amplitude)、保持 4 栏底栏与全文音频朗读解锁脚本 (Hey-sayiwanna)
 (() => {
   const url = (typeof $request !== "undefined" && $request && $request.url) || "";
   const isRequestPhase = typeof $response === "undefined";
@@ -47,9 +47,9 @@
   const SIG_KEY = "EconomistPure_RC_Sig";
   const VER_KEY = "EconomistPure_RC_Ver";
   const TARGET_VER_KEY = "EconomistPure_RC_TargetVer";
-  const BASE_VER = 999500;
+  const BASE_VER = 999600;
   const currentSig =
-    "v8|" +
+    "v10|" +
     [
       args.unlock_entitlements,
       args.fast_video_start,
@@ -97,7 +97,7 @@
             },
             body: JSON.stringify({
               latestTemplateVersionNumber: String(nextTarget),
-              retryIntervalSeconds: 15
+              retryIntervalSeconds: 10
             })
           }
         });
@@ -110,7 +110,7 @@
             "cache-control": "no-store"
           },
           body: JSON.stringify({
-            retryIntervalSeconds: 3600
+            retryIntervalSeconds: 120
           })
         }
       });
@@ -142,12 +142,72 @@
   }
   const rawBody = $response.body;
 
-  // B0. 首方广告配置接口与 Insider 预拉取双保险秒空
+  // B0. 首方广告配置接口、Insider 预拉取、PUWILO 短视频续播弹窗过滤与内嵌网页长文去广告样式注入
   if (url.includes("/bff/api/") && url.includes("/ads")) {
     return $done({ body: '{"data":{"bsc":[],"abs":[]}}' });
   }
   if (url.includes("video-api.economist.com/events/insider")) {
     return args.hide_insider ? $done({ body: '{"data":[]}' }) : $done({});
+  }
+  // B0-1. 剔除 PUWILO (Pick Up Where I Left Off) 中的短视频续播记录，消除「继续看 Shorts」浮动弹窗，100% 保留文章阅读与真人音频朗读进度
+  if (url.includes("/puwilo/api/") && url.includes("/contents")) {
+    try {
+      const pw = JSON.parse(rawBody);
+      const keepNonVideo = (it) => {
+        if (!it || typeof it !== "object") return false;
+        const ct = String(it.content_type || it.contentType || it.type || "").toLowerCase();
+        const act = String(it.activity || "").toLowerCase();
+        return ct !== "video" && ct !== "short" && ct !== "shorts" && act !== "watch";
+      };
+      let pwChanged = false;
+      if (Array.isArray(pw)) {
+        const nextArr = pw.filter(keepNonVideo);
+        if (nextArr.length !== pw.length) return $done({ body: JSON.stringify(nextArr) });
+        return $done({});
+      }
+      if (pw && typeof pw === "object") {
+        for (const pk of ["data", "contents", "items", "results"]) {
+          if (Array.isArray(pw[pk])) {
+            const nextList = pw[pk].filter(keepNonVideo);
+            if (nextList.length !== pw[pk].length) {
+              pw[pk] = nextList;
+              pwChanged = true;
+            }
+          }
+        }
+        return pwChanged ? $done({ body: JSON.stringify(pw) }) : $done({});
+      }
+    } catch (_) {}
+    return $done({});
+  }
+  // B0-2. 内嵌 WebView 交互长文 (www.economist.com/interactive/... 等 SvelteKit 页面) 注入去广告 CSS，彻底消除正文中间 ADVERTISEMENT 灰框
+  if (url.includes("://www.economist.com/")) {
+    const respHeaders = ($response && $response.headers) || {};
+    let ctype = "";
+    for (const hk of Object.keys(respHeaders)) {
+      if (hk.toLowerCase() === "content-type") {
+        ctype = String(respHeaders[hk] || "").toLowerCase();
+        break;
+      }
+    }
+    const looksHtml = ctype.includes("text/html") || /^\s*<!doctype html/i.test(rawBody) || rawBody.includes("</head>");
+    if (!looksHtml || rawBody.includes('id="ep-noads"')) return $done({});
+    const adHideCss = '<style id="ep-noads">[class*="_advert_"],[class*="_adcontainer_"],[class*="_adSlot_"],[class*="_adWrapper_"],[id^="econincontent-"],[id^="econtop-"],[id^="google_ads_"],[data-testid*="advert"],aside[aria-label*="Advert" i]{display:none!important;min-height:0!important;height:0!important;max-height:0!important;margin:0!important;padding:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important}</style>';
+    let patchedHtml = rawBody;
+    if (patchedHtml.includes("</head>")) {
+      patchedHtml = patchedHtml.replace("</head>", adHideCss + "</head>");
+    } else if (patchedHtml.includes("</body>")) {
+      patchedHtml = patchedHtml.replace("</body>", adHideCss + "</body>");
+    } else {
+      patchedHtml = adHideCss + patchedHtml;
+    }
+    const outH = Object.assign({}, respHeaders);
+    for (const hk of Object.keys(outH)) {
+      if (hk.toLowerCase() === "content-length" || hk.toLowerCase() === "etag") {
+        delete outH[hk];
+      }
+    }
+    return $done({ headers: outH, body: patchedHtml });
   }
 
   // B1. Firebase Remote Config：开启 eng_sub_type_switch_enabled 动态底栏总控、接管 bottom_navbar_tabs_config、隐藏右上角 Insider 并写入全小写 etag 触发 SDK 激活
@@ -215,32 +275,23 @@
     // v8（原 v7，未上线）：v5/v6 强开此总开关后，配置已激活但 3 栏、5 栏底栏均被无视；改回 Google 原值 "false"，测试客户端是否只在关闭时才读 legacy 分支
     entries.eng_sub_type_switch_enabled = "false";
 
-    // 底部液态玻璃导航栏按开关动态组装（覆盖 legacy / play / premium 全部分支，默认仅留 today / weekly / for_you 极简 3 栏）
-    const customTabs = ["today"];
-    if (args.keep_tab_weekly) customTabs.push("weekly");
-    if (args.keep_tab_podcasts) customTabs.push("podcasts");
-    if (args.keep_tab_video) customTabs.push("video");
-    if (args.keep_tab_foryou) customTabs.push("for_you");
-    // v6：真机抓包证实配置已激活（文章灰框消失、视频 playlist_limit 10→15），但 3 个元素的底栏被客户端忽略并回退默认 5 栏；
-    // 官方 legacy / play / premium 三套全是 5 个元素，故不足 5 个时用非播客、非长视频的 games / shorts 补满 5 个（插在 for_you 之前）
-    const TAB_SLOTS = 5;
-    for (const filler of ["games", "shorts"]) {
-      if (customTabs.length >= TAB_SLOTS) break;
-      if (customTabs.includes(filler)) continue;
-      const fyIdx = customTabs.indexOf("for_you");
-      if (fyIdx >= 0) customTabs.splice(fyIdx, 0, filler);
-      else customTabs.push(filler);
-    }
+    // 与 Amplitude vardata 保持一致固定为 4 栏 today / weekly / shorts / for_you，并彻底关闭 Shorts 续播弹窗与气泡引导（不影响音频朗读进度）
+    const fixedFourTabs = ["today", "weekly", "shorts", "for_you"];
     entries.bottom_navbar_tabs_config = JSON.stringify({
-      legacy: customTabs,
-      play: customTabs,
-      premium: customTabs
+      legacy: fixedFourTabs,
+      play: fixedFourTabs,
+      premium: fixedFourTabs
     });
     entries.for_you_enabled = args.keep_tab_foryou ? "true" : "false";
     entries.video_enabled = args.keep_tab_video ? "true" : "false";
+    entries.video_puwilo_enabled_home_n_hub = "false";
+    entries.puwilo_video_enabled = "false";
+    entries.eng_tooltips_enabled = "false";
+    entries.tooltip_weekly_enabled = "false";
+    entries.ai_summary_tooltip_enabled = "false";
+    entries.auto_download_opt_in_prompt_enabled = "false";
+    entries.remote_saved_stories_xe_prompt_enabled = "false";
     if (!args.keep_tab_video) {
-      entries.video_puwilo_enabled_home_n_hub = "false";
-      entries.puwilo_video_enabled = "false";
       entries.featured_video_home_enabled = "false";
       entries.eng_video_homescreen_enabled = "false";
       entries.shorts_in_search_result_enabled = "false";
