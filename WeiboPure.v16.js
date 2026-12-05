@@ -1,4 +1,4 @@
-// WeiboPure.v14.js — 微博 & 微博轻享版全合一极速去广告、60年免溢出防刷新与精简脚本 (Hey-sayiwanna)
+// WeiboPure.v16.js — 微博 & 微博轻享版全合一极速去广告、60年免溢出防刷新与精简脚本 (Hey-sayiwanna)
 (() => {
   if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 2) {
     return $done({});
@@ -53,7 +53,7 @@
 
   // 2. 灰度开关零 JSON.parse 热补丁（阻断首页左上角超话、card217 错过了热搜、视频半屏评论左下角 AI 智搜 p_mm_half_ai_search_ios 与动态底栏）
   if (url.includes("/2/client/abserver_list") || url.includes("/2/client/get_grayfeature")) {
-    const baseRe = /("(?:p_checkin_\w+|p_sg_(?:new_home_\w+|newhome_\w+|page_new_home_\w+|home_\w+|top_super_group_\w+|v_supergroup_\w+|left_discover\w*|topleft_guide_\w+|side_pub_module_\w+|ugc_dot_view_\w+|ugc_animate_dot_\w+|entrance_lottie_\w+|pop_guide_\w+|checkin_\w+|one_checkin_\w+|lucky_bag_\w+|fans_packet_\w+|fans_envelope_\w+|comment_luck_bag_\w+)|p_supergroup_newbar_\w+|p_ug_navlottery_\w+|p_ad_\w+|wb_ad_\w+|p_search_card217_\w*|p_card_217_\w*|p_search_hot_widget_alert_\w*|p_hot_search_title_audio_bubble|p_video_hot_search_card_\w+|p_video_comment_hot_search_\w+|p_wbl_half_comment_float_\w+|p_wbl_sg_comment_redpacket_\w+|p_feed_(?:content_supertopic_enable|super_topic_forward_title_enable|vip_like_anim_enable)|p_msg_(?:noticeflow_supertopic_enable|super_topic_tags_enable)|p_hot_channel_bubble_enable_d94|p_hot_channel_\w+|p_feed_hot_channel_\w+|p_discover_tab_lottie_a_enable|[^"]*(?:redpacket|red_packet)(?![^"]*(?:disable|fix))[^"]*)"\s*:\s*)(true|"true"|"True")/g;
+    const baseRe = /("(?:p_checkin_\w+|p_video_(?:checkin|box|reward|redpacket|task)_\w+|p_ug_box_\w+|p_sg_(?:new_home_\w+|newhome_\w+|page_new_home_\w+|home_\w+|top_super_group_\w+|v_supergroup_\w+|left_discover\w*|topleft_guide_\w+|side_pub_module_\w+|ugc_dot_view_\w+|ugc_animate_dot_\w+|entrance_lottie_\w+|pop_guide_\w+|checkin_\w+|one_checkin_\w+|lucky_bag_\w+|fans_packet_\w+|fans_envelope_\w+|comment_luck_bag_\w+)|p_supergroup_newbar_\w+|p_ug_navlottery_\w+|p_ad_\w+|wb_ad_\w+|p_search_card217_\w*|p_card_217_\w*|p_search_hot_widget_alert_\w*|p_hot_search_title_audio_bubble|p_video_hot_search_card_\w+|p_video_comment_hot_search_\w+|p_wbl_half_comment_float_\w+|p_wbl_sg_comment_redpacket_\w+|p_feed_(?:content_supertopic_enable|super_topic_forward_title_enable|vip_like_anim_enable)|p_msg_(?:noticeflow_supertopic_enable|super_topic_tags_enable)|p_hot_channel_bubble_enable_d94|p_hot_channel_\w+|p_feed_hot_channel_\w+|p_discover_tab_lottie_a_enable|p_task_(?:rp|time_box)_\w+|p_ug_(?:rp|signin)_\w+|p_search_gold_broadcast\w*|p_sg_(?:page_like_guide_\w+|pagestreamlikeguide_\w+)|p_feed_(?:push_taskrewards_like_enable|attitude_bar_show_reward_enable|content_show_reward_guide_enable)|[^"]*(?:[rR]ed[pP]ack(?:et)?|red_packet)(?![^"]*(?:disable|fix))[^"]*)"\s*:\s*)(true|"true"|"True")/g;
     let patched = rawBody
       .replace(baseRe, (_, pfx, val) => pfx + (val.charAt(0) === '"' ? '"false"' : "false"))
       .replace(/("p_sg_pagev2_c82_enable"\s*:\s*)"1"/g, '$1"0"');
@@ -62,7 +62,7 @@
       patched = patched.replace(aiRe, (_, pfx, val) => pfx + (val.charAt(0) === '"' ? '"false"' : "false"));
     }
     if (url.includes("/2/client/get_grayfeature")) {
-      patched = patched.replace(/("ab_version"\s*:\s*)(\d+)/, (_, pfx, num) => pfx + String(Number(num) + 6));
+      patched = patched.replace(/("ab_version"\s*:\s*)(\d+)/, (_, pfx, num) => pfx + String(Number(num) + 7));
     }
     return $done(patched === rawBody ? {} : { body: patched });
   }
@@ -117,6 +117,13 @@
     )
   ) {
     return $done({});
+  }
+
+  // 点赞接口零损耗快速放行：不含任务领金币/红包弹窗字段时 0ms 原样直通，绝不影响点赞落库与动效
+  if (url.includes("/2/like/set_like")) {
+    if (!/(?:"(?:task|task_info|external_task|t_token|ug_info|ug_task|redpacket|red_packet|hongbao|float_info|incentive_info)"|"金币"|"领现金")/i.test(rawBody)) {
+      return $done({});
+    }
   }
 
   let obj;
@@ -291,10 +298,14 @@
       if (obj.refresh_config) delete obj.refresh_config.groups_interval;
       obj.hot_group_update_time_interval = "525600";
       obj.sys_channel = 0;
+      if (obj.video_config && typeof obj.video_config === "object") {
+        obj.video_config.red_packet = { enable: "0" };
+      }
+      del(obj, ["checkin_popup", "video_redpacket", "task_popup"]);
       del(obj, ["hot_channel", "operate_channel", "force_channel"]);
-      if (typeof obj.abtest_version_number === "number") obj.abtest_version_number += 6;
-      if (typeof obj.abserver_version === "string" && obj.abserver_version && !obj.abserver_version.endsWith("_wp6")) {
-        obj.abserver_version = obj.abserver_version.replace(/_wp\d+$/, "") + "_wp6";
+      if (typeof obj.abtest_version_number === "number") obj.abtest_version_number += 7;
+      if (typeof obj.abserver_version === "string" && obj.abserver_version && !obj.abserver_version.endsWith("_wp7")) {
+        obj.abserver_version = obj.abserver_version.replace(/_wp\d+$/, "") + "_wp7";
       }
       if (args.default_follow) obj.feedlist_change_group = [];
       if (args.clean_ai) obj.ai_preload_config = {};
@@ -328,9 +339,23 @@
       return finish();
     }
 
-    if (url.includes("/2/checkin/show")) {
+    if (url.includes("/2/like/set_like")) {
+      del(obj, [
+        "task", "task_info", "external_task", "ug_info", "ug_task", "ug_red_paper",
+        "redpacket", "red_packet", "hongbao", "reward_info", "float_info",
+        "toast", "popup", "dialog", "alert", "incentive_info"
+      ]);
+      if (obj.status && typeof obj.status === "object") cleanMblog(obj.status);
+      return finish();
+    }
+
+    if (url.includes("/2/checkin/")) {
+      obj.status = 40000;
       obj.show = 0;
       obj.show_time = 0;
+      obj.msg = "";
+      obj.data = {};
+      del(obj, ["popup", "popup_new", "popup_202512", "button", "reward", "task"]);
       return finish();
     }
 
@@ -468,6 +493,10 @@
         if (obj.detailInfo.status) cleanMblog(obj.detailInfo.status);
         if (obj.detailInfo.extend) cleanDetailExtend(obj.detailInfo.extend);
       }
+      if (obj.loadedInfo && obj.loadedInfo.serviceMap && obj.loadedInfo.serviceMap.shareData) {
+        Object.assign(obj.loadedInfo.serviceMap.shareData, { rp_share_tip: "", rp_alert_scheme: "", rp_passcode: "" });
+      }
+      del(obj, ["popup", "popup_new", "popup_202512", "redpacket", "red_packet", "hongbao", "reward_info", "task", "task_info"]);
       return finish();
     }
 
@@ -780,6 +809,8 @@
     }
 
     if (url.includes("/2/video/detail_frame")) {
+      if (obj.loadedInfo) del(obj.loadedInfo, ["redPacketInfo", "task_info", "reward_info", "popup"]);
+      del(obj, ["redPacketInfo", "redpacket", "red_packet", "hongbao", "task", "task_info", "reward_info", "popup", "popup_new", "popup_202512", "float_info", "incentive_info"]);
       if (obj.pageTitle && obj.pageTitle.data && Array.isArray(obj.pageTitle.data.rightButtons)) {
         obj.pageTitle.data.rightButtons = obj.pageTitle.data.rightButtons.filter(
           (btn) => btn && btn.mold !== 10 && !String(btn.scheme || "").includes("videoHome")
@@ -797,7 +828,8 @@
       url.includes("/2/video/tiny_stream_video_list") ||
       url.includes("/2/statuses/video_mixtimeline")
     ) {
-      if (obj.loadedInfo) delete obj.loadedInfo.headers;
+      if (obj.loadedInfo) del(obj.loadedInfo, ["headers", "redPacketInfo", "task_info", "reward_info", "popup"]);
+      del(obj, ["redPacketInfo", "redpacket", "red_packet", "hongbao", "task", "task_info", "reward_info", "popup", "popup_new", "popup_202512", "float_info", "incentive_info"]);
       if (Array.isArray(obj.items)) obj.items = filterFeedArray(obj.items);
       if (Array.isArray(obj.statuses)) obj.statuses = filterFeedArray(obj.statuses);
       if (Array.isArray(obj.cards)) cleanCardlistAdOnly(obj);
