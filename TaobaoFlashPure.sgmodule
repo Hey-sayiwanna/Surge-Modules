@@ -1,26 +1,31 @@
 #!name=淘宝闪购去广告与界面精简
-#!desc=适配淘宝闪购 / 饿了么 (me.ele.ios.eleme 12.1+)：去除首页右下角营销悬浮物与天降红包浮层、去除底栏「天天红包」入口与领豆角标、去除首页「学生福利」大卡片与推荐流穿插红包横幅、去除「我的」页底部「你可能还喜欢」瀑布流（响应体积直降约 51%），同时保留开屏与测试/活动弹窗拦截并补充直连规则跳过 GEOIP 解析等待。
+#!desc=适配淘宝闪购 / 饿了么 (me.ele.ios.eleme 12.1+)：拦截 bootup.screen.data.get 与淘宝闪屏网关及开源规则全量开屏素材；封堵 ele.me / 淘宝网关 443 端口非 HTTPS 私有连接以接管购物车并去除底部「我常买」与推荐流；去除首页悬浮物、首页「学生福利」大卡片与穿插红包横幅、底栏「天天红包」动效角标，以及「我的」页「我的钱包」与「你可能还喜欢」瀑布流。
 #!author=Hey-sayiwanna
 #!category=Surge去广告
 #!date=2026-12-05
-#!version=2
-#!arguments=去开屏与弹窗:1,去首页悬浮物:1,去底栏天天红包:1,去首页学生福利与横幅:1,去我的页推荐:1,关闭HTTP3预建:1,脚本引擎:jsc
-#!arguments-desc=1. 去开屏与弹窗：1=屏蔽开屏广告、全站测试弹窗与活动弹窗配置（默认），0=保留\n2. 去首页悬浮物：1=移除首页右下角营销悬浮窗（如 9.9 起/急送券悬浮挂件）及天降红包触发浮层（默认），0=保留\n3. 去底栏天天红包：1=清空底栏第 2 栏「天天红包」动态活动配置与领豆角标（默认），0=保留\n4. 去首页学生福利与横幅：1=移除首页金刚区下方的「学生福利」运营大卡片及店铺流穿插红包横幅（默认），0=保留\n5. 去我的页推荐：1=移除「我的」页底部「你可能还喜欢」商家瀑布流（默认），0=保留\n6. 关闭HTTP3预建：1=剔除客户端 eleme_iOS_H3 预建配置配合规则降级标准 HTTPS（默认），0=保留\n7. 脚本引擎：jsc=极速低内存（默认推荐），webview=兼容备用
+#!version=3
+#!arguments=去开屏与弹窗:1,去首页悬浮物:1,去底栏天天红包:1,去首页学生福利与横幅:1,去我的钱包:1,去我的页推荐:1,去购物车我常买:1,关闭HTTP3预建:1,脚本引擎:jsc
+#!arguments-desc=1. 去开屏与弹窗：1=屏蔽 bootup 开屏广告、预加载缓存、测试弹窗与活动浮层（默认），0=保留\n2. 去首页悬浮物：1=移除首页右下角营销悬浮窗（如 9.9 起/急送券挂件）及天降红包浮层（默认），0=保留\n3. 去底栏天天红包：1=清空底栏第 2 栏「天天红包」动态换皮动效、领豆角标与远程 tabbar 配置（默认），0=保留\n4. 去首页学生福利与横幅：1=移除首页金刚区下方「学生福利」运营大卡片及店铺流穿插红包横幅（默认），0=保留\n5. 去我的钱包：1=移除「我的」页中部「我的钱包（借钱/礼品卡/外卖红包/零钱）」整栏卡片（默认），0=保留\n6. 去我的页推荐：1=移除「我的」页底部「你可能还喜欢」商家瀑布流（默认），0=保留\n7. 去购物车我常买：1=移除「购物车」页下方「我常买（附近常购门店）」与底部商品推荐流，不影响正常加购结算（默认），0=保留\n8. 关闭HTTP3预建：1=剔除客户端 eleme_iOS_H3 预建配置配合规则降级标准 HTTPS（默认），0=保留\n9. 脚本引擎：jsc=极速低内存（默认推荐），webview=兼容备用
 
 [Rule]
-# 1. 阻断 QUIC (HTTP/3) 与核心外卖网关 443 端口非 HTTPS 私有连接，使首页/底栏/我的页核心 MTOP 接口稳定走标准 HTTPS
+# 1. 阻断 QUIC (HTTP/3) 与全系 ele.me / 淘宝闪屏网关 443 端口非 HTTPS 私有长连接（ACCS/TNET），使开屏、首页、购物车 (alsc-buy2.ele.me) 与我的页稳定走标准 HTTPS
 AND,((DOMAIN-SUFFIX,ele.me,extended-matching),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN-SUFFIX,elemecdn.com,extended-matching),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN-SUFFIX,taobao.com,extended-matching),(PROTOCOL,QUIC)),REJECT
 AND,((DOMAIN-SUFFIX,alicdn.com,extended-matching),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN,waimai-guide.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
-AND,((DOMAIN,mtop.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
-AND,((DOMAIN,rsc-api.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
-AND,((DOMAIN,shopping.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN-SUFFIX,ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN,guide-acs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN,acs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
 
-# 2. 阿里系 AMDC 私有调度与淘宝闪购后台广告/监控埋点秒断（严禁拦截 cube.elemecdn.com 普通商品缩略图）
+# 2. 阿里系 AMDC / HTTPDNS 私有调度与开屏/联盟/监控埋点秒断（严禁拦截 cube.elemecdn.com 普通商品缩略图）
 DOMAIN,amdc.m.ele.me,REJECT-NO-DROP,extended-matching,pre-matching
 DOMAIN,amdc.m.taobao.com,REJECT-NO-DROP,extended-matching,pre-matching
+DOMAIN,amdc.alibabachengdun.com,REJECT-NO-DROP,extended-matching,pre-matching
+DOMAIN,httpdns.alicdn.com,REJECT-NO-DROP,extended-matching,pre-matching
+DOMAIN,ossgw.alicdn.com,REJECT-NO-DROP,pre-matching
+DOMAIN,ems.youku.com,REJECT-NO-DROP,pre-matching
+DOMAIN,hudong.alicdn.com,REJECT-NO-DROP,pre-matching
+DOMAIN,tunion-api.m.taobao.com,REJECT-NO-DROP,pre-matching
 DOMAIN-SUFFIX,app-monitor.ele.me,REJECT-NO-DROP,pre-matching
 DOMAIN-SUFFIX,client-api.ele.me,REJECT-NO-DROP,pre-matching
 DOMAIN-SUFFIX,grand.ele.me,REJECT-NO-DROP,pre-matching
@@ -31,31 +36,37 @@ DOMAIN-SUFFIX,ut.ele.me,REJECT-NO-DROP,pre-matching
 DOMAIN,wgo.mmstat.com,REJECT-NO-DROP,pre-matching
 DOMAIN,adashx.m.taobao.com,REJECT-NO-DROP,pre-matching
 DOMAIN,h-adashx.ut.taobao.com,REJECT-NO-DROP,pre-matching
+DOMAIN,adashbc.ut.taobao.com,REJECT-NO-DROP,pre-matching
+DOMAIN,adashxgc.ut.taobao.com,REJECT-NO-DROP,pre-matching
+DOMAIN,m-adash.m.taobao.com,REJECT-NO-DROP,pre-matching
 
-# 3. 业务域名显式直连，跳过规则列表末尾 GEOIP CN 的同步 DNS 解析锁
+# 3. 业务与图片域名显式直连，跳过规则列表末尾 GEOIP CN 的同步 DNS 解析锁
 DOMAIN-SUFFIX,ele.me,DIRECT
 DOMAIN-SUFFIX,elemecdn.com,DIRECT
+DOMAIN-SUFFIX,taobao.com,DIRECT
+DOMAIN-SUFFIX,alicdn.com,DIRECT
 
 [Header Rewrite]
 ^https?:\/\/alsc-config\.ele\.me\/api\/config\/app\/route header-del if-none-match
 ^https?:\/\/alsc-config\.ele\.me\/api\/config\/app\/route header-del If-None-Match
 
 [URL Rewrite]
-# 仅拦截竖屏全屏尺寸开屏图与开屏视频（严格限定宽高比，绝不触碰 w_174/w_318 等店铺与菜品方图）
-^https?:\/\/fuss10\.elemecdn\.com\/.+\/w\/(?:640|750|1080|1125|1170|1179|1206|1290)\/h\/\d{4} - reject
-^https?:\/\/cube\.elemecdn\.com\/[\w\/]+\.jpeg\?x-oss-process=image\/resize,m_fill,w_(?:1\d{3}|6\d{2}|750),h_(?:1[2-9]\d{2}|2\d{3}|8\d{2})\/format,webp\/ - reject
+# 仅拦截开屏配置路由、竖屏全屏尺寸开屏图与开屏视频（严格限定全屏宽高，绝不触碰 w_174/w_318 等店铺与菜品方图）
+^https?:\/\/elemecdn\.com\/.+\/sitemap - reject
+^https?:\/\/fuss10\.elemecdn\.com\/.+\/w\/(?:640|750|1080|1125|1170|1179|1206|1290)\/h\/\d{3,4} - reject
+^https?:\/\/(?:nr-op|cube)\.elemecdn\.com\/[\w\/-]+\.(?:jpeg|jpg|png)\?x-oss-process=image\/resize,m_fill,w_(?:1\d{3}|6\d{2}|750),h_(?:1[2-9]\d{2}|2\d{3}|8\d{2})(?:\/|\/format,webp\/|$) - reject
 ^https?:\/\/cube\.elemecdn\.com\/\w\/\w{2}\/\w+mp4\.mp4\? - reject
 
 [Map Local]
-# 开屏 MP4、阿里 Poplayer 弹层与 O2O / 闪购广告网关本地 0ms 秒空
+# 开屏 MP4、阿里 Poplayer 弹层与 O2O / 淘宝闪屏广告网关本地 0ms 秒空
 ^https?:\/\/fuss10\.elemecdn\.com\/.+?\.mp4(?:\?|$) data-type=tiny-gif status-code=200
 ^https?:\/\/poplayer\.template\.alibaba\.com\/\w+\.json(?:\?|$) data-type=text data="{}" status-code=200 header="Content-Type:application/json"
-^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.(?:o2o\.ad\.gateway\.get|alibaba\.advertisementservice\.getadv|etao\.noah\.query\/.*tao_splash) data-type=text data="{\"data\":{},\"ret\":[\"SUCCESS::调用成功\"]}" status-code=200 header="Content-Type:application/json"
+^https?:\/\/(?:acs|guide-acs)\.m\.taobao\.com\/gw\/mtop\.(?:o2o\.ad\.gateway\.get|alibaba\.advertisementservice\.getadv|etao\.noah\.query\/.*tao_splash|fliggy\.crm\.screen\.(?:allresource|predict)|alimama\.etao\.config\.query\/.+?etao_advertise|film\.mtopadvertiseapi\.queryadvertise) data-type=text data="{\"data\":{},\"ret\":[\"SUCCESS::调用成功\"]}" status-code=200 header="Content-Type:application/json"
 ^https?:\/\/(?:shopping|waimai-guide|mtop)\.ele\.me\/gw\/mtop\.o2o\.ad\.exposure\.get\/ data-type=text data="{\"data\":{},\"ret\":[\"SUCCESS::调用成功\"]}" status-code=200 header="Content-Type:application/json"
 
 [Script]
-# 接管全局路由配置、首页 homepagev1/v2（去悬浮窗/学生福利大卡/店铺流广告横幅）、底栏 bottomtab（去天天红包）、我的页 queryminecenter（去你可能还喜欢）与浮层触发接口
-TaobaoFlashPure-Core = type=http-response,pattern=^https?:\/\/(?:alsc-config\.ele\.me\/api\/config\/app\/route|(?:waimai-guide|mtop|shopping)\.ele\.me\/gw\/mtop\.(?:alsc\.(?:eleme\.(?:homepagev1|collection\.homepagev2|bottomtab|trigger\.opportunity\.query|miniapp\.popup)|personal\.queryminecenter)|eleme\.bulletin|o2o\.ad)|guide-acs\.m\.taobao\.com\/gw\/mtop\.taobao\.wireless\.home\.splash)(?:\?|$|\/|.+)$,requires-body=1,max-size=2097152,timeout=8,engine={{{脚本引擎}}},argument="去开屏与弹窗={{{去开屏与弹窗}}}&去首页悬浮物={{{去首页悬浮物}}}&去底栏天天红包={{{去底栏天天红包}}}&去首页学生福利与横幅={{{去首页学生福利与横幅}}}&去我的页推荐={{{去我的页推荐}}}&关闭HTTP3预建={{{关闭HTTP3预建}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlashPure.v2.js,script-update-interval=86400
+# 接管全局路由配置、bootup 开屏数据、首页 homepagev1/v2、底栏 bottomtab、我的页 queryminecenter（去我的钱包/你可能还喜欢）、购物车 query.bag/cart.feeds/abtest（去我常买）与浮层触发接口
+TaobaoFlashPure-Core = type=http-response,pattern=^https?:\/\/(?:alsc-config\.ele\.me\/api\/config\/app\/route|(?:waimai-guide|mtop|shopping|alsc-buy2|trade)\.ele\.me\/gw\/mtop\.(?:alsc\.(?:eleme\.(?:bootup\.screen\.data\.get|homepagev1|collection\.homepagev2|bottomtab|cart\.feeds|trigger\.opportunity\.query|miniapp\.popup)|personal\.queryminecenter|waimai\.victoria\.abtest\.app\.query|trade\.query\.bag)|trade\.query\.bag|eleme\.bulletin|o2o\.ad)|(?:guide-acs|acs)\.m\.taobao\.com\/gw\/mtop\.taobao\.(?:wireless\.home\.splash|cloudvideo\.video\.query))(?:\?|$|\/|.+)$,requires-body=1,max-size=2097152,timeout=8,engine={{{脚本引擎}}},argument="去开屏与弹窗={{{去开屏与弹窗}}}&去首页悬浮物={{{去首页悬浮物}}}&去底栏天天红包={{{去底栏天天红包}}}&去首页学生福利与横幅={{{去首页学生福利与横幅}}}&去我的钱包={{{去我的钱包}}}&去我的页推荐={{{去我的页推荐}}}&去购物车我常买={{{去购物车我常买}}}&关闭HTTP3预建={{{关闭HTTP3预建}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlashPure.v3.js,script-update-interval=86400
 
 [MITM]
-hostname = %APPEND% waimai-guide.ele.me, mtop.ele.me, shopping.ele.me, rsc-api.ele.me, alsc-config.ele.me, cube.elemecdn.com, fuss10.elemecdn.com, nr-op.elemecdn.com, acs.m.taobao.com, guide-acs.m.taobao.com, poplayer.template.alibaba.com
+hostname = %APPEND% waimai-guide.ele.me, mtop.ele.me, shopping.ele.me, alsc-buy2.ele.me, trade.ele.me, rsc-api.ele.me, alsc-config.ele.me, cube.elemecdn.com, fuss10.elemecdn.com, nr-op.elemecdn.com, elemecdn.com, acs.m.taobao.com, guide-acs.m.taobao.com, poplayer.template.alibaba.com
