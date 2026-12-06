@@ -66,7 +66,7 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.sgmod
 
 ### 2026-12-04
 
-- **微博 v15**：轻享版解锁「极简模式」，推荐频道自动刷新推迟到 60 年，拦截点赞后的领金币任务。
+- **微博 v15**：轻享版可用极简模式调整相关设置，微博拦截点赞后的领金币任务。
 
 ### 2026-12-03
 
@@ -100,7 +100,7 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.sgmod
 ```text
 ```
 
-## 五、免责声明
+## 五、注意事项
 
 - 本仓库所有模块与脚本仅供个人学习、研究与交流 Surge 使用，**禁止用于任何商业用途**。
 
