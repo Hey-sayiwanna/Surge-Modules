@@ -1,4 +1,7 @@
-// EconomistPure.v22.js — 经济学人 (The Economist) v24 (Hey-sayiwanna)
+// EconomistPure.v24.js — 经济学人 (The Economist) v26 (Hey-sayiwanna)
+// v26：拿到真实 Games 话题页后，按它的结构把 ADBlockSetting 话题页直接写进脚本（introduction 是空数组、identity 为 null 等），
+//      不用再先打开一次 Games 存缓存；去掉 v24 的现拉 / 缓存机制和相关请求头改写
+// v25：话题页只留能点开设置面板的那张文章卡片（上面那张游戏卡片点不开，去掉）；现拉真实话题页时保留 App 原来的 accept 请求头
 // v24：ADBlockSetting 话题页仍报 ITO-INT（App 反复重拉 FindTagTopic，说明手写的话题页它不认）。改为照抄真实话题页：
 //      点开时先用同一请求（只把话题 id 换成一个真实话题）向官方拉一份真实话题页和文章列表，只改标题、id 和卡片内容；
 //      拉不到就用最近一次看过的真实话题页缓存；首页「Games」里的真实游戏卡片也缓存下来照抄成「打开设置」卡片
@@ -421,126 +424,79 @@
       args.hide_games
     ].join(",");
 
-  // ==================== A0-0. 真实话题页模板：缓存与照抄 ====================
-  const REAL_TOPIC_KEY = "EconomistPure_RealTopicId";
-  const TPL_KEYS = { topic: "EconomistPure_TopicTpl_v1", articles: "EconomistPure_TopicArtTpl_v1", game: "EconomistPure_GameTpl_v1" };
+  // ==================== A0-1. 菜单入口点开后的话题页（FindTagTopic / FindTagArticles 本地应答） ====================
+  // 结构照抄真实 Games 话题页（2026-12-06 抓包）：一组 StandardCollection，里面一张 /interactive/ 文章卡片，App 用内置网页打开
   const AB_RUBRIC = "Choose the bottom bar, Today tabs and Weekly sections";
-  const AB_INTRO = "Tap the card below to open ADBlockSetting.";
-  const clone = (o) => JSON.parse(JSON.stringify(o));
-  const isArticleItem = (it) => !!it && it.__typename === "CollectionArticleItem" && it.article && typeof it.article === "object";
-  function topicTplOk(op, j) {
-    const ft = j && j.data && j.data.findTag;
-    if (!ft || typeof ft !== "object") return false;
-    if (op === "topic") return !!(ft.richTopic && Array.isArray(ft.richTopic.components) && ft.richTopic.components.some((c) => c && Array.isArray(c.items) && c.items.some(isArticleItem)));
-    return !!(ft.articles && Array.isArray(ft.articles.edges) && ft.articles.edges.some((e) => e && e.node && typeof e.node === "object"));
+  function adBlockArticle() {
+    return {
+      __typename: "Article",
+      id: "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e79",
+      tegId: "e5a1b10c5e774a1d9b0c0ad6b10c5e79",
+      url: "/interactive/adblock-setting",
+      rubric: AB_RUBRIC,
+      headline: "ADBlockSetting",
+      flyTitle: "Settings",
+      brand: "ECONOMIST",
+      byline: null,
+      dateFirstPublished: "2026-12-06T00:00:00.000Z",
+      dateline: null,
+      dateModified: "2026-12-06T00:00:00.000Z",
+      datePublished: "2026-12-06T00:00:00.000Z",
+      dateRevised: null,
+      estimatedReadTime: null,
+      wordCount: null,
+      printHeadline: null,
+      contentIdentity: { __typename: "ContentIdentity", articleType: "OTHER", forceAppWebView: true, leadMediaType: "NONE" },
+      section: { __typename: "Section", tegId: "e5a1b10c5e774a1d9b0c0ad6b10c5e7a", name: "Settings" },
+      teaserImage: { __typename: "ImageComponent", type: "IMAGE", altText: null, height: 1080, imageType: "TEASER", source: null, url: "https://www.economist.com/content-assets/images/20260624_drp081.png", width: 1080 },
+      leadComponent: null,
+      narration: null,
+      podcast: null
+    };
   }
-  // 只留够照抄的最小一份：话题页留一个带文章卡片的分组、一张卡片；文章列表留一条
-  function trimTopicTpl(op, j) {
-    const t = clone(j);
-    const ft = t.data.findTag;
-    if (op === "topic") {
-      const comp = ft.richTopic.components.find((c) => c && Array.isArray(c.items) && c.items.some(isArticleItem));
-      const c2 = clone(comp);
-      c2.items = [comp.items.find(isArticleItem)];
-      ft.richTopic.components = [c2];
-    } else {
-      ft.articles.edges = [ft.articles.edges.find((e) => e && e.node)];
-    }
-    return t;
-  }
-  function saveTopicTpl(op, j) {
-    try { if (topicTplOk(op, j)) psWrite(JSON.stringify(trimTopicTpl(op, j)), TPL_KEYS[op]); } catch (_) {}
-  }
-  function readTopicTpl(op) {
-    try { const raw = psRead(TPL_KEYS[op]); if (!raw) return null; const j = JSON.parse(raw); return topicTplOk(op, j) ? j : null; } catch (_) { return null; }
-  }
-  function mutateAdArticle(a) {
-    a.id = "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e79";
-    if ("tegId" in a) a.tegId = "e5a1b10c5e774a1d9b0c0ad6b10c5e79";
-    a.url = "/interactive/adblock-setting";
-    if ("headline" in a) a.headline = "ADBlockSetting";
-    if ("rubric" in a) a.rubric = AB_RUBRIC;
-    if ("flyTitle" in a) a.flyTitle = "Settings";
-    if ("printHeadline" in a) a.printHeadline = null;
-    if ("byline" in a) a.byline = null;
-    if (a.contentIdentity && typeof a.contentIdentity === "object") a.contentIdentity.forceAppWebView = true;
-    if ("narration" in a) a.narration = null;
-    if ("podcast" in a) a.podcast = null;
-    return a;
-  }
-  function mutateOverrides(ov) {
-    if (!ov || typeof ov !== "object") return ov;
-    if ("headline" in ov) ov.headline = "ADBlockSetting";
-    if ("rubric" in ov) ov.rubric = AB_RUBRIC;
-    if ("flyTitle" in ov) ov.flyTitle = "Settings";
-    return ov;
-  }
-  function buildFromTopicTpl(op, tpl) {
-    try {
-      const j = clone(tpl);
-      const ft = j.data.findTag;
-      ft.id = ADBLOCK_ENTRY_ID;
-      if ("slug" in ft) ft.slug = "adblock-setting";
-      if ("name" in ft) ft.name = "ADBlockSetting";
-      if ("description" in ft) ft.description = AB_RUBRIC;
-      if ("url" in ft) ft.url = "/topics/adblock-setting";
-      if (op === "articles") {
-        const e0 = clone(ft.articles.edges.find((e) => e && e.node));
-        mutateAdArticle(e0.node);
-        if ("cursor" in e0) e0.cursor = typeof e0.cursor === "string" ? "1" : e0.cursor;
-        ft.articles.edges = [e0];
-        const pi = ft.articles.pageInfo;
-        if (pi && typeof pi === "object") { if ("hasNextPage" in pi) pi.hasNextPage = false; if ("hasPreviousPage" in pi) pi.hasPreviousPage = false; }
-        return j;
-      }
-      const rt = ft.richTopic;
-      rt.id = ADBLOCK_ENTRY_ID;
-      if (rt.seo && typeof rt.seo === "object") { if ("title" in rt.seo) rt.seo.title = "ADBlockSetting"; if ("description" in rt.seo) rt.seo.description = AB_RUBRIC; }
-      if (rt.introduction && typeof rt.introduction === "object") {
-        const intro = rt.introduction;
-        if ("text" in intro) intro.text = AB_INTRO;
-        if (Array.isArray(intro.textJson)) intro.textJson = [{ type: "text", value: AB_INTRO }];
-        else if (typeof intro.textJson === "string") intro.textJson = JSON.stringify([{ type: "text", value: AB_INTRO }]);
-        if (Array.isArray(intro.annotations)) intro.annotations = [];
-      }
-      if ("teaserPrefix" in rt && typeof rt.teaserPrefix === "string") rt.teaserPrefix = "";
-      const comp = rt.components.find((c) => c && Array.isArray(c.items) && c.items.some(isArticleItem));
-      const c2 = clone(comp);
-      c2.id = "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e7b";
-      if ("headline" in c2) c2.headline = "ADBlockSetting";
-      if (c2.cta && typeof c2.cta === "object") { if (typeof c2.cta.link === "string") c2.cta.link = ""; if (typeof c2.cta.text === "string") c2.cta.text = ""; }
-      const items = [];
-      // 卡片一：照抄首页 Games 里的真实游戏卡片，点开用内置网页打开 embedUrl = 设置面板
-      try {
-        const gRaw = psRead(TPL_KEYS.game);
-        const g = gRaw ? JSON.parse(gRaw) : null;
-        if (g && g.__typename === "CollectionGameItem" && g.game && typeof g.game === "object") {
-          const gi = clone(g);
-          const gm = gi.game;
-          if ("embedUrl" in gm) gm.embedUrl = ADBLOCK_PANEL_URL;
-          if ("embedLevelUrl" in gm) gm.embedLevelUrl = ADBLOCK_PANEL_URL;
-          if ("headline" in gm) gm.headline = "ADBlockSetting";
-          if ("rubric" in gm) gm.rubric = AB_RUBRIC;
-          if ("flyTitle" in gm) gm.flyTitle = "Settings";
-          if ("id" in gm) gm.id = "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e78";
-          if ("url" in gm) gm.url = "/interactive/adblock-setting";
-          mutateOverrides(gi.overrides);
-          items.push(gi);
+  function buildAdBlockTopicPage() {
+    return {
+      data: {
+        findTag: {
+          __typename: "Tag",
+          id: ADBLOCK_ENTRY_ID,
+          slug: "adblock-setting",
+          name: "ADBlockSetting",
+          description: AB_RUBRIC,
+          url: "/topics/adblock-setting",
+          richTopic: {
+            __typename: "RichTopic",
+            id: "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e7c",
+            sourceId: "0",
+            seo: { __typename: "Seo", description: AB_RUBRIC, title: "ADBlockSetting" },
+            brand: "ECONOMIST",
+            identity: null,
+            reverseChron: false,
+            components: [
+              {
+                __typename: "StandardCollection",
+                id: "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e7b",
+                headline: "ADBlockSetting",
+                type: "STANDARD_COLLECTION",
+                cta: { __typename: "Cta", link: "", text: "" },
+                items: [
+                  {
+                    __typename: "CollectionArticleItem",
+                    type: "ARTICLE_ITEM",
+                    article: adBlockArticle(),
+                    overrides: { __typename: "Overrides", flyTitle: "Settings", headline: "ADBlockSetting", rubric: AB_RUBRIC, teaserImage: null }
+                  }
+                ]
+              }
+            ],
+            introduction: [],
+            teaserPrefix: "SHOW_SECTION_NAME"
+          }
         }
-      } catch (_) {}
-      // 卡片二：照抄这份话题页里的真实文章卡片
-      const ai = clone(comp.items.find(isArticleItem));
-      mutateAdArticle(ai.article);
-      mutateOverrides(ai.overrides);
-      items.push(ai);
-      c2.items = items;
-      rt.components = [c2];
-      return j;
-    } catch (_) {
-      return null;
-    }
+      }
+    };
   }
-  function handmadeTopicArticles() {
+  function buildAdBlockTopicArticles() {
     return {
       data: {
         findTag: {
@@ -551,110 +507,8 @@
           description: AB_RUBRIC,
           articles: {
             __typename: "ArticleConnection",
-            edges: [{ __typename: "ArticleEdge", cursor: "1", node: buildAdBlockTopicPage(true) }],
+            edges: [{ __typename: "ArticleEdge", cursor: "1", node: adBlockArticle() }],
             pageInfo: { __typename: "PageInfo", hasNextPage: false, hasPreviousPage: false, endCursor: "1" }
-          }
-        }
-      }
-    };
-  }
-
-  // ==================== A0-1. 菜单入口点开后的话题页（FindTagTopic 本地应答） ====================
-  function buildAdBlockTopicPage(onlyArticle) {
-    const now = new Date().toISOString();
-    const img = {
-      __typename: "ImageComponent",
-      altText: "ADBlockSetting",
-      height: 1080,
-      imageType: "ILLUSTRATION",
-      source: null,
-      url: "https://www.economist.com/content-assets/images/20260624_drp081.png",
-      width: 1080
-    };
-    const rubric = "Choose the bottom bar, Today tabs and Weekly sections";
-    // 卡片一：游戏卡片格式（话题页点游戏卡片直接用内置网页打开 embedUrl）
-    const gameItem = {
-      __typename: "CollectionGameItem",
-      type: "GAME_ITEM",
-      game: {
-        __typename: "PlayGame",
-        dateFirstPublished: now,
-        gameType: "INBOXES",
-        embedUrl: ADBLOCK_PANEL_URL,
-        embedLevelUrl: ADBLOCK_PANEL_URL,
-        flyTitle: "Settings",
-        headline: "ADBlockSetting",
-        id: "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e78",
-        provider: "PUZZLR",
-        rubric,
-        sourceId: "0",
-        teaserImage: img,
-        url: "/interactive/adblock-setting"
-      },
-      overrides: { __typename: "Overrides", flyTitle: "Settings", headline: "ADBlockSetting", rubric, teaserImage: img }
-    };
-    // 卡片二（备用）：/interactive/ 文章卡片格式，App 用内置网页打开
-    const articleItem = {
-      __typename: "CollectionArticleItem",
-      type: "ARTICLE_ITEM",
-      article: adBlockArticleTeaser()
-    };
-    if (onlyArticle) return articleItem.article;
-    function adBlockArticleTeaser() { return {
-        __typename: "Article",
-        id: "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e79",
-        tegId: "e5a1b10c5e774a1d9b0c0ad6b10c5e79",
-        url: "/interactive/adblock-setting",
-        rubric,
-        headline: "ADBlockSetting",
-        flyTitle: "Settings",
-        brand: "ECONOMIST",
-        byline: null,
-        dateFirstPublished: now,
-        dateline: null,
-        dateModified: now,
-        datePublished: now,
-        dateRevised: null,
-        estimatedReadTime: 1,
-        wordCount: 1,
-        printHeadline: null,
-        contentIdentity: { __typename: "ContentIdentity", articleType: "OTHER", forceAppWebView: true, leadMediaType: "NONE" },
-        section: { __typename: "Section", tegId: "e5a1b10c5e774a1d9b0c0ad6b10c5e7a", name: "Settings" },
-        teaserImage: null,
-        leadComponent: Object.assign({ type: "IMAGE" }, img),
-        narration: null,
-        podcast: null
-      };
-    }
-    return {
-      data: {
-        findTag: {
-          __typename: "Tag",
-          id: ADBLOCK_ENTRY_ID,
-          slug: "adblock-setting",
-          name: "ADBlockSetting",
-          description: rubric,
-          url: "/topics/adblock-setting",
-          richTopic: {
-            __typename: "RichTopic",
-            id: ADBLOCK_ENTRY_ID,
-            sourceId: "0",
-            seo: { __typename: "Seo", description: rubric, title: "ADBlockSetting" },
-            brand: "ECONOMIST",
-            identity: { __typename: "ImageComponent", url: img.url, height: img.height, width: img.width },
-            reverseChron: false,
-            components: [
-              {
-                __typename: "StandardCollection",
-                id: "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e7b",
-                headline: "ADBlockSetting",
-                type: "STANDARD_COLLECTION",
-                cta: { __typename: "Cta", link: "", text: "" },
-                items: [gameItem, articleItem]
-              }
-            ],
-            introduction: { __typename: "AnnotatedText", text: "Tap the card below to open ADBlockSetting.", textJson: [], annotations: [] },
-            teaserPrefix: ""
           }
         }
       }
@@ -1585,57 +1439,16 @@ const BOOT=${bootPayload};
       return $done({});
     }
 
-    // A1b. 菜单 ADBlockSetting（TOPIC）点开后的话题页 / 文章列表：照抄真实话题页（先现拉，再缓存，最后手写兜底）
-    const isOurTopicReq = (url.includes(ADBLOCK_ENTRY_ID) || /adblock-setting/i.test(url));
+    // A1b. 菜单 ADBlockSetting（TOPIC）点开后的话题页 / 文章列表：本地应答，不连服务器
     const topicOp = /operationName=FindTagTopic/.test(url) ? "topic" : /operationName=FindTagArticles/.test(url) ? "articles" : "";
-    if (topicOp && isOurTopicReq) {
-      const replyJson = (o) => $done({
+    if (topicOp && (url.includes(ADBLOCK_ENTRY_ID) || /adblock-setting/i.test(url))) {
+      return $done({
         response: {
           status: 200,
           headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
-          body: JSON.stringify(o)
+          body: JSON.stringify(topicOp === "topic" ? buildAdBlockTopicPage() : buildAdBlockTopicArticles())
         }
       });
-      const fallback = () => {
-        const cached = readTopicTpl(topicOp);
-        const built = cached ? buildFromTopicTpl(topicOp, cached) : null;
-        if (built) return replyJson(built);
-        return replyJson(topicOp === "topic" ? buildAdBlockTopicPage() : handmadeTopicArticles());
-      };
-      const realId = psRead(REAL_TOPIC_KEY) || "ebe20542-9bd0-4c20-8c2c-bb668edbad64";
-      if (typeof $httpClient === "undefined" || !url.includes(ADBLOCK_ENTRY_ID)) return fallback();
-      const realUrl = url.split(ADBLOCK_ENTRY_ID).join(realId);
-      const hdr = {};
-      const srcH = ($request && $request.headers) || {};
-      for (const k of Object.keys(srcH)) {
-        if (/^:|^(?:if-none-match|if-modified-since|content-length|accept-encoding|accept|host)$/i.test(k)) continue;
-        hdr[k] = srcH[k];
-      }
-      hdr["accept"] = "application/json";
-      let doneOnce = false;
-      const finish = (fn) => { if (!doneOnce) { doneOnce = true; fn(); } };
-      const guard = typeof setTimeout === "function" ? setTimeout(() => finish(fallback), 3500) : null;
-      try {
-        $httpClient.get({ url: realUrl, headers: hdr, timeout: 3 }, (err, resp, data) => {
-          if (guard && typeof clearTimeout === "function") clearTimeout(guard);
-          finish(() => {
-            let tpl = null;
-            try {
-              const st = resp && (resp.status || resp.statusCode);
-              if (!err && st === 200 && data) {
-                const j = JSON.parse(typeof data === "string" ? data : String(data));
-                if (topicTplOk(topicOp, j)) { tpl = j; saveTopicTpl(topicOp, j); }
-              }
-            } catch (_) { tpl = null; }
-            const built = tpl ? buildFromTopicTpl(topicOp, tpl) : null;
-            return built ? replyJson(built) : fallback();
-          });
-        });
-      } catch (_) {
-        if (guard && typeof clearTimeout === "function") clearTimeout(guard);
-        finish(fallback);
-      }
-      return;
     }
 
     // A2. 右上角 Insider：默认放行真实节目单请求；仅当手动设隐藏右上角Insider=1 时本地秒空
@@ -2077,27 +1890,6 @@ const BOOT=${bootPayload};
     const isHomepage = url.includes("operationName=FindHomepage") || rawBody.includes('"findHomepage"');
     const isMasthead = url.includes("operationName=FindMasthead") || rawBody.includes('"findMasthead"');
     const isEdition = url.includes("operationName=FindEdition") || rawBody.includes('"findEdition"');
-    // v24：顺手缓存真实话题页 / 文章列表（ADBlockSetting 话题页照抄用），不改它们
-    if (!url.includes(ADBLOCK_ENTRY_ID) && (/operationName=FindTagTopic/.test(url) || /operationName=FindTagArticles/.test(url))) {
-      try {
-        const op = /operationName=FindTagTopic/.test(url) ? "topic" : "articles";
-        if (rawBody.includes('"findTag"')) saveTopicTpl(op, JSON.parse(rawBody));
-      } catch (_) {}
-    }
-    // v24：缓存首页里第一张真实游戏卡片
-    if (isHomepage && rawBody.includes('"CollectionGameItem"')) {
-      try {
-        const hp = JSON.parse(rawBody);
-        let found = null;
-        const walk = (o, d) => {
-          if (found || !o || typeof o !== "object" || d > 12) return;
-          if (o.__typename === "CollectionGameItem" && o.game && o.game.embedUrl) { found = o; return; }
-          for (const k of Object.keys(o)) walk(o[k], d + 1);
-        };
-        walk(hp, 0);
-        if (found) psWrite(JSON.stringify(found), TPL_KEYS.game);
-      } catch (_) {}
-    }
     if (!hasAds && !isHomepage && !isMasthead && !isEdition) {
       return $done({});
     }
@@ -2255,9 +2047,6 @@ const BOOT=${bootPayload};
         const host = cleanedSections.find((sec) => Array.isArray(sec.items) && sec.items.some((it) => it && it.url && it.url.id && it.url.type && it.url.type !== "UNKNOWN"));
         if (host) {
           host.items = [adBlockItem, ...host.items.filter((it) => !(it && (it.text === "ADBlockSetting" || /adblock-setting/i.test(String((it.url && it.url.canonicalUrl) || "")))))];
-          // v24：记下同组第一个真实话题的 id，ADBlockSetting 话题页现拉真实模板时用
-          const realTopic = host.items.find((it) => it && it.url && it.url.type === "TOPIC" && it.url.id && it.url.id !== ADBLOCK_ENTRY_ID);
-          if (realTopic && psRead(REAL_TOPIC_KEY) !== realTopic.url.id) psWrite(realTopic.url.id, REAL_TOPIC_KEY);
         } else {
           cleanedSections.unshift({ __typename: "NavSection", title: "Settings", items: [adBlockItem] });
         }
