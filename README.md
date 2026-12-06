@@ -92,7 +92,7 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.sgmod
 
 - **腾讯视频 v0.1.0**：项目初始化：基于抓包对比，初步尝试拦截腾讯视频开屏广告。
 
-## $\color{#d0d7de}{\text{四、仓库其他模块链接，去广告与拓展功能，不做详细说明}}$
+## $\color{#d0d7de}{\text{四、仓库模块，省略}}$
 
 $\color{#d0d7de}{\text{三联中读模块订阅链接：}}$
 
