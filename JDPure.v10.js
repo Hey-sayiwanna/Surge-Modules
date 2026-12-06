@@ -1,4 +1,9 @@
-// JDPure.v8.js — 京东 16.2+ 界面精简与无损去广告脚本 (Hey-sayiwanna)
+// JDPure.v10.js — 京东 16.2+ 界面精简与无损去广告脚本 (Hey-sayiwanna)
+// v10 更新：京东「设置」页加一行「去广告设置」，点进去是本地生成的开关页面（http-request 脚本返回），改完保存到 Surge 本地存储，优先于模块参数；
+//          消息页「优惠」「互动」默认显示但清空内容（含活动日历、权益中心按钮、红点）；首页图标默认第一页「京东快递 · 充值中心 · 手机数码 · 看病买药 · 京东到家」；
+//          Surge 参数只留四项（首页顶栏保留 / 顶栏保留新品 / 首页图标 / 特价页分栏保留），其余功能固定开着；特价页分栏默认只留「推荐」；所有原生活动页去弹出浮层
+// v9 更新：消息页图标重新靠左——这次不复制「会话」，而是把原来的「优惠」「互动」两项留在原位、文字图标清空、红点清零（v6 复制会话造成刷新后会话列表顶部空白）；
+//          首页顶栏默认去掉「新品」（参数可打开）；秒送页顶部图标默认整排去掉；「逛」页只留「关注」一个分栏（不再进视频沉浸流），去掉新人红包浮层
 // v8 更新：消息页抽屉按 source 101 的响应特征（userFlagInfo + isRetry + title）把第 1 页和往下滑加载的每一页都回空，v7 漏了第 2 页起的数据；
 //          去掉 v6 的消息页透明占位（它造成了右边两个灰方框，下拉刷新后会话列表顶部还多出两行空白）；顶栏「外卖」角标默认放回来；
 //          消息页抽屉露出高度 msgConfig feedHeightTest.feedHeight 148→0；秒送页图标只留一行（参数可选），去掉「自提更省 · 领券中心 · 小说赚钱」横条；设置页去掉「我的生活 · 重要的人 · 小小陪伴 · 居家出行 · 兴趣爱好」
@@ -13,40 +18,11 @@
 //          金刚区读 dynamicIcon（支持自定义保留哪些图标及顺序）、我的页钱包栏是 simpleCardFloorTN、消息页顶部图标读 queryMessagesV1326.topTabList
 // v4 更新：修复 uniformRecommend 半屏红包商详页/凑单页空白与无 fid 场景误清图片隐患；新增流内广告卡/问卷卡剥离、订单种草与支付完成页抽奖广告楼层净化
 (() => {
-  if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 10) {
-    return $done({});
-  }
-  const rawBody = $response.body;
-  const firstChar = rawBody.trimStart().charAt(0);
-  if (firstChar !== "{" && firstChar !== "[") return $done({});
-
+  const isRequestPhase = typeof $response === "undefined";
   const url = ($request && $request.url) || "";
-  const fidMatch = url.match(/[?&]functionId=([^&#]+)/);
-  const fid = fidMatch ? decodeURIComponent(fidMatch[1]) : "";
-
-  const TARGET_FID_RE = /^(?:basicConfig|start|navigation\w*|getNavigation\w*|welcomeHome|homePage\w*|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*|readCustomSurfaceList|queryMessages\w*|msgConfig|cart|qryAppBabelFloors|queryUpgradeMultiTab|hours_feeds_\d+|myjdSetBusiness)$/;
-  if (fid && !TARGET_FID_RE.test(fid)) {
-    return $done({});
-  }
-  if (
-    !fid &&
-    (url.includes("api.m.jd.com") || url.includes("api-ai.jd.com")) &&
-    !rawBody.includes('"JDHttpToolKit"') &&
-    !rawBody.includes('"JDTabBar"') &&
-    !rawBody.includes('"floorList"') &&
-    !rawBody.includes('"floors"') &&
-    !rawBody.includes('"tabList"') &&
-    !rawBody.includes('"showTimesDaily"') &&
-    !rawBody.includes('"nodes"') &&
-    !rawBody.includes('"wareInfoList"') &&
-    !rawBody.includes('"pay_finish_')
-  ) {
-    return $done({});
-  }
-
   // 1. 参数解析
   const args = {
-    clean_bottom: 1,
+    clean_bottom: 0,
     keep_msg_tab: 1,
     clean_top_tabs: 1,
     clean_sub_cats: 1,
@@ -54,17 +30,20 @@
     clean_mine: 1,
     hide_wallet_game: 1,
     clean_waimai: 1,
-    top_tabs_keep: "特价+首页+秒送+新品",
+    top_tabs_keep: "特价+首页+秒送",
+    top_keep_new: 0,
+    msg_promo_mode: "清空",
+    setting_entry: 1,
+    guang_tabs_keep: "关注",
     top_tabs_no_label: 0,
-    waimai_icons: "自营秒送+外卖+超市秒送+咖啡奶茶+买药秒送",
+    waimai_icons: "无",
     setting_no_life: 1,
-    home_icons: "京东服务+京东快递+京东超市+充值中心+手机数码+看病买药+京东家政+京东生鲜+京东到家+全部频道",
+    home_icons: "京东快递+充值中心+手机数码+看病买药+京东到家+京东服务+京东超市+京东家政+京东生鲜+全部频道",
     hide_home_promo: 1,
     home_no_waimai: 1,
     tejia_clean: 1,
-    tejia_tabs_keep: "推荐+9.9包邮+今日特价+秒杀+京喜自营+特价二手+产地严选",
+    tejia_tabs_keep: "推荐",
     cart_clean: 1,
-    msg_no_promo: 1,
     msg_no_rec: 1,
     home_full_pd: 1
   };
@@ -81,13 +60,16 @@
     "首页图标": "home_icons", home_icons: "home_icons",
     "隐藏首页活动": "hide_home_promo", hide_home_promo: "hide_home_promo",
     "首页去外卖": "home_no_waimai", home_no_waimai: "home_no_waimai",
-    "消息页去优惠互动": "msg_no_promo", msg_no_promo: "msg_no_promo",
     "消息页去底部推荐": "msg_no_rec", msg_no_rec: "msg_no_rec",
     "顶栏去角标": "top_tabs_no_label", top_tabs_no_label: "top_tabs_no_label",
     "精简特价页": "tejia_clean", tejia_clean: "tejia_clean",
     "特价页分栏保留": "tejia_tabs_keep", tejia_tabs_keep: "tejia_tabs_keep",
     "精简购物车": "cart_clean", cart_clean: "cart_clean",
     "秒送页图标": "waimai_icons", waimai_icons: "waimai_icons",
+    "顶栏保留新品": "top_keep_new", top_keep_new: "top_keep_new",
+    "消息页优惠互动": "msg_promo_mode", msg_promo_mode: "msg_promo_mode",
+    "设置页入口": "setting_entry", setting_entry: "setting_entry",
+    "逛页面分栏保留": "guang_tabs_keep", guang_tabs_keep: "guang_tabs_keep",
     "设置页去生活档案": "setting_no_life", setting_no_life: "setting_no_life",
     "首页商品打开完整详情页": "home_full_pd", home_full_pd: "home_full_pd"
   };
@@ -101,6 +83,8 @@
     if (saved) for (const x of String(saved).split(",")) if (x) s.add(x);
     return s;
   };
+  // 消息页占位图标用的透明图（模块里的 Map Local 在本地返回 1×1 透明 PNG）
+  const BLANK_IMG = "https://storage.360buyimg.com/jdpure/blank.png";
   const isTejiaPage = (o) => {
     const cp = o && o.channelPoint;
     return !!(cp && typeof cp === "object" && cp.babelChannel && tejiaChannels().has(String(cp.babelChannel)));
@@ -122,6 +106,127 @@
         args[mapped] = Number.isNaN(n) ? v : n;
       }
     }
+  }
+
+  // v10：设置页保存的开关（Surge 本地存储 JDPure_settings，JSON），优先于模块参数；设置页里点「恢复默认」会删掉它
+  const SETTINGS_KEY = "JDPure_settings";
+  let savedSettings = null;
+  try { const raw = readStore(SETTINGS_KEY); if (raw) savedSettings = JSON.parse(raw); } catch (_) { savedSettings = null; }
+  if (savedSettings && typeof savedSettings === "object") {
+    for (const k of Object.keys(savedSettings)) if (k in args) args[k] = savedSettings[k];
+  }
+  if (isRequestPhase) {
+    if (/^https?:\/\/pro\.m\.jd\.com\/jdpure\//.test(url)) return handleSettingsPage();
+    return $done({});
+  }
+  if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 10) {
+    return $done({});
+  }
+  const rawBody = $response.body;
+  const firstChar = rawBody.trimStart().charAt(0);
+  if (firstChar !== "{" && firstChar !== "[") return $done({});
+
+  const fidMatch = url.match(/[?&]functionId=([^&#]+)/);
+  const fid = fidMatch ? decodeURIComponent(fidMatch[1]) : "";
+
+  const TARGET_FID_RE = /^(?:basicConfig|start|navigation\w*|getNavigation\w*|welcomeHome|homePage\w*|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*|readCustomSurfaceList|queryMessages\w*|msgConfig|cart|qryAppBabelFloors|queryUpgradeMultiTab|hours_feeds_\d+|myjdSetBusiness|jdDiscoveryFloorWithList|videoHb_newCustomerHbLayer|accountButtonV714)$/;
+  if (fid && !TARGET_FID_RE.test(fid)) {
+    return $done({});
+  }
+  if (
+    !fid &&
+    (url.includes("api.m.jd.com") || url.includes("api-ai.jd.com")) &&
+    !rawBody.includes('"JDHttpToolKit"') &&
+    !rawBody.includes('"JDTabBar"') &&
+    !rawBody.includes('"floorList"') &&
+    !rawBody.includes('"floors"') &&
+    !rawBody.includes('"tabList"') &&
+    !rawBody.includes('"showTimesDaily"') &&
+    !rawBody.includes('"nodes"') &&
+    !rawBody.includes('"wareInfoList"') &&
+    !rawBody.includes('"pay_finish_')
+  ) {
+    return $done({});
+  }
+
+  // v10：京东「设置 → 去广告设置」打开的本地页面。http-request 阶段直接返回 HTML，不连京东服务器；
+  //      保存时页面 POST 到 /jdpure/save，写进 Surge 本地存储 JDPure_settings；/jdpure/reset 删掉它，回到模块参数
+  function handleSettingsPage() {
+    const ICONS = ["京东快递", "充值中心", "手机数码", "看病买药", "京东到家", "京东服务", "京东超市", "京东家政", "京东生鲜", "全部频道", "秒杀", "手机馆", "女性专区", "指数交易", "司法拍卖", "借钱", "排行榜", "爱回收", "京东拍卖", "京喜自营", "黑色星期五", "京东校园", "护士到家", "机票", "酒店"];
+    const _MS_ICONS = ["自营秒送", "外卖", "超市秒送", "咖啡奶茶", "买药秒送", "京东旅行", "自提", "领券中心", "数码家电", "生鲜果蔬", "鲜花糕点", "24h零食", "24h酒水", "家居日用", "美妆个护", "宠物", "母婴玩具", "服饰鞋帽", "养车用车", "同城急送", "电影演出", "京东真榜", "京东点评", "京东家政", "全部频道"];
+    const TJ_TABS = ["推荐", "9.9包邮", "今日特价", "试用领取", "领券中心", "京东校园", "京喜自营", "秒杀", "特价二手", "指数交易", "产地严选", "小说赚钱", "直播闪降"];
+    const _GUANG_TABS = ["关注", "推荐", "视频", "直播", "短剧", "小说", "JoyAI", "AI穿搭"];
+    // v10：只放用户要的四项（其余功能固定开着，不在 Surge 参数和这个页面里出现）
+    const SCHEMA = [
+      { sec: "首页", items: [
+        { k: "top_tabs_keep", t: "list", n: "首页顶栏保留", d: "「首页」一直在；去掉「特价」就没有特价页", opts: ["特价", "首页", "秒送"], sp: [] },
+        { k: "top_keep_new", t: "bool", n: "顶栏保留「新品」" },
+        { k: "home_icons", t: "list", n: "首页图标", d: "按顺序排，每页 5 个；点上面的去掉，点下面的加到最后", opts: ICONS, sp: ["全部", "无"] }
+      ] },
+      { sec: "特价页", items: [
+        { k: "tejia_tabs_keep", t: "list", n: "特价页分栏保留", d: "「推荐」一直保留", opts: TJ_TABS, sp: ["全部"] }
+      ] }
+    ];
+    const keys = [];
+    for (const g of SCHEMA) for (const it of g.items) keys.push(it.k);
+    const method = String(($request && $request.method) || "GET").toUpperCase();
+    const reply = (status, type, body) => $done({ response: { status, headers: { "Content-Type": type, "Cache-Control": "no-store" }, body } });
+    if (/\/jdpure\/save/.test(url) && method === "POST") {
+      let incoming = {};
+      try { incoming = JSON.parse(($request && $request.body) || "{}"); } catch (_) { return reply(400, "application/json", '{"ok":false,"msg":"格式不对"}'); }
+      const clean = {};
+      for (const k of keys) {
+        if (!(k in incoming)) continue;
+        const v = incoming[k];
+        clean[k] = typeof v === "boolean" ? (v ? 1 : 0) : (typeof v === "number" ? v : String(v).slice(0, 400));
+      }
+      writeStore(JSON.stringify(clean), SETTINGS_KEY);
+      return reply(200, "application/json", '{"ok":true}');
+    }
+    if (/\/jdpure\/reset/.test(url)) {
+      writeStore("", SETTINGS_KEY);
+      return reply(200, "application/json", '{"ok":true}');
+    }
+    const cur = {};
+    for (const k of keys) cur[k] = args[k];
+    const data = JSON.stringify({ schema: SCHEMA, cur, saved: !!savedSettings }).replace(/</g, "\\u003c");
+    const html = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>去广告设置</title><style>' +
+      ':root{--bg:#f2f2f7;--card:#fff;--fg:#1c1c1e;--sub:#8e8e93;--line:#e5e5ea;--acc:#ff3b30;--chip:#f2f2f7}' +
+      '@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f2f2f7;--sub:#8e8e93;--line:#38383a;--chip:#2c2c2e}}' +
+      '*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:var(--bg);color:var(--fg);font:16px -apple-system,"PingFang SC",sans-serif;padding:12px 16px calc(96px + env(safe-area-inset-bottom))}' +
+      'h2{font-size:13px;font-weight:500;color:var(--sub);margin:22px 4px 8px}.card{background:var(--card);border-radius:12px;overflow:hidden}' +
+      '.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}.row:first-child{border-top:0}.row.col{display:block}' +
+      '.t{flex:1}.d{font-size:12px;color:var(--sub);margin-top:3px}.sw{position:relative;width:51px;height:31px;flex:none}.sw input{display:none}' +
+      '.sw i{position:absolute;inset:0;border-radius:31px;background:var(--line);transition:background .15s}.sw i:after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .15s}' +
+      '.sw input:checked+i{background:#34c759}.sw input:checked+i:after{transform:translateX(20px)}' +
+      '.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chip{padding:6px 11px;border-radius:16px;background:var(--chip);font-size:14px;border:1px solid transparent}' +
+      '.chip.on{background:var(--acc);color:#fff}.chip.sp{border-color:var(--line);background:transparent}.lbl{font-size:12px;color:var(--sub);margin-top:10px}' +
+      '.seg{display:flex;background:var(--chip);border-radius:9px;padding:2px;margin-top:10px}.seg b{flex:1;text-align:center;font-weight:400;font-size:14px;padding:6px 0;border-radius:7px}.seg b.on{background:var(--card);box-shadow:0 1px 3px rgba(0,0,0,.15);font-weight:600}' +
+      '.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:var(--bg)}' +
+      '.bar button{flex:1;height:46px;border:0;border-radius:12px;font-size:16px;font-weight:600}.save{background:var(--acc);color:#fff}.reset{background:var(--card);color:var(--fg)}' +
+      '.note{font-size:12px;color:var(--sub);margin:8px 4px}#toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;display:none}' +
+      '</style></head><body><div class="note" id="src"></div><div id="app"></div><div class="note">保存后把京东划掉重新打开，或者下拉刷新对应页面才会生效。这里的设置优先于 Surge 里的模块参数；点「恢复默认」就回到模块参数。</div>' +
+      '<div class="bar"><button class="reset" id="reset">恢复默认</button><button class="save" id="save">保存</button></div><div id="toast"></div>' +
+      '<script>var D=' + data + ';' +
+      'var V=JSON.parse(JSON.stringify(D.cur));var app=document.getElementById("app");' +
+      'document.getElementById("src").textContent=D.saved?"当前用的是这里保存过的设置":"当前用的是 Surge 模块参数";' +
+      'function split(v){return String(v==null?"":v).split(/[+|、，,\\s]+/).filter(Boolean)}' +
+      'function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}' +
+      'function render(){app.innerHTML="";D.schema.forEach(function(g){app.appendChild(el("h2",null,g.sec));var card=el("div","card");g.items.forEach(function(it){card.appendChild(item(it))});app.appendChild(card)})}' +
+      'function item(it){var r=el("div","row"+(it.t=="bool"?"":" col"));var tt=el("div","t");tt.appendChild(el("div",null,it.n));if(it.d)tt.appendChild(el("div","d",it.d));r.appendChild(tt);' +
+      'if(it.t=="bool"){var sw=el("label","sw");var cb=el("input");cb.type="checkbox";cb.checked=!!Number(V[it.k]);cb.onchange=function(){V[it.k]=cb.checked?1:0};sw.appendChild(cb);sw.appendChild(el("i"));r.appendChild(sw)}' +
+      'else if(it.t=="select"){var sg=el("div","seg");it.opts.forEach(function(o){var b=el("b",String(V[it.k])==o?"on":"",o);b.onclick=function(){V[it.k]=o;render()};sg.appendChild(b)});r.appendChild(sg)}' +
+      'else{var sel=split(V[it.k]);var special=(it.sp||[]).indexOf(sel[0])>=0?sel[0]:null;' +
+      'r.appendChild(el("div","lbl",special?("当前：「"+special+"」"):("已选 "+sel.length+" 个（按顺序）")));var c1=el("div","chips");' +
+      'if(!special)sel.forEach(function(n){var ch=el("span","chip on",n);ch.onclick=function(){var a=split(V[it.k]).filter(function(x){return x!=n});V[it.k]=a.length?a.join("+"):(it.sp&&it.sp.indexOf("无")>=0?"无":(it.opts.indexOf("首页")>=0?"首页":it.opts[0]));render()};c1.appendChild(ch)});' +
+      '(it.sp||[]).forEach(function(sp){var ch=el("span","chip sp"+(special==sp?" on":""),sp=="全部"?"全部（不改）":"全部去掉");ch.onclick=function(){V[it.k]=sp;render()};c1.appendChild(ch)});r.appendChild(c1);' +
+      'var rest=it.opts.filter(function(o){return special||sel.indexOf(o)<0});if(rest.length){r.appendChild(el("div","lbl","可添加"));var c2=el("div","chips");rest.forEach(function(n){var ch=el("span","chip",n);ch.onclick=function(){var a=special?[]:split(V[it.k]);a.push(n);V[it.k]=a.join("+");render()};c2.appendChild(ch)});r.appendChild(c2)}}' +
+      'return r}' +
+      'function toast(m){var t=document.getElementById("toast");t.textContent=m;t.style.display="block";setTimeout(function(){t.style.display="none"},1600)}' +
+      'document.getElementById("save").onclick=function(){fetch("/jdpure/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(V)}).then(function(r){return r.json()}).then(function(j){toast(j.ok?"已保存，重开京东生效":"保存失败");if(j.ok){D.saved=true;document.getElementById("src").textContent="当前用的是这里保存过的设置"}}).catch(function(){toast("保存失败：Surge 没接住请求")})};' +
+      'var armed=0;document.getElementById("reset").onclick=function(){var b=this;if(!armed){armed=1;b.textContent="再点一次确认";setTimeout(function(){armed=0;b.textContent="恢复默认"},2500);return}fetch("/jdpure/reset",{method:"POST"}).then(function(){toast("已恢复为模块参数");setTimeout(function(){location.reload()},900)})};' +
+      'render();</script></body></html>';
+    return reply(200, "text/html; charset=utf-8", html);
   }
 
   function isExplicitAdItem(it) {
@@ -360,16 +465,51 @@
 
     // 5b. v5 消息页顶部图标：queryMessagesV1326.topTabList（tabName: CService 会话 / Logistics 物流 / Notification 提醒 / Promotion 优惠 / Interact 互动）
     if (/^queryMessages/.test(fid) || (!fid && Array.isArray(obj.topTabList) && obj.taroConfig)) {
-      if (args.msg_no_promo && Array.isArray(obj.topTabList)) {
-        const origLen = obj.topTabList.length;
-        const kept = obj.topTabList.filter((x) => !(x && /^(?:Promotion|Interact)$/.test(String(x.tabName))));
-        if (kept.length >= 1 && kept.length !== origLen) {
-          obj.topTabList = kept;
-          modified = true;
+      // v10：「消息页优惠互动」四种：清空（默认，图标照常显示，点进去什么都没有）/ 占位（图标和文字清空）/ 删除 / 保留
+      const mode = String(args.msg_promo_mode || "清空");
+      // 优惠 = accountType 2 / tabId 1_2，互动 = accountType 12 / tabId 1_12；点进某个分栏时的响应 topTabList 只带 tabId、accountType 和红点数
+      const isPromo = (x) => x && (/^(?:Promotion|Interact)$/.test(String(x.tabName)) || String(x.accountType) === "2" || String(x.accountType) === "12" || x.tabId === "1_2" || x.tabId === "1_12");
+      if (mode !== "保留" && Array.isArray(obj.topTabList)) {
+        const promo = obj.topTabList.filter(isPromo);
+        // 红点 / 角标数一律清零
+        for (const ph of promo) {
+          if (ph.bubblesCount || ph.redPoint || ph.oldBubblesCount || ph.oldRedPoint) modified = true;
+          ph.bubblesCount = 0; ph.oldBubblesCount = 0; ph.redPoint = false; ph.oldRedPoint = false;
+          if ("msgTitle" in ph) ph.msgTitle = "";
+        }
+        if (mode === "删除") {
+          const kept = obj.topTabList.filter((x) => !isPromo(x));
+          if (kept.length >= 1 && kept.length !== obj.topTabList.length) { obj.topTabList = kept; modified = true; }
+        } else if (mode === "占位") {
+          for (const ph of promo) {
+            if (!ph.tabName) continue;
+            ph.accountName = ""; ph.reportAccountName = ""; ph.landscapeAccountName = "";
+            ph.iconUrl = BLANK_IMG; ph.iconUrl4Selected = BLANK_IMG; ph.backgroundUrl = BLANK_IMG; ph.darkBackgroundUrl = BLANK_IMG;
+            ph.titleSelectedColor = "#00000000";
+            modified = true;
+          }
+        }
+        // 点进「优惠」「互动」时（响应里 index 指向的那一项是优惠 / 互动）：消息列表、活动日历一律清空
+        const cur = typeof obj.index === "number" ? obj.topTabList[obj.index] : null;
+        if (mode !== "删除" && cur && isPromo(cur)) {
+          if (Array.isArray(obj.msgEntityList) && obj.msgEntityList.length) { obj.msgEntityList = []; modified = true; }
+          if (Array.isArray(obj.msgAccountList) && obj.msgAccountList.length) { obj.msgAccountList = []; modified = true; }
+          obj.cursor = null;
         }
       }
+      // 「活动日历」（月黑风高 / 嗨五惠员日…）只在优惠分栏出现，哪里出现都去掉
+      if (mode !== "保留" && obj.activityCard) { obj.activityCard = null; modified = true; }
       // v7：消息页推荐流开关（字段名带 harmony，iOS 是否读取未知；关掉无害）
       if (args.msg_no_rec && obj.harmonyShowTabFeeds === true) { obj.harmonyShowTabFeeds = false; modified = true; }
+      return $done(modified ? { body: JSON.stringify(obj) } : {});
+    }
+
+    // v10：点进「优惠」分栏时右上角的「权益中心」按钮
+    if (fid === "accountButtonV714") {
+      if (String(args.msg_promo_mode || "清空") !== "保留" && Array.isArray(obj.button) && obj.button.some((b) => b && (/rights\.m\.jd\.com/.test(String(b.landPageUrl || "")) || b.name === "权益中心"))) {
+        obj.button = null;
+        modified = true;
+      }
       return $done(modified ? { body: JSON.stringify(obj) } : {});
     }
 
@@ -402,6 +542,8 @@
 
     // 5e. v6 特价页（首页顶栏「特价」= babel 频道 ttt49）：只认 channelPoint.babelChannel 是特价频道的响应，别的活动页原样放行
     if (fid === "qryAppBabelFloors") {
+      // v10：所有原生活动页（不只特价页）进页面弹出的浮层 / 弹窗都去掉
+      if (args.tejia_clean && Array.isArray(obj.floatLayerList) && obj.floatLayerList.length > 0) { obj.floatLayerList = []; modified = true; }
       if (args.tejia_clean && isTejiaPage(obj) && Array.isArray(obj.floorList)) {
         // 只留商品流楼层（template=feeds）；限时疯抢 / 专属优惠券 / 每日签到导流 / 插进推荐流的活动卡全去掉
         const feeds = obj.floorList.filter((f) => f && f.template === "feeds");
@@ -463,6 +605,7 @@
       if (obj.multipleTabs && obj.multipleTabs.content && Array.isArray(obj.multipleTabs.content.data)) {
         const keepTabs = new Set(splitNames(args.top_tabs_keep));
         keepTabs.add("首页");
+        if (args.top_keep_new) keepTabs.add("新品");
         const tabs = obj.multipleTabs.content.data;
         // v6：记下「特价」页的 babelChannel，特价页净化只认它
         for (const tb of tabs) {
@@ -514,7 +657,8 @@
             if (picked.length > 0) {
               picked.forEach((ic, i) => { ic.order = i + 1; });
               fl.content.data = picked;
-              if (picked.length <= 10) fl.content.hideIndicator = "1";
+              const perPage = Number(fl.content.viewConfig && fl.content.viewConfig.iconCount) || 5;
+              fl.content.hideIndicator = picked.length <= perPage ? "1" : "0";
               modified = true;
             }
           } else if (ft === "dynamicIcon" && fl.content && Array.isArray(fl.content.data)) {
@@ -756,8 +900,59 @@
       return $done(modified ? { body: JSON.stringify(obj) } : {});
     }
 
+    // 8a. v9「逛」页：jdDiscoveryFloorWithList.indexBanner 是顶部分栏（JoyAI / AI穿搭 / 关注 / 推荐 / 直播 / 短剧 / 小说 / 视频），defaultTabId 是默认进哪个；
+    //     底栏「逛」本身去不掉（主程序写死），这里只留「逛页面分栏保留」里的分栏，默认只留「关注」，不再自动进视频沉浸流
+    if (fid === "jdDiscoveryFloorWithList") {
+      const keep = splitNames(args.guang_tabs_keep);
+      if (Array.isArray(obj.indexBanner) && keep.length > 0 && keep[0] !== "全部") {
+        const kept = obj.indexBanner.filter((b) => b && keep.includes(String(b.title || "").trim()));
+        if (kept.length > 0 && kept.length !== obj.indexBanner.length) {
+          kept.sort((a, b) => keep.indexOf(String(a.title).trim()) - keep.indexOf(String(b.title).trim()));
+          for (const b of kept) b.redPointStatus = 0;
+          obj.indexBanner = kept;
+          obj.defaultTabId = String(kept[0].id);
+          obj.redShowTabId = "";
+          modified = true;
+        }
+      }
+      return $done(modified ? { body: JSON.stringify(obj) } : {});
+    }
+    // 「逛」页新人红包浮层 / 下滑引导 / 金币胶囊
+    if (fid === "videoHb_newCustomerHbLayer") {
+      const d = obj.data;
+      if (d && typeof d === "object") {
+        for (const k of ["popAlertInfo", "popSignInfo", "flipDownInfo", "layerConfigInfo", "layerGoldCoinCapsuleInfo", "newCustomerSignPopInfo", "popTipInfo", "guideDto", "interactiveInfoParam"]) {
+          if (k in d) { delete d[k]; modified = true; }
+        }
+        d.isShow = 0; d.popHb = "0"; d.floatType = 0; d.desktopWidgetFlag = false;
+        modified = true;
+      }
+      return $done(modified ? { body: JSON.stringify(obj) } : {});
+    }
+
     // 8b. v8 设置页（myjdSetBusiness）：头像卡片里那排「我的生活 · 重要的人 · 小小陪伴 · 居家出行 · 兴趣爱好」= floors[].data.nodes[].lifeInfo
     if (fid === "myjdSetBusiness") {
+      // v10：在「功能设置」那组（通用设置所在的菜单）最上面加一行「去广告设置」，点进去是本地开关页面
+      if (args.setting_entry && Array.isArray(obj.floors)) {
+        const menu = obj.floors.find((f) => f && f.data && Array.isArray(f.data.nodes) && f.data.nodes.some((n) => n && n.functionId === "tongyong")) ||
+          obj.floors.find((f) => f && f.tnConfig && /setting_menu/.test(String(f.tnConfig.templateId || "")) && f.data && Array.isArray(f.data.nodes));
+        if (menu && !menu.data.nodes.some((n) => n && n.functionId === "jdpureSetting")) {
+          const ref = menu.data.nodes.find((n) => n && n.functionId === "tongyong") || menu.data.nodes[0] || {};
+          menu.data.nodes.unshift({
+            functionId: "jdpureSetting",
+            icon: ref.icon || "",
+            iconDark: ref.iconDark || ref.icon || "",
+            title: { color: (ref.title && ref.title.color) || "#2e2e2e", value: "去广告设置" },
+            subtitle: { color: (ref.subtitle && ref.subtitle.color) || "#848484", value: "JDPure 模块开关" },
+            showRedDot: 0,
+            redDotType: 0,
+            updateRedDotTime: 0,
+            jumpStyle: 1,
+            jumpInfo: { jumpType: 1, needLogin: 0, jumpUrl: "https://pro.m.jd.com/jdpure/settings" }
+          });
+          modified = true;
+        }
+      }
       if (args.setting_no_life && Array.isArray(obj.floors)) {
         for (const f of obj.floors) {
           const nodes = f && f.data && Array.isArray(f.data.nodes) ? f.data.nodes : [];
@@ -783,7 +978,11 @@
           if (obj.result.data.length !== bLen) modified = true;
           // v8：秒送页顶部图标（floorStyle 37，data[].tabWords，每行 config.maxNum 个、首屏 config.firstPageMaxLines 行）按「秒送页图标」保留并排序
           const wNames = splitNames(args.waimai_icons);
-          if (wNames.length > 0 && wNames[0] !== "全部") {
+          if (wNames[0] === "无") {
+            const before = obj.result.data.length;
+            obj.result.data = obj.result.data.filter((fl) => !(fl && String(fl.floorStyle) === "37"));
+            if (obj.result.data.length !== before) modified = true;
+          } else if (wNames.length > 0 && wNames[0] !== "全部") {
             for (const fl of obj.result.data) {
               if (!fl || String(fl.floorStyle) !== "37" || !Array.isArray(fl.data)) continue;
               const byName = new Map();
