@@ -1,11 +1,11 @@
 #!name=京东去广告与界面极致精简
-#!desc=v10：参数只留四项（首页顶栏保留、顶栏保留新品、首页图标、特价页分栏保留），其余功能固定开着。也可以在京东「我的 → 设置 → 去广告设置」里点选这四项，保存后优先于这里的参数。消息页「优惠」「互动」照常显示但点进去是空的（活动日历、权益中心按钮、红点都去掉）；首页图标第一页默认「京东快递 · 充值中心 · 手机数码 · 看病买药 · 京东到家」；特价页分栏默认只留「推荐」；所有原生活动页去弹出浮层。底栏「逛」是主程序写死的，去不掉。
+#!desc=v11：只剩两个开关——首页顶栏保留「特价」（默认开）、保留「新品」（默认关），也可以在京东「我的 → 设置 → 去广告设置」里点，保存后优先于这里的参数；其余功能一直开着。首页图标整排去掉；特价页顶部分栏和商品分类栏去掉，只剩商品；搜索页底部热榜去掉；秒送页去「常点」、购物页去顶部图标、外卖页去横条 / 超级补贴 / 插播横幅；我的页去「工具」气泡和秒送券；消息页「优惠」「互动」点进去是空的。底栏「逛」是主程序写死的，去不掉。
 #!author=Hey-sayiwanna
 #!category=Surge去广告
 #!date=2026-12-06
-#!version=10
-#!arguments=首页顶栏保留:特价+首页+秒送,顶栏保留新品:0,首页图标:京东快递+充值中心+手机数码+看病买药+京东到家+京东服务+京东超市+京东家政+京东生鲜+全部频道,特价页分栏保留:推荐
-#!arguments-desc=1. 首页顶栏保留：首页最上面那排切换项留哪些，用 + 连接，可选 特价 / 首页 / 秒送；「首页」永远保留，不写「特价」就没有特价页。默认「特价+首页+秒送」\n2. 顶栏保留新品：1=首页顶栏加上「新品」，0=不要（默认）\n3. 首页图标：搜索框下面那排图标留哪些、按什么顺序，用 + 连接，每页 5 个；写「全部」=原样保留，写「无」=整排隐藏。默认第一页「京东快递+充值中心+手机数码+看病买药+京东到家」，第二页「京东服务+京东超市+京东家政+京东生鲜+全部频道」。可选（16.2.0）：秒杀、京东快递、看病买药、手机馆、手机数码、充值中心、京东家政、京东超市、女性专区、京东服务、指数交易、司法拍卖、借钱、排行榜、爱回收、京东拍卖、京喜自营、京东生鲜、黑色星期五、京东校园、护士到家、京东到家、机票、酒店、全部频道\n4. 特价页分栏保留：特价页顶部那排分栏留哪些，用 + 连接，「推荐」永远保留；写「全部」=不删。默认只留「推荐」。可选：推荐、9.9包邮、今日特价、试用领取、领券中心、京东校园、京喜自营、秒杀、特价二手、指数交易、产地严选、小说赚钱、直播闪降
+#!version=11
+#!arguments=顶栏保留特价:1,顶栏保留新品:0
+#!arguments-desc=1. 顶栏保留特价：1=首页顶栏保留「特价」（默认），0=去掉，就没有特价页\n2. 顶栏保留新品：1=首页顶栏加上「新品」，0=不要（默认）\n「首页」「秒送」一直保留；也可以在京东「我的 → 设置 → 去广告设置」里改
 
 [Rule]
 # v9：api-ai.jd.com 不再拦（搜索要用，且它从不退回普通 HTTPS）。仅在已纳入 MITM 的核心 API 网关上阻断 443 私有非 TLS 长连接（Surge 未解密的普通子域在日常关抓包时协议均为 TCP，严禁扩大到整个 jd.com，否则会误杀 h5.m / item.m / u.jd / waapdg 等 155+ 正常网页与加购风控子域）
@@ -86,10 +86,12 @@ DOMAIN-SUFFIX,jingxi.com,DIRECT
 ^https?:\/\/storage\.360buyimg\.com\/appcartsoa\/(?:client\/cart_egg_entry|datataro)\.json data-type=text data="{}" status-code=200 header="Content-Type:application/json"
 
 [Script]
-# 精准匹配目标净化 functionId 与 16.2+ 无 query functionId 的根路径网关，彻底豁免 hybrid / universalPreDownload / wareBusiness 等大包拷贝开销
-JDPure-Core = type=http-response,pattern=^https?:\/\/(?:(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com)\/(?:(?:client\.action|api)?\?(?:[^#]*&)?functionId=(?:basicConfig|start|navigation\w*|getNavigation\w*|welcomeHome|homePage\w*|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*|readCustomSurfaceList|queryMessages\w*|msgConfig|cart|qryAppBabelFloors|queryUpgradeMultiTab|hours_feeds_\d+|myjdSetBusiness|jdDiscoveryFloorWithList|videoHb_newCustomerHbLayer|accountButtonV714)(?:&|$)|(?:client\.action)?(?:\?(?!(?:[^#]*&)?functionId=)[^#]*)?$)|color\.jddj\.com\/client\.action(?:\?(?:[^#]*&)?functionId=(?:hours_home|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|getTabHomeInfo|queryFloorDataForColor)(?:&|$)|(?:\?(?!(?:[^#]*&)?functionId=)[^#]*)?$)),requires-body=1,max-size=2097152,timeout=8,engine=jsc,argument="首页顶栏保留={{{首页顶栏保留}}}&顶栏保留新品={{{顶栏保留新品}}}&首页图标={{{首页图标}}}&特价页分栏保留={{{特价页分栏保留}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v10.js,script-update-interval=86400
+# v11：只认 URL 里带 functionId 的目标接口（京东主接口、api-ai、秒送的 color.jddj.com 都算），startup / strategy 这类不带 functionId 的请求不再进脚本
+JDPure-Core = type=http-response,pattern=^https?:\/\/(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/(?:client\.action|api)?\?(?:[^#]*&)?functionId=(?:basicConfig|start|welcomeHome|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|hours_feeds_\d+|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*|queryMessages\w*|accountButtonV714|msgConfig|cart|qryAppBabelFloors|queryUpgradeMultiTab|myjdSetBusiness|jdDiscoveryFloorWithList|videoHb_newCustomerHbLayer|hotSearchTerms)(?:&|$),requires-body=1,max-size=2097152,timeout=8,engine=jsc,argument="顶栏保留特价={{{顶栏保留特价}}}&顶栏保留新品={{{顶栏保留新品}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v11.js,script-update-interval=86400
 # v10：京东「设置 → 去广告设置」打开的本地开关页面（不连京东服务器，脚本直接返回网页；保存写进 Surge 本地存储）
-JDPure-Settings = type=http-request,pattern=^https?:\/\/pro\.m\.jd\.com\/jdpure\/,requires-body=1,max-size=65536,timeout=10,engine=webview,argument="首页顶栏保留={{{首页顶栏保留}}}&顶栏保留新品={{{顶栏保留新品}}}&首页图标={{{首页图标}}}&特价页分栏保留={{{特价页分栏保留}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v10.js,script-update-interval=86400
+JDPure-Settings = type=http-request,pattern=^https?:\/\/pro\.m\.jd\.com\/jdpure\/,requires-body=1,max-size=65536,timeout=10,engine=webview,argument="顶栏保留特价={{{顶栏保留特价}}}&顶栏保留新品={{{顶栏保留新品}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v11.js,script-update-interval=86400
+# v11：秒送「购物」页（H5 活动页）加一段样式，藏掉顶部两排图标
+JDPure-Shop = type=http-response,pattern=^https?:\/\/pro\.m\.jd\.com\/mall\/active\/3qiRpDyYgnnYFbuzuTatBgbKdtFr\/,requires-body=1,max-size=2097152,timeout=8,engine=jsc,argument="顶栏保留特价={{{顶栏保留特价}}}&顶栏保留新品={{{顶栏保留新品}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v11.js,script-update-interval=86400
 
 [MITM]
 hostname = %APPEND% api.m.jd.com, beta-api.m.jd.com, api-ai.jd.com, color.jddj.com, pro.m.jd.com, storage.jd.com, storage.360buyimg.com, mars.jd.com, uranus.jd.com, perf.m.jd.com, ex.m.jd.com, cactus.jd.com, h5speed.m.jd.com, cltm.jd.com, anti-sdk-report.m.jd.com, dsap.jd.com, mllog.jd.com, policy.jd.com, sgm-w.jd.com, talos-transfer.jd.com
