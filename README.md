@@ -2,10 +2,7 @@
 
 感谢 **Gemini4Carbon**，终于把烦人的腾讯视频广告清空了。
 
-腾讯视频 iPhone / iPad HD 的 Surge 去广告模块（底层协议解析逻辑参考自 @ZenmoFeiShi，并针对双端深度重构适配）。
-
-> [!WARNING]
-> iOS 和 iPad 模块不要装混，二者逻辑不一样。
+腾讯视频 iPhone / iPad HD 的 Surge 去广告模块（底层协议解析逻辑参考自 @ZenmoFeiShi，并针对双端深度重构适配），iOS 和 iPad 模块不要装混，二者逻辑不一样。
 
 > [!IMPORTANT]
 > 首次启用本模块时，请先 **卸载并重新安装腾讯视频 / 腾讯视频 HD App**，以确保清除 App 本地缓存的广告视频。
@@ -25,19 +22,19 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoA
 https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.sgmodule
 ```
 
-**微博 / 微博轻享版**（一个模块同时接管两个 App，去广告并精简界面）模块订阅链接：
+**微博 / 微博轻享版** 模块订阅链接：
 
 ```text
 https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.sgmodule
 ```
 
-**京东 / 京东外卖**（去开屏、首页图标和各页广告，两个 App 都生效，开关在京东「我的 → 设置 → 去广告设置」）模块订阅链接：
+**京东 / 京东外卖** 模块订阅链接：
 
 ```text
 https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.sgmodule
 ```
 
-**拼多多**（去开屏、弹窗和首页广告，同时接管标准版与长辈版首页，底栏只留「首页 · 聊天 · 个人中心」）模块订阅链接：
+**拼多多** 模块订阅链接：
 
 ```text
 https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.sgmodule
@@ -53,17 +50,23 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.sgmod
 
 ## 三、更新日志
 
-### 2026-12-05 ~ 2026-12-06
+### 2026-12-06
 
-- **京东 v1 ~ v18**：京东与京东外卖去广告并精简界面。
+- **京东 v18**：去开屏、首页图标和各页广告，京东与京东外卖 App 都生效，开关在京东「我的 → 设置 → 去广告设置」。首次使用需卸载重装京东，否则消息栏抽屉无法清除，其他广告可以完全清除。
 
 ### 2026-12-05
 
-- **拼多多 v1 ~ v2**：标准版与长辈版去广告，底栏只留三栏。
+- **微博 v19**：一个模块同时接管微博和微博轻享版（原国际版），去广告并精简界面，屏蔽投票水帖。
+- **拼多多 v2**：去开屏、弹窗和首页广告，同时接管标准版与长辈版首页，底栏只留「首页 · 聊天 · 个人中心」。
+- **京东 v3**：首发，去开屏、弹窗和首页营销图标。
 
-### 2026-12-03 ~ 2026-12-05
+### 2026-12-04
 
-- **微博 v1 ~ v19**：微博与微博轻享版去广告，屏蔽投票水帖。
+- **微博 v15**：轻享版解锁「极简模式」，推荐频道自动刷新推迟到 60 年，拦截点赞后的领金币任务。
+
+### 2026-12-03
+
+- **微博 v3**：首发，微博与微博轻享版合成一个模块。
 
 ### 2026-12-01
 
@@ -83,7 +86,7 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.sgmod
 
 - **腾讯视频 v0.1.0**：项目初始化：基于抓包对比，初步尝试拦截腾讯视频开屏广告。
 
-## 四、仓库其他模块链接，去广告与拓展功能，不做详细说明
+## $\color{#d0d7de}{\text{四、仓库其他模块链接，去广告与拓展功能，不做详细说明}}$
 
 ```text
 ```
