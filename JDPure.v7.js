@@ -1,4 +1,11 @@
-// JDPure.v5.js — 京东 16.2+ 界面精简与无损去广告脚本 (Hey-sayiwanna)
+// JDPure.v7.js — 京东 16.2+ 界面精简与无损去广告脚本 (Hey-sayiwanna)
+// v7 更新：推荐接口改白名单（只动首页 / 特价 / 购物车 / 消息页抽屉，商品卡片流和半屏商详页原样放行）；购物车「快点来看看」直接回空；
+//          消息页抽屉关掉本地缓存（basicConfig JDUniformRecommend.cacheCardCount 101→0，之前回空了还在显示上次缓存的商品）；
+//          首页商品点开走完整商品详情页（去掉 rec_mini 沉浸式卡片跳转）；搜索请求不再加密（JDSearch.searchRequest.isEncryptBody→0）；
+//          首页净化只认 welcomeHome / homePage，不再误改根路径上带 floorList 的活动页
+// v6 更新：首页顶栏默认把「秒送」放回来并去掉「外卖」角标图；特价页（babelChannel=ttt49）只留商品流：去活动楼层 / 浮层 / 非商品分栏 / 直播卡；
+//          购物车去「推荐榜单」「优惠福利」券卡并打开 App 自带的「屏蔽底部推荐」开关；消息页三个图标靠左（右侧补两个透明占位）、底部推荐不再吸底；
+//          底栏 readCustomSurfaceList 连同每一项里的 order / paramValues 一起去掉「逛」；消息页抽屉改按 recommend_message_tab 特征识别，绝不碰商详半屏页
 // v5 更新：按 16.2.0 真实抓包重写首页 / 底栏 / 我的 / 消息页净化：底栏读 readCustomSurfaceList、首页顶栏读 multipleTabs、右上角轮播读 promotionTabs、
 //          金刚区读 dynamicIcon（支持自定义保留哪些图标及顺序）、我的页钱包栏是 simpleCardFloorTN、消息页顶部图标读 queryMessagesV1326.topTabList
 // v4 更新：修复 uniformRecommend 半屏红包商详页/凑单页空白与无 fid 场景误清图片隐患；新增流内广告卡/问卷卡剥离、订单种草与支付完成页抽奖广告楼层净化
@@ -14,7 +21,7 @@
   const fidMatch = url.match(/[?&]functionId=([^&#]+)/);
   const fid = fidMatch ? decodeURIComponent(fidMatch[1]) : "";
 
-  const TARGET_FID_RE = /^(?:basicConfig|start|navigation\w*|getNavigation\w*|welcomeHome|homePage\w*|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*|readCustomSurfaceList|queryMessages\w*)$/;
+  const TARGET_FID_RE = /^(?:basicConfig|start|navigation\w*|getNavigation\w*|welcomeHome|homePage\w*|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*|readCustomSurfaceList|queryMessages\w*|msgConfig|cart|qryAppBabelFloors|queryUpgradeMultiTab)$/;
   if (fid && !TARGET_FID_RE.test(fid)) {
     return $done({});
   }
@@ -44,12 +51,18 @@
     clean_mine: 1,
     hide_wallet_game: 1,
     clean_waimai: 1,
-    top_tabs_keep: "特价+首页+新品",
+    top_tabs_keep: "特价+首页+秒送+新品",
+    top_tabs_no_label: 1,
     home_icons: "京东服务+京东快递+京东超市+充值中心+手机数码+看病买药+京东家政+京东生鲜+京东到家+全部频道",
     hide_home_promo: 1,
     home_no_waimai: 1,
+    tejia_clean: 1,
+    tejia_tabs_keep: "推荐+9.9包邮+今日特价+秒杀+京喜自营+特价二手+产地严选",
+    cart_clean: 1,
     msg_no_promo: 1,
-    msg_no_rec: 1
+    msg_icons_left: 1,
+    msg_no_rec: 1,
+    home_full_pd: 1
   };
   const ARG_MAP = {
     "底栏去逛与秒送": "clean_bottom", "底栏去逛": "clean_bottom", clean_bottom: "clean_bottom",
@@ -65,8 +78,30 @@
     "隐藏首页活动": "hide_home_promo", hide_home_promo: "hide_home_promo",
     "首页去外卖": "home_no_waimai", home_no_waimai: "home_no_waimai",
     "消息页去优惠互动": "msg_no_promo", msg_no_promo: "msg_no_promo",
-    "消息页去底部推荐": "msg_no_rec", msg_no_rec: "msg_no_rec"
+    "消息页去底部推荐": "msg_no_rec", msg_no_rec: "msg_no_rec",
+    "顶栏去角标": "top_tabs_no_label", top_tabs_no_label: "top_tabs_no_label",
+    "精简特价页": "tejia_clean", tejia_clean: "tejia_clean",
+    "特价页分栏保留": "tejia_tabs_keep", tejia_tabs_keep: "tejia_tabs_keep",
+    "精简购物车": "cart_clean", cart_clean: "cart_clean",
+    "消息页图标靠左": "msg_icons_left", msg_icons_left: "msg_icons_left",
+    "首页商品打开完整详情页": "home_full_pd", home_full_pd: "home_full_pd"
   };
+  // 特价页的 babelChannel：首页顶栏「特价」的链接里带（16.2.0 是 ttt49），处理 welcomeHome 时顺手记下来，京东换了也能跟上
+  const TEJIA_KEY = "JDPure_tejia_channel";
+  const readStore = (k) => { try { return typeof $persistentStore !== "undefined" ? $persistentStore.read(k) : null; } catch (_) { return null; } };
+  const writeStore = (v, k) => { try { if (typeof $persistentStore !== "undefined") $persistentStore.write(v, k); } catch (_) {} };
+  const tejiaChannels = () => {
+    const s = new Set(["ttt49"]);
+    const saved = readStore(TEJIA_KEY);
+    if (saved) for (const x of String(saved).split(",")) if (x) s.add(x);
+    return s;
+  };
+  const isTejiaPage = (o) => {
+    const cp = o && o.channelPoint;
+    return !!(cp && typeof cp === "object" && cp.babelChannel && tejiaChannels().has(String(cp.babelChannel)));
+  };
+  // 消息页占位图标用的透明图（模块里的 Map Local 在本地返回 1×1 透明 PNG）
+  const BLANK_IMG = "https://storage.360buyimg.com/jdpure/blank.png";
   // 名单参数：用 + 分隔（模块参数里不能用英文逗号），也兼容 、 ， | 空格
   const splitNames = (v) => String(v == null ? "" : v).split(/[+|、，,\s]+/).map((s) => s.trim()).filter(Boolean);
   if (typeof $argument === "string" && $argument.length > 0) {
@@ -140,6 +175,18 @@
           d.JDSearch.couponEncryptBodySwitcher.shouldOpenEncrypt = "0";
           modified = true;
         }
+        // v7：搜索请求体加密（isEncryptBody=1）时，所有抓包里一次搜索请求都没走到 Surge，搜索卡住；关掉加密，让搜索走普通 HTTPS
+        if (d.JDSearch && d.JDSearch.searchRequest && d.JDSearch.searchRequest.isEncryptBody !== "0") {
+          d.JDSearch.searchRequest.isEncryptBody = "0";
+          modified = true;
+        }
+        // v7：消息页底部推荐抽屉（source 101）在本地缓存 4 张卡片，接口回空后 App 仍显示上次缓存；把缓存张数改成 0
+        if (args.msg_no_rec && d.JDUniformRecommend && d.JDUniformRecommend.cacheCardCount && d.JDUniformRecommend.cacheCardCount.value && typeof d.JDUniformRecommend.cacheCardCount.value === "object") {
+          if (d.JDUniformRecommend.cacheCardCount.value["101"] !== "0") {
+            d.JDUniformRecommend.cacheCardCount.value["101"] = "0";
+            modified = true;
+          }
+        }
         if (d.JDMyJd && d.JDMyJd.recommendPreloadSwitchV15110) {
           d.JDMyJd.recommendPreloadSwitchV15110.value = "0";
           modified = true;
@@ -191,30 +238,41 @@
       return $done(modified ? { body: JSON.stringify(obj) } : {});
     }
 
-    // 4. 通用推荐接口 uniformRecommend*（承载 0.01 元红包半屏商详页 recommend_jdur_mini_product_page、优惠换购与凑单流）
-    // 仅在消息中心底部推荐流且开启「精简我的页」时清空；商详半屏页与凑单页完整保留真实商品，仅手术式剔除带明确商业标记的广告卡与问卷卡
-    if (/^uniformRecommend/i.test(fid) || (!fid && (Array.isArray(obj.wareInfoList) || (obj.result && Array.isArray(obj.result.wareInfoList))))) {
+    if (!fid && (Array.isArray(obj.wareInfoList) || (obj.result && Array.isArray(obj.result.wareInfoList)))) return $done({});
+
+    // 4. 通用推荐接口 uniformRecommend*（同一个接口承载首页 / 购物车 / 消息页推荐，也承载点开商品后的商品卡片流和 0.01 元红包半屏商详页）
+    // v7：改成「白名单」——只动下面明确认出来的几个来源，其余（商品卡片流 source 38、47 等、根路径无 functionId 的）一律原样放行。
+    //     v6 之前对所有来源都按 isMonetized / 广告模板过滤，13:19 的抓包里点开商品后的推荐流（source 38）被整列删空，商品页就只剩一张卡
+    if (/^uniformRecommend/i.test(fid)) {
       if (args.clean_mine && /[?&]appid=MessageCenter(?:&|$)/i.test(url)) {
-        return $done({
-          body: JSON.stringify({
-            code: "0",
-            hasNext: false,
-            wareInfoList: [],
-            floors: [],
-            data: [],
-            list: []
-          })
-        });
+        return $done({ body: JSON.stringify({ code: "0", hasNext: false, wareInfoList: [], floors: [], data: [], list: [] }) });
       }
-      // v5：消息页底部「推荐 / AI推荐」抽屉 = functionId 正好是 uniformRecommend 且带 interactiveTab（请求体里 source=101，响应脚本读不到请求体，只能按响应特征判断）
-      if (args.msg_no_rec && fid === "uniformRecommend" && obj.interactiveTab && typeof obj.interactiveTab === "object" && Array.isArray(obj.tabs)) {
-        obj.wareInfoList = [];
-        obj.tabs = [];
-        delete obj.interactiveTab;
-        obj.hasNext = false;
-        return $done({ body: JSON.stringify(obj) });
+      // 消息页底部「推荐 / AI推荐」抽屉 = functionId 正好是 uniformRecommend，且分栏模板是 recommend_message_tab（只有消息页有）
+      if (fid === "uniformRecommend") {
+        if (args.msg_no_rec && obj.tabTnInfo && JSON.stringify(obj.tabTnInfo).includes("recommend_message_tab")) {
+          obj.wareInfoList = [];
+          obj.tabs = [];
+          delete obj.interactiveTab;
+          obj.hasNext = false;
+          return $done({ body: JSON.stringify(obj) });
+        }
+        return $done({});
+      }
+      // v7：购物车底部「快点来看看」= uniformRecommend6（请求里 source=6、clientPageId=Shopcart_Main）。v6 打开的 isShieldBottomRecommFlag 实测没用，这里直接回空
+      if (fid === "uniformRecommend6") {
+        if (args.cart_clean && Array.isArray(obj.wareInfoList)) {
+          obj.wareInfoList = [];
+          obj.hasNext = false;
+          if ("title" in obj) obj.title = "";
+          if ("dmTitle" in obj) obj.dmTitle = "";
+          return $done({ body: JSON.stringify(obj) });
+        }
+        return $done({});
       }
       const isHomeFeed = fid === "uniformRecommend9";
+      // 特价页商品流（source 93）只留商品：itemType 66 是直播间卡片
+      const isBabelFeed = fid === "uniformRecommend93" && args.tejia_clean;
+      if (!isHomeFeed && !isBabelFeed) return $done({});
       const filterRecList = (arr) => {
         if (!Array.isArray(arr) || arr.length === 0) return arr;
         const kept = arr.filter((it) => {
@@ -225,22 +283,24 @@
             if (args.hide_home_promo && String(it.itemType) === "66") return false;
             if (args.home_no_waimai && String(it.isStoreGoods) === "1") return false;
           }
+          if (isBabelFeed && it && String(it.itemType) === "66") return false;
           return true;
         });
         if (kept.length !== arr.length) modified = true;
-        return kept;
+        // 删光了就别删：宁可留着，也不能让页面变空白
+        return kept.length > 0 ? kept : arr;
       };
       if (Array.isArray(obj.wareInfoList)) obj.wareInfoList = filterRecList(obj.wareInfoList);
-      if (Array.isArray(obj.data)) obj.data = filterRecList(obj.data);
-      if (Array.isArray(obj.list)) obj.list = filterRecList(obj.list);
-      if (Array.isArray(obj.floors)) obj.floors = filterRecList(obj.floors);
-      if (obj.result && typeof obj.result === "object") {
-        if (Array.isArray(obj.result)) {
-          obj.result = filterRecList(obj.result);
-        } else {
-          if (Array.isArray(obj.result.wareInfoList)) obj.result.wareInfoList = filterRecList(obj.result.wareInfoList);
-          if (Array.isArray(obj.result.list)) obj.result.list = filterRecList(obj.result.list);
-          if (Array.isArray(obj.result.data)) obj.result.data = filterRecList(obj.result.data);
+      // v7：首页推荐流里的商品默认点开是「沉浸式商品卡片」（jumpUrlType=rec_mini → miniProductdetail，没有评论区）。
+      // 去掉这三个跳转字段，商品就和购物车推荐流里的普通商品一样，点开走完整商品详情页（有评论、问答）
+      if (isHomeFeed && args.home_full_pd && Array.isArray(obj.wareInfoList)) {
+        for (const it of obj.wareInfoList) {
+          if (it && it.jumpUrlType === "rec_mini") {
+            delete it.jumpUrlType;
+            delete it.jumpDesUrl;
+            delete it.isJumpApp;
+            modified = true;
+          }
         }
       }
       return $done(modified ? { body: JSON.stringify(obj) } : {});
@@ -263,7 +323,20 @@
               m.navigationAll = kept;
               modified = true;
             }
+            // v6：深色模式第一项里还藏着一份 order「index,find,…」和 paramValues「Index_Discover_…」，和底栏条目对不上，一起改掉
+            for (const n of m.navigationAll) {
+              if (!n || typeof n !== "object") continue;
+              if (typeof n.order === "string") {
+                const o = n.order.split(",").filter((x) => !drop.has(x.trim()));
+                if (o.join(",") !== n.order) { n.order = o.join(","); modified = true; }
+              }
+              if (typeof n.paramValues === "string") {
+                const p = n.paramValues.split("_").filter((x) => !(drop.has("find") && x === "Discover") && !(drop.has("messagenew") && x === "MessageNew"));
+                if (p.join("_") !== n.paramValues) { n.paramValues = p.join("_"); modified = true; }
+              }
+            }
           }
+          if (r.fromLocalCache === "1") { r.fromLocalCache = "0"; modified = true; }
           if (typeof r.navigationOrder === "string") {
             const order = r.navigationOrder.split(",").filter((x) => !drop.has(x.trim()));
             if (order.length >= 2) { r.navigationOrder = order.join(","); modified = true; }
@@ -280,8 +353,81 @@
     // 5b. v5 消息页顶部图标：queryMessagesV1326.topTabList（tabName: CService 会话 / Logistics 物流 / Notification 提醒 / Promotion 优惠 / Interact 互动）
     if (/^queryMessages/.test(fid) || (!fid && Array.isArray(obj.topTabList) && obj.taroConfig)) {
       if (args.msg_no_promo && Array.isArray(obj.topTabList)) {
+        const origLen = obj.topTabList.length;
         const kept = obj.topTabList.filter((x) => !(x && /^(?:Promotion|Interact)$/.test(String(x.tabName))));
-        if (kept.length >= 1 && kept.length !== obj.topTabList.length) { obj.topTabList = kept; modified = true; }
+        if (kept.length >= 1 && kept.length !== origLen) {
+          // v6：App 会把顶部图标平均铺满一行，只剩 3 个就会散开。右边补透明占位（复制「会话」、文字和图片全空、不带红点），
+          // 剩下的图标就停在原来左边的位置；误点到空白处等于点「会话」
+          if (args.msg_icons_left) {
+            const base = kept.find((x) => x && x.tabName === "CService") || kept[0];
+            while (kept.length < origLen && base) {
+              const ph = JSON.parse(JSON.stringify(base));
+              ph.accountName = "";
+              ph.reportAccountName = "";
+              ph.landscapeAccountName = "";
+              ph.iconUrl = BLANK_IMG;
+              ph.iconUrl4Selected = BLANK_IMG;
+              ph.backgroundUrl = BLANK_IMG;
+              ph.darkBackgroundUrl = BLANK_IMG;
+              ph.bubblesCount = 0;
+              ph.oldBubblesCount = 0;
+              ph.redPoint = false;
+              ph.oldRedPoint = false;
+              ph.titleSelectedColor = "#00000000";
+              kept.push(ph);
+            }
+          }
+          obj.topTabList = kept;
+          modified = true;
+        }
+      }
+      // v7：消息页推荐流开关（字段名带 harmony，iOS 是否读取未知；关掉无害）
+      if (args.msg_no_rec && obj.harmonyShowTabFeeds === true) { obj.harmonyShowTabFeeds = false; modified = true; }
+      return $done(modified ? { body: JSON.stringify(obj) } : {});
+    }
+
+    // 5c. v6 消息页底部推荐不再吸底：msgConfig.abtestResultMap.feedStickyBottom.result.hitFeedStickyBottom（1=抽屉吸在屏幕底部）
+    if (fid === "msgConfig") {
+      const fsb = obj.abtestResultMap && obj.abtestResultMap.feedStickyBottom;
+      if (args.msg_no_rec && fsb && fsb.result && fsb.result.hitFeedStickyBottom === "1") {
+        fsb.result.hitFeedStickyBottom = "0";
+        modified = true;
+      }
+      return $done(modified ? { body: JSON.stringify(obj) } : {});
+    }
+
+    // 5d. v6 购物车：去「推荐榜单」（emptyCartRecommendFloor）、「恭喜您获得优惠福利」券卡（coupon），
+    // 并打开 App 自带的 cartInfo.isShieldBottomRecommFlag（屏蔽底部「快点来看看」推荐流）
+    if (fid === "cart") {
+      if (args.cart_clean && obj.cartInfo && typeof obj.cartInfo === "object") {
+        if ("emptyCartRecommendFloor" in obj) { delete obj.emptyCartRecommendFloor; modified = true; }
+        if (obj.coupon && typeof obj.coupon === "object" && obj.coupon.couponId) { delete obj.coupon; modified = true; }
+        if (obj.cartInfo.isShieldBottomRecommFlag === false) { obj.cartInfo.isShieldBottomRecommFlag = true; modified = true; }
+      }
+      return $done(modified ? { body: JSON.stringify(obj) } : {});
+    }
+
+    // 5e. v6 特价页（首页顶栏「特价」= babel 频道 ttt49）：只认 channelPoint.babelChannel 是特价频道的响应，别的活动页原样放行
+    if (fid === "qryAppBabelFloors") {
+      if (args.tejia_clean && isTejiaPage(obj) && Array.isArray(obj.floorList)) {
+        // 只留商品流楼层（template=feeds）；限时疯抢 / 专属优惠券 / 每日签到导流 / 插进推荐流的活动卡全去掉
+        const feeds = obj.floorList.filter((f) => f && f.template === "feeds");
+        if (feeds.length > 0 && feeds.length !== obj.floorList.length) { obj.floorList = feeds; modified = true; }
+        if (Array.isArray(obj.floatLayerList) && obj.floatLayerList.length > 0) { obj.floatLayerList = []; modified = true; }
+      }
+      return $done(modified ? { body: JSON.stringify(obj) } : {});
+    }
+    if (fid === "queryUpgradeMultiTab") {
+      const mt = obj.upgradeMultiTab;
+      if (args.tejia_clean && isTejiaPage(obj) && mt && Array.isArray(mt.topTabList)) {
+        const keep = new Set(splitNames(args.tejia_tabs_keep));
+        if (keep.size > 0 && !keep.has("全部")) {
+          const first = mt.topTabList[0];
+          const kept = mt.topTabList.filter((t, i) => t && (i === 0 || keep.has(String(t.name || "").trim())));
+          if (kept.length >= 1 && kept.length !== mt.topTabList.length && kept[0] === first) { mt.topTabList = kept; mt.topTabIndex = 0; modified = true; }
+        }
+        // 进页面 10 秒后飘出来的活动动图
+        if (mt.tabConfig && mt.tabConfig.beckonLayerConfig) { delete mt.tabConfig.beckonLayerConfig; modified = true; }
       }
       return $done(modified ? { body: JSON.stringify(obj) } : {});
     }
@@ -319,14 +465,32 @@
     }
 
     // 6. 首页精简 (welcomeHome / homePageV9)
-    if (fid === "welcomeHome" || /^homePage/i.test(fid) || Array.isArray(obj.floorList)) {
+    if (fid === "welcomeHome" || /^homePage/i.test(fid)) {
       // v5-1 首页顶栏（特价 / 首页 / 秒送 / 新品）：multipleTabs.content.data[].tabName，按「首页顶栏保留」名单过滤，「首页」永远保留
       if (obj.multipleTabs && obj.multipleTabs.content && Array.isArray(obj.multipleTabs.content.data)) {
         const keepTabs = new Set(splitNames(args.top_tabs_keep));
         keepTabs.add("首页");
         const tabs = obj.multipleTabs.content.data;
+        // v6：记下「特价」页的 babelChannel，特价页净化只认它
+        for (const tb of tabs) {
+          if (tb && String(tb.tabName || "").trim() === "特价" && typeof tb.url === "string") {
+            const m = tb.url.match(/[?&]babelChannel=([A-Za-z0-9_]+)/);
+            if (m && m[1] !== readStore(TEJIA_KEY)) writeStore(m[1], TEJIA_KEY);
+          }
+        }
         const kept = tabs.filter((tb) => tb && (keepTabs.has(String(tb.tabName || "").trim()) || String(tb.tabType) === "0"));
         if (kept.length >= 1 && kept.length !== tabs.length) { obj.multipleTabs.content.data = kept; modified = true; }
+        // v6：去掉顶栏切换项旁边的角标图 / 角标字（「秒送」后面的「外卖」、「新品」后面的「苹果」之类）
+        if (args.top_tabs_no_label) {
+          for (const tb of obj.multipleTabs.content.data) {
+            if (!tb || typeof tb !== "object") continue;
+            let hit = false;
+            for (const lk of ["labelNormal", "labelDark", "labelDeep", "labelText", "labelColors", "labelImg", "labelImgDark"]) {
+              if (lk in tb) { delete tb[lk]; hit = true; }
+            }
+            if (hit) { tb.labelWidth = 40; modified = true; }
+          }
+        }
       }
       // v5-2 右上角轮播活动（抽免单惊喜 / 超级补贴日 / 巅峰秒杀）= promotionTabs；往下滑出现的活动日历引导 = calender
       if (args.hide_home_promo) {
