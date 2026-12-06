@@ -1,9 +1,9 @@
 #!name=京东去广告与界面极致精简
-#!desc=v13：两个开关——首页顶栏保留「特价」（默认开）、保留「新品」（默认关），也可以在京东「我的 → 设置 → 去广告设置」里点；其余功能一直开着。商品页去「红包即将过期」黄条和分享键上的「领福利」；特价、新品点开直接是商品，新品页只留商品流；首页图标、搜索页热榜去掉；秒送页去「常点」、购物页去顶部图标和「下单返现」悬浮窗、外卖页去横条 / 超级补贴 / 插播横幅，外卖「我的」去「每日赚钱」那排；我的页去「工具」气泡和秒送券；消息页「优惠」「互动」点进去是空的。京东和京东外卖 App 都生效。底栏「逛」是主程序写死的，去不掉。
+#!desc=v14：两个开关——首页顶栏保留「特价」（默认开）、保留「新品」（默认关），也可以在京东「我的 → 设置 → 去广告设置」里点；其余功能一直开着。商品页去「红包即将过期」黄条和分享键上的「领福利」；特价、新品点开直接是商品，新品页只留商品流；首页图标、搜索页热榜去掉；秒送页去「常点」、购物页去顶部图标和「下单返现」悬浮窗、外卖页去横条 / 超级补贴 / 插播横幅，外卖「我的」去「每日赚钱」那排；我的页去「工具」气泡和秒送券；消息页「优惠」「互动」点进去是空的。京东和京东外卖 App 都生效。底栏「逛」是主程序写死的，去不掉。
 #!author=Hey-sayiwanna
 #!category=Surge去广告
 #!date=2026-12-06
-#!version=13
+#!version=14
 #!arguments=顶栏保留特价:1,顶栏保留新品:0
 #!arguments-desc=1. 顶栏保留特价：1=首页顶栏保留「特价」（默认），0=去掉，就没有特价页\n2. 顶栏保留新品：1=首页顶栏加上「新品」，0=不要（默认）\n「首页」「秒送」一直保留；也可以在京东「我的 → 设置 → 去广告设置」里改
 
@@ -65,6 +65,9 @@ DOMAIN-SUFFIX,jingxi.com,DIRECT
 ^https?:\/\/(?:api\.m\.jd\.com|beta-api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/ header-del Available-Dictionary
 
 [Map Local]
+# v14：商品曝光上报（sh.jd.com/j/…，每分钟二十来次）和广告点击计数（ccc-x.jd.com/dsp/）本地回成功，不连网
+^https?:\/\/sh\.jd\.com\/j\/ data-type=text data="{\"code\":\"0\",\"state\":\"1\"}" status-code=200 header="Content-Type:application/json"
+^https?:\/\/ccc-x\.jd\.com\/dsp\/ data-type=text data="{\"state\":\"1\"}" status-code=200 header="Content-Type:application/json"
 # 京东后台高频监控日志与链路追踪上报本地 0ms 秒回合法 JSON，省电防重试
 ^https?:\/\/(?:mars\.jd\.com\/log\/|uranus\.jd\.com\/log\/|saturn\.jd\.com\/log\/|perf(?:-lite)?\.m\.jd\.com\/app_monitor\/|ex\.m\.jd\.com\/exception_monitor\/|cactus\.jd\.com\/behavior_report|h5speed\.m\.jd\.com\/(?:v\d+|event)\/|cltm\.jd\.com\/event\/|anti-sdk-report\.m\.jd\.com\/|dsap\.jd\.com\/api\/v\d+\/websdk\/report|mllog\.jd\.com\/|policy\.jd\.com\/m\/log\/|sgm-w\.jd\.com\/h5|talos-transfer\.jd\.com\/upload) data-type=text data="{\"code\":0,\"c\":\"0\",\"errCode\":\"0\"}" status-code=200 header="Content-Type:application/json"
 ^https?:\/\/(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com)\/client\.action\?(?:.*&)?functionId=cfc_traces(?:&|$) data-type=text data="{\"result\":\"请求成功\",\"resultCode\":\"1\"}" status-code=200 header="Content-Type:application/json"
@@ -90,11 +93,15 @@ DOMAIN-SUFFIX,jingxi.com,DIRECT
 
 [Script]
 # v11：只认 URL 里带 functionId 的目标接口（京东主接口、api-ai、秒送的 color.jddj.com 都算），startup / strategy 这类不带 functionId 的请求不再进脚本
-JDPure-Core = type=http-response,pattern=^https?:\/\/(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/(?:client\.action|api)?\?(?:[^#]*&)?functionId=(?:basicConfig|start|welcomeHome|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|hours_feeds_\d+|hours_feeds_page|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*|queryMessages\w*|accountButtonV714|msgConfig|cart|qryAppBabelFloors|queryUpgradeMultiTab|myjdSetBusiness|jdDiscoveryFloorWithList|videoHb_newCustomerHbLayer|hotSearchTerms|wareBusiness|queryWechatDomainActivity_jsf)(?:&|$),requires-body=1,max-size=2097152,timeout=8,engine=jsc,argument="顶栏保留特价={{{顶栏保留特价}}}&顶栏保留新品={{{顶栏保留新品}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v13.js,script-update-interval=86400
+JDPure-Core = type=http-response,pattern=^https?:\/\/(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/(?:client\.action|api)?\?(?:[^#]*&)?functionId=(?:basicConfig|start|welcomeHome|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|hours_feeds_\d+|hours_feeds_page|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*|queryMessages\w*|accountButtonV714|msgConfig|cart|qryAppBabelFloors|queryUpgradeMultiTab|myjdSetBusiness|jdDiscoveryFloorWithList|videoHb_newCustomerHbLayer|hotSearchTerms|wareBusiness|queryWechatDomainActivity_jsf)(?:&|$),requires-body=1,max-size=2097152,timeout=8,engine=jsc,argument="顶栏保留特价={{{顶栏保留特价}}}&顶栏保留新品={{{顶栏保留新品}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v14.js,script-update-interval=86400
 # v10：京东「设置 → 去广告设置」打开的本地开关页面（不连京东服务器，脚本直接返回网页；保存写进 Surge 本地存储）
-JDPure-Settings = type=http-request,pattern=^https?:\/\/pro\.m\.jd\.com\/jdpure\/,requires-body=1,max-size=65536,timeout=10,engine=webview,argument="顶栏保留特价={{{顶栏保留特价}}}&顶栏保留新品={{{顶栏保留新品}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v13.js,script-update-interval=86400
+JDPure-Settings = type=http-request,pattern=^https?:\/\/pro\.m\.jd\.com\/jdpure\/,requires-body=1,max-size=65536,timeout=10,engine=webview,argument="顶栏保留特价={{{顶栏保留特价}}}&顶栏保留新品={{{顶栏保留新品}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v14.js,script-update-interval=86400
 # v12：H5 活动页——秒送「购物」页藏顶部两排图标；新品页只留商品流
-JDPure-H5 = type=http-response,pattern=^https?:\/\/(?:pro|h5static)\.m\.jd\.com\/mall\/active\/(?:3qiRpDyYgnnYFbuzuTatBgbKdtFr|3ejBfFZtaQMQ4RYpBxHekmm9vyrs)\/,requires-body=1,max-size=2097152,timeout=8,engine=jsc,argument="顶栏保留特价={{{顶栏保留特价}}}&顶栏保留新品={{{顶栏保留新品}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v13.js,script-update-interval=86400
+JDPure-H5 = type=http-response,pattern=^https?:\/\/(?:pro|h5static)\.m\.jd\.com\/mall\/active\/(?:3qiRpDyYgnnYFbuzuTatBgbKdtFr|3ejBfFZtaQMQ4RYpBxHekmm9vyrs)\/,requires-body=1,max-size=2097152,timeout=8,engine=jsc,argument="顶栏保留特价={{{顶栏保留特价}}}&顶栏保留新品={{{顶栏保留新品}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.v14.js,script-update-interval=86400
+
+[Host]
+# v14：京东随机子域名的调试探测（xxxx.jddebug.com），日志里常见 DNS 超时；直接给 0.0.0.0，App 立刻失败，不用等
+*.jddebug.com = 0.0.0.0
 
 [MITM]
-hostname = %APPEND% api.m.jd.com, beta-api.m.jd.com, api-ai.jd.com, color.jddj.com, pro.m.jd.com, h5static.m.jd.com, storage.jd.com, storage.360buyimg.com, mars.jd.com, uranus.jd.com, saturn.jd.com, perf.m.jd.com, perf-lite.m.jd.com, ex.m.jd.com, cactus.jd.com, h5speed.m.jd.com, cltm.jd.com, anti-sdk-report.m.jd.com, dsap.jd.com, mllog.jd.com, policy.jd.com, sgm-w.jd.com, talos-transfer.jd.com
+hostname = %APPEND% api.m.jd.com, beta-api.m.jd.com, api-ai.jd.com, color.jddj.com, pro.m.jd.com, h5static.m.jd.com, storage.jd.com, storage.360buyimg.com, mars.jd.com, sh.jd.com, ccc-x.jd.com, uranus.jd.com, saturn.jd.com, perf.m.jd.com, perf-lite.m.jd.com, ex.m.jd.com, cactus.jd.com, h5speed.m.jd.com, cltm.jd.com, anti-sdk-report.m.jd.com, dsap.jd.com, mllog.jd.com, policy.jd.com, sgm-w.jd.com, talos-transfer.jd.com

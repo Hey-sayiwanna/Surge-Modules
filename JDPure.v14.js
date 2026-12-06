@@ -1,11 +1,18 @@
-// JDPure.v12.js — 京东 16.2+ 界面精简与去广告脚本 (Hey-sayiwanna)
+// JDPure.v14.js — 京东 16.2+ / 京东外卖 界面精简与去广告脚本 (Hey-sayiwanna)
+// v14：新品页连分页懒加载的楼层也一起藏（页面数据里的 paginationFlrs 名单）；外卖首页 / 翻页、搜索热榜先看有没有要去的东西，没有就不解析；
+//      模块里把商品曝光 / 广告点击上报（sh.jd.com、ccc-x.jd.com）本地回成功，jddebug.com 探测域名直接解析到 0.0.0.0，不再等 DNS 超时
+// v13：商品页去底部「您有 1 个红包即将过期」黄条（wareBusiness 的 BottomTipBar）和分享键上的「领福利」气泡（queryWechatDomainActivity_jsf）；
+//      新品页改成「只藏不删」：v12 把楼层从页面数据里删掉，和服务器先渲染好的页面对不上，商品流顶上的分类就只剩文字了；
+//      现在页面数据只去悬浮广告，其余楼层用样式藏起来；秒送购物页去右下角「下单返现」悬浮窗；
+//      商品详情请求去掉 available-dictionary 头（模块里），服务器就不会回 Surge 解不开的字典压缩（dcb），脚本才处理得到
 // v12：外卖「我的」去「每日赚钱 · 超级月卡 · 领券中心 · 亲密卡 · 签到领券」一排；
 //      首页顶栏「特价」「新品」直接打开商品页，不再套多分栏容器（顶部「推荐 / 特价二手」「新品推荐 / 新奇集市…」那排没了）；
 //      新品页只留商品流，去掉新发布 / 十点抢新 / 尖货抽签 / 天天领红包和悬浮广告；
 //      秒送翻页接口 hours_feeds_page 也去插播横幅；
 //      试关京东私有加密通道（basicConfig JDCronet 开关）：外卖往下滑时翻页请求先走私有通道被拒、要等十来秒才改走 HTTPS，就是「加载中」卡住的原因
 // v11：只剩两个开关（顶栏保留「特价」「新品」），首页图标、特价分栏、搜索热榜、秒送常点 / 购物页图标 / 外卖横条全去，按 functionId 分发
-(() => {
+// 整个脚本包在 try 里：任何意外都直接放行原响应，绝不让 Surge 干等到超时（那样 App 会卡住）
+function jdpure() {
   const url = ($request && $request.url) || "";
 
   // 1. 开关：Surge 参数 → 京东「设置 → 去广告设置」里保存的值（优先）
@@ -36,15 +43,28 @@
   const body = $response && typeof $response.body === "string" ? $response.body : "";
   if (body.length < 10) return $done({});
 
-  // 3. H5 活动页
-  if (/\/mall\/active\/3qiRpDyYgnnYFbuzuTatBgbKdtFr\//.test(url)) return shopPage();
-  if (/\/mall\/active\/3ejBfFZtaQMQ4RYpBxHekmm9vyrs\//.test(url)) return newProductPage();
+  // 3. H5 活动页（秒送「购物」页 / 新品页）
+  if (/\/mall\/active\/(?:3qiRpDyYgnnYFbuzuTatBgbKdtFr|3ejBfFZtaQMQ4RYpBxHekmm9vyrs)\//.test(url)) return h5Page();
 
   const m = url.match(/[?&]functionId=([^&#]+)/);
-  const fid = m ? decodeURIComponent(m[1]) : "";
+  let fid = m ? m[1] : "";
+  try { fid = decodeURIComponent(fid); } catch (_) {}
+  // 商品详情（约 200 KB，下单主流程）不整包解析再生成，只把「BottomTipBar」这一段原样剪掉，其余一个字节都不动
+  if (fid === "wareBusiness") {
+    const cut = cutKey(body, "BottomTipBar");
+    return $done(cut === body ? {} : { body: cut });
+  }
   const H = handlers();
   const handler = (Object.prototype.hasOwnProperty.call(H, fid) && H[fid]) || (/^uniformRecommend/.test(fid) ? recommend : /^hours_feeds_\d+$/.test(fid) ? hoursFeeds : /^queryMessages/.test(fid) ? queryMessages : /^(?:payFinish|getPayFinish)\w*$/.test(fid) ? payFinish : /^(?:dp|dianping)/.test(fid) ? dianping : null);
   if (!handler) return $done({});
+  // 大响应先看一眼有没有要改的东西，没有就不解析
+  const NEED = {
+    queryWechatDomainActivity_jsf: /bubbleTextContent/,
+    hotSearchTerms: /"rankName"/,
+    hours_feeds_page: /CMS_Banner|Retail_Hot_Products/
+  };
+  const need = NEED[fid] || (/^hours_feeds_\d+$/.test(fid) ? /Operation_Tags|HotProductFloor|CMS_Banner|Retail_Hot_Products|"floorStyle":"?92\b/ : null);
+  if (need && !need.test(body)) return $done({});
   const c = body.charAt(0) === "{" ? "{" : body.trimStart().charAt(0);
   if (c !== "{") return $done({});
   let obj;
@@ -55,46 +75,53 @@
   return $done(changed ? { body: JSON.stringify(obj) } : {});
 
   // ───────────────────────── H5 页 ─────────────────────────
-  // 秒送「购物」页：加一段样式藏掉顶部两排图标（秒杀 · 新奇集市 · 9.9包邮…，class=quickLinks）
-  function shopPage() {
-    if (body.includes("jdpure-shop")) return $done({});
-    const i = body.indexOf("</head>");
-    return $done(i > 0 ? { body: body.slice(0, i) + '<style id="jdpure-shop">.quickLinks{display:none!important}</style>' + body.slice(i) } : {});
-  }
-  // 新品页（客户端渲染，楼层数据在 window.__react_data__ 那一行）：只留商品流（providerData 里带 tabList 的那层），
-  // 顶部分栏容器、新发布 / 十点抢新 / 尖货抽签 / 天天领红包 / 搜索推广 / 悬浮红包全去；分页懒加载名单也只留商品流
-  function newProductPage() {
+  // 页面是服务器先渲染好再由页面脚本接管的，楼层不能从数据里删（删了对不上，样式会乱），只用样式藏：
+  //   购物页：顶部两排图标（class=quickLinks）；新品页：除商品流（providerData 里带 tabList 的那层）以外的楼层（class=module_楼层号）。
+  // 悬浮广告（「下单返现」「赢明星红包」）不在服务器渲染的页面里，可以安全地从数据里去掉
+  function h5Page() {
+    if (body.includes("jdpure-h5")) return $done({});
+    const shop = url.includes("3qiRpDyYgnnYFbuzuTatBgbKdtFr");
+    const hide = shop ? [".quickLinks"] : [];
+    let out = body;
     const mark = "window.__react_data__ = ";
     const st = body.indexOf(mark);
-    if (st < 0) return $done({});
-    const a = st + mark.length, b = body.indexOf("\n", a);
-    if (b < 0) return $done({});
-    let raw = body.slice(a, b).trimEnd();
-    const semi = raw.endsWith(";");
-    if (semi) raw = raw.slice(0, -1);
-    let d;
-    try { d = JSON.parse(raw); } catch (_) { return $done({}); }
-    const ad = d && d.activityData;
-    if (!ad || !Array.isArray(ad.floorList)) return $done({});
-    const isFeed = (f) => f && f.template === "SsrCodeTemplate" && f.providerData && Array.isArray(f.providerData.tabList);
-    if (!ad.floorList.some(isFeed)) return $done({}); // 认不出商品流就原样放行，免得页面空白
-    const keepIds = new Set();
-    ad.floorList = ad.floorList.filter((f) => {
-      const ok = isFeed(f);
-      if (ok && f.moduleId != null) keepIds.add(String(f.moduleId));
-      return ok;
-    });
-    if (Array.isArray(ad.orderedFloorList)) ad.orderedFloorList = ad.orderedFloorList.filter((f) => f && keepIds.has(String(f.moduleId)));
-    ad.floatLayerList = [];
-    if ("haveFloatLayer" in ad) ad.haveFloatLayer = false;
-    if (typeof ad.paginationFlrs === "string") {
-      try {
-        const pf = JSON.parse(ad.paginationFlrs);
-        if (Array.isArray(pf)) ad.paginationFlrs = JSON.stringify(pf.map((g) => Array.isArray(g) ? g.filter((id) => keepIds.has(String(id))) : g));
-      } catch (_) {}
+    const a = st < 0 ? -1 : st + mark.length;
+    const b = a < 0 ? -1 : body.indexOf("\n", a);
+    if (b > a) {
+      let raw = body.slice(a, b).trimEnd();
+      const semi = raw.endsWith(";");
+      if (semi) raw = raw.slice(0, -1);
+      let d = null;
+      try { d = JSON.parse(raw); } catch (_) { d = null; }
+      const ad = d && d.activityData;
+      if (ad && Array.isArray(ad.floorList)) {
+        if (!shop) {
+          const isFeed = (f) => f && f.providerData && Array.isArray(f.providerData.tabList);
+          const feed = ad.floorList.find(isFeed);
+          if (feed) {
+            // 页面里已有的楼层 + 分页名单里往下滑才加载的楼层，除了商品流全藏
+            const ids = new Set();
+            for (const f of ad.floorList) if (f && f !== feed && f.moduleId != null) ids.add(String(f.moduleId));
+            try { for (const g of JSON.parse(ad.paginationFlrs || "[]")) if (Array.isArray(g)) for (const id of g) ids.add(String(id)); } catch (_) {}
+            ids.delete(String(feed.moduleId));
+            for (const id of ids) if (/^\d+$/.test(id)) hide.push(".module_" + id);
+          }
+        }
+        const isFloat = (f) => f && f.template === "floatLayer";
+        if (ad.floorList.some(isFloat) || (Array.isArray(ad.floatLayerList) && ad.floatLayerList.length)) {
+          ad.floorList = ad.floorList.filter((f) => !isFloat(f));
+          if (Array.isArray(ad.orderedFloorList)) ad.orderedFloorList = ad.orderedFloorList.filter((f) => !isFloat(f));
+          ad.floatLayerList = [];
+          if ("haveFloatLayer" in ad) ad.haveFloatLayer = false;
+          // 写回同一行；</ 和 U+2028/2029 要转义，不然会截断页面里的 <script>
+          const json = JSON.stringify(d).replace(/<\//g, "<\\/").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+          out = body.slice(0, a) + json + (semi ? ";" : "") + body.slice(b);
+        }
+      }
     }
-    const out = JSON.stringify(d).replace(/<\//g, "<\\/").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-    return $done({ body: body.slice(0, a) + out + (semi ? ";" : "") + body.slice(b) });
+    const i = out.indexOf("</head>");
+    if (hide.length && i > 0) out = out.slice(0, i) + '<style id="jdpure-h5">' + hide.join(",") + "{display:none!important}</style>" + out.slice(i);
+    return $done(out === body ? {} : { body: out });
   }
 
   // ───────────────────────── 工具 ─────────────────────────
@@ -136,7 +163,7 @@
       qryAppBabelFloors: babelFloors, queryUpgradeMultiTab: babelTabs, welcomeHome,
       payFinish: payFinish, getPayFinish: payFinish, myOrderInfo, deliverLayer, orderTrackBusiness: deliverLayer,
       personinfoBusiness: personinfo, myjdSetBusiness: myjdSet, jdDiscoveryFloorWithList: discovery, videoHb_newCustomerHbLayer: newCustomerHb,
-      hotSearchTerms, hours_home: hoursHome, hours_feeds_page: hoursFeedsPage, wmHome, getTabHomeInfo: tabHomeInfo, queryFloorDataForColor: floorDataForColor
+      hotSearchTerms, queryWechatDomainActivity_jsf: shareBubble, hours_home: hoursHome, hours_feeds_page: hoursFeedsPage, wmHome, getTabHomeInfo: tabHomeInfo, queryFloorDataForColor: floorDataForColor
     };
   }
 
@@ -422,6 +449,34 @@
     return true;
   }
 
+  // v13：从 JSON 文本里剪掉 "key":{...}（连同一个逗号），只认对象值；找不到或结构不对就原样返回。
+  //      商品页底部「您有 1 个红包即将过期，快去使用吧」黄条 = tnOverlayDataMap.BottomTipBar
+  function cutKey(text, key) {
+    const m = new RegExp('"' + key + '"\\s*:\\s*\\{').exec(text);
+    if (!m) return text;
+    let i = m.index + m[0].length, depth = 1, inStr = false;
+    for (; i < text.length && depth; i++) {
+      const ch = text.charCodeAt(i);
+      if (inStr) { if (ch === 92) i++; else if (ch === 34) inStr = false; }
+      else if (ch === 34) inStr = true;
+      else if (ch === 123) depth++;
+      else if (ch === 125) depth--;
+    }
+    if (depth) return text;
+    let a = m.index, b = i;
+    let j = b; while (j < text.length && /\s/.test(text[j])) j++;
+    if (text[j] === ",") b = j + 1;
+    else { let k = a - 1; while (k >= 0 && /\s/.test(text[k])) k--; if (text[k] === ",") a = k; else if (!(text[k] === "{" && text[j] === "}")) return text; }
+    return text.slice(0, a) + text.slice(b);
+  }
+  // v13：商品页右上角分享键上冒出来的「领福利」气泡（分享裂变活动），分享本身不受影响
+  function shareBubble(obj) {
+    const d = obj.data;
+    if (!d || typeof d !== "object" || !d.bubbleTextContent) return false;
+    d.bubbleTextContent = ""; d.redDotStatus = 0; d.hitActivity = false; d.isHitActivity = false;
+    return true;
+  }
+
   // 秒送页（hours_home）
   function hoursHome(obj) {
     const r = obj.result;
@@ -562,4 +617,5 @@
       '</script></body></html>';
     return reply(200, "text/html; charset=utf-8", html);
   }
-})();
+}
+try { jdpure(); } catch (_) { $done({}); }
