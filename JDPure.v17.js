@@ -1,4 +1,6 @@
-// JDPure.v15.js — 京东 16.2+ / 京东外卖 界面精简与去广告脚本 (Hey-sayiwanna)
+// JDPure.v17.js — 京东 16.2+ / 京东外卖 界面精简与去广告脚本 (Hey-sayiwanna)
+// v17：新增开关「我的页保留钱包」（默认关）：打开后京东「我的」的钱包栏（白条 / 金条 / 银行卡 / 钱包）和京东外卖「我的」的钱包楼层原样保留
+// v16：京东外卖 App 首页顶部「钓个外卖」横条和「超级补贴」恢复原样（v15 的空楼层占位会多出一条白条），京东 App 秒送页照旧去掉
 // v15：修京东外卖 App 首页第一家店被筛选栏盖住（外卖首页顶部楼层删空后 App 排版算错，现在留一个内容为空的楼层占位）
 // v14：新品页连分页懒加载的楼层也一起藏（页面数据里的 paginationFlrs 名单）；外卖首页 / 翻页、搜索热榜先看有没有要去的东西，没有就不解析；
 //      模块里把商品曝光 / 广告点击上报（sh.jd.com、ccc-x.jd.com）本地回成功，jddebug.com 探测域名直接解析到 0.0.0.0，不再等 DNS 超时
@@ -18,8 +20,8 @@ function jdpure() {
   const ua = (() => { const h = ($request && $request.headers) || {}; for (const k of Object.keys(h)) if (k.toLowerCase() === "user-agent") return String(h[k]); return ""; })();
 
   // 1. 开关：Surge 参数 → 京东「设置 → 去广告设置」里保存的值（优先）
-  const args = { top_keep_tejia: 1, top_keep_new: 0 };
-  const ARG_MAP = { "顶栏保留特价": "top_keep_tejia", "顶栏保留新品": "top_keep_new", top_keep_tejia: "top_keep_tejia", top_keep_new: "top_keep_new" };
+  const args = { top_keep_tejia: 1, top_keep_new: 0, keep_wallet: 0 };
+  const ARG_MAP = { "顶栏保留特价": "top_keep_tejia", "顶栏保留新品": "top_keep_new", top_keep_tejia: "top_keep_tejia", top_keep_new: "top_keep_new", "我的保留钱包": "keep_wallet", keep_wallet: "keep_wallet" };
   const store = typeof $persistentStore !== "undefined" ? $persistentStore : null;
   const readStore = (k) => { try { return store ? store.read(k) : null; } catch (_) { return null; } };
   const writeStore = (v, k) => { try { if (store) store.write(v, k); } catch (_) {} };
@@ -368,8 +370,10 @@ function jdpure() {
   // 我的页
   function personinfo(obj) {
     const DROP = new Set(["bigSaleFloor", "conciseBigSaleFloor", "conciseBigSaleTNFloor", "conciseBigSaleFloorTNLarge", "newBigSaleFloor", "newBigSaleFloorTN", "behaviorFloor", "behaviorFloor_v26", "jdmine_behavior_move", "buyOften", "newAttentionCard", "newStyleAttentionCard", "wmAttentionTN", "elder_attention", "newsFloor", "noticeFloor", "plusFloor", "recommendfloor", "recommendFloor", "recommendFloorTN", "iconToolFloor", "joyFloor", "gameFloor", "loanFloor", "financeFloor", "actionTNFloor", "simpleCardFloorTN"]);
+    if (args.keep_wallet) DROP.delete("simpleCardFloorTN");
     const POP = ["commonPopup", "commonPopup_dynamic", "floatLayer", "equityTips", "equityWindows", "equityFloatLayer", "page_tips", "page_windows", "vpage_windows", "freqCardInfoList", "lottieFatigue", "lottieFatigueInfo", "sidebarXview", "dialogXview", "tipsXview", "newPlusBlackCard", "plusBlackCard", "studentCard", "titleBarIconBubble", "titleBarIconBubbleHeadGp", "serviceStripInfo"];
-    const TN = ["cardList", "cardListStatic", "giftInfo", "lottieList", "lottieFatigue", "redDotList", "bannerList", "tipsInfo", "newsInfo", "concisePlusInfo", "walletList"];
+    const TN = ["cardList", "cardListStatic", "giftInfo", "lottieList", "lottieFatigue", "redDotList", "bannerList", "tipsInfo", "newsInfo", "concisePlusInfo"];
+    if (!args.keep_wallet) TN.push("walletList");
     let ch = false;
     const clean = (floors) => {
       if (!Array.isArray(floors)) return floors;
@@ -509,15 +513,10 @@ function jdpure() {
       const bc = String((x && x.tnConfigVO && x.tnConfigVO.businessCode) || "");
       return !!x && (String(x.floorStyle) === "92" || bc === "nearby_HourlyGo_Operation_Tags" || bc === "HourlyGo_HotProductFloor");
     };
+    // v16：京东外卖 App 里这两层原样保留（删空会让筛选栏盖住第一家店，留空壳又多一条白条）；京东 App 的秒送页照旧去掉
     const hcf = r.homeChannelFloorVOS;
-    if (Array.isArray(hcf) && hcf.some(isAdFloor)) {
-      const kept = hcf.filter((x) => x && !isAdFloor(x));
-      // v16：京东外卖 App 里这一列删空了，筛选栏（综合排序 / 分类…）会盖住第一家店。删空时留一个空壳楼层占位（内容清空，不显示任何东西）
-      if (!kept.length && /JDWaimai/i.test(ua)) {
-        const shell = hcf.find((x) => x && String(x.floorStyle) === "92") || hcf.find(Boolean);
-        if (shell) { shell.data = []; kept.push(shell); }
-      }
-      r.homeChannelFloorVOS = kept;
+    if (!/JDWaimai/i.test(ua) && Array.isArray(hcf) && hcf.some(isAdFloor)) {
+      r.homeChannelFloorVOS = hcf.filter((x) => x && !isAdFloor(x));
       ch = true;
     }
     // v11：插在店铺中间的横幅（今日特价 / 偏好助手 = type 220 CMS_Banner）、超市穿插（type 210 Retail_Hot_Products）
@@ -556,8 +555,10 @@ function jdpure() {
   function wmHome(obj) {
     if (!Array.isArray(obj.floors)) return false;
     // v12：「每日赚钱 · 超级月卡 · 领券中心 · 亲密卡 · 签到领券」那一排 = newIconfloorTN
-    obj.floors = obj.floors.filter((f) => f && f.mId !== "newWalletIdFloor" && f.mId !== "recommendfloor" && f.refId !== "newIconfloorTN");
-    for (const f of obj.floors) if (f.data && f.data.tnData) del(f.data.tnData, ["newsInfo", "cardList", "cardListStatic", "walletList"]);
+    const keepWallet = !!args.keep_wallet;
+    obj.floors = obj.floors.filter((f) => f && (keepWallet || f.mId !== "newWalletIdFloor") && f.mId !== "recommendfloor" && f.refId !== "newIconfloorTN");
+    const TNW = keepWallet ? ["newsInfo", "cardList", "cardListStatic"] : ["newsInfo", "cardList", "cardListStatic", "walletList"];
+    for (const f of obj.floors) if (f.data && f.data.tnData) del(f.data.tnData, TNW);
     return true;
   }
   function dianping(obj) {
@@ -589,7 +590,8 @@ function jdpure() {
   function settingsPage() {
     const ITEMS = [
       { k: "top_keep_tejia", n: "首页顶栏保留「特价」", d: "关掉就没有特价页" },
-      { k: "top_keep_new", n: "首页顶栏保留「新品」" }
+      { k: "top_keep_new", n: "首页顶栏保留「新品」" },
+      { k: "keep_wallet", n: "「我的」页保留钱包", d: "白条、金条、银行卡、钱包那一栏，京东和京东外卖都算" }
     ];
     const method = String(($request && $request.method) || "GET").toUpperCase();
     const reply = (status, type, b) => $done({ response: { status, headers: { "Content-Type": type, "Cache-Control": "no-store" }, body: b } });

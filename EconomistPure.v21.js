@@ -1,4 +1,9 @@
-// EconomistPure.v19.js — 经济学人 (The Economist) v21 (Hey-sayiwanna)
+// EconomistPure.v21.js — 经济学人 (The Economist) v23 (Hey-sayiwanna)
+// v23：话题页报错（ITO-INT）修复：App 打开话题页时还会请求 FindTagArticles（话题文章列表），服务器对假 id 回 findTag:null，
+//      现在这个请求也在本地应答（列表里一篇 ADBlockSetting），话题页简介补上 annotations 字段
+// v22：菜单只画 TOPIC 类型的条目（官方 ARTICLE 类型的「Trump approval tracker」「Big Mac index」在菜单里也不显示），
+//      ADBlockSetting 改成 TOPIC，点开是本地生成的话题页，里面一张「ADBlockSetting」卡片，点卡片打开设置面板；
+//      iPad 旧远程配置：Firebase 实时通道按 App 上报的配置版本判断，每台设备至少推一次，让 App 立刻重拉配置（content_cache_max_age=300）
 // v21：ADBlockSetting 入口挪到菜单「Current topics」组的第一项（v20 单独放第一组没显示，官方第一组「Weekly edition」也从来不显示）；
 //      设置面板默认英文，右上角「中 / EN」切换（记在本机）；配置签名改为 v19，保存后会让 Firebase 重新拉配置
 // v20：菜单入口 ADBlockSetting 真正显示出来——v19 注入的条目是 type=UNKNOWN、id 为空，App 存菜单时把这种条目连同整组丢掉（官方的「Weekly edition」「Our A-to-Zs」也一样不显示）。
@@ -371,6 +376,7 @@
   const UI_CFG_KEY = "EconomistPure_UIConfig_v1";
   // 菜单入口用的固定文章 id（UUID 格式，App 只校验非空和格式，点开 /interactive/ 链接不会拿它查文章）
   const ADBLOCK_ENTRY_ID = "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e77";
+  const ADBLOCK_PANEL_URL = "https://www.economist.com/interactive/adblock-setting";
   let savedUiCfg = null;
   const rawUiStoreStr = psRead(UI_CFG_KEY);
   if (rawUiStoreStr) {
@@ -411,6 +417,108 @@
       args.clean_home_promos,
       args.hide_games
     ].join(",");
+
+  // ==================== A0-1. 菜单入口点开后的话题页（FindTagTopic 本地应答） ====================
+  function buildAdBlockTopicPage(onlyArticle) {
+    const now = new Date().toISOString();
+    const img = {
+      __typename: "ImageComponent",
+      altText: "ADBlockSetting",
+      height: 1080,
+      imageType: "ILLUSTRATION",
+      source: null,
+      url: "https://www.economist.com/content-assets/images/20260624_drp081.png",
+      width: 1080
+    };
+    const rubric = "Choose the bottom bar, Today tabs and Weekly sections";
+    // 卡片一：游戏卡片格式（话题页点游戏卡片直接用内置网页打开 embedUrl）
+    const gameItem = {
+      __typename: "CollectionGameItem",
+      type: "GAME_ITEM",
+      game: {
+        __typename: "PlayGame",
+        dateFirstPublished: now,
+        gameType: "INBOXES",
+        embedUrl: ADBLOCK_PANEL_URL,
+        embedLevelUrl: ADBLOCK_PANEL_URL,
+        flyTitle: "Settings",
+        headline: "ADBlockSetting",
+        id: "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e78",
+        provider: "PUZZLR",
+        rubric,
+        sourceId: "0",
+        teaserImage: img,
+        url: "/interactive/adblock-setting"
+      },
+      overrides: { __typename: "Overrides", flyTitle: "Settings", headline: "ADBlockSetting", rubric, teaserImage: img }
+    };
+    // 卡片二（备用）：/interactive/ 文章卡片格式，App 用内置网页打开
+    const articleItem = {
+      __typename: "CollectionArticleItem",
+      type: "ARTICLE_ITEM",
+      article: adBlockArticleTeaser()
+    };
+    if (onlyArticle) return articleItem.article;
+    function adBlockArticleTeaser() { return {
+        __typename: "Article",
+        id: "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e79",
+        tegId: "e5a1b10c5e774a1d9b0c0ad6b10c5e79",
+        url: "/interactive/adblock-setting",
+        rubric,
+        headline: "ADBlockSetting",
+        flyTitle: "Settings",
+        brand: "ECONOMIST",
+        byline: null,
+        dateFirstPublished: now,
+        dateline: null,
+        dateModified: now,
+        datePublished: now,
+        dateRevised: null,
+        estimatedReadTime: 1,
+        wordCount: 1,
+        printHeadline: null,
+        contentIdentity: { __typename: "ContentIdentity", articleType: "OTHER", forceAppWebView: true, leadMediaType: "NONE" },
+        section: { __typename: "Section", tegId: "e5a1b10c5e774a1d9b0c0ad6b10c5e7a", name: "Settings" },
+        teaserImage: null,
+        leadComponent: Object.assign({ type: "IMAGE" }, img),
+        narration: null,
+        podcast: null
+      };
+    }
+    return {
+      data: {
+        findTag: {
+          __typename: "Tag",
+          id: ADBLOCK_ENTRY_ID,
+          slug: "adblock-setting",
+          name: "ADBlockSetting",
+          description: rubric,
+          url: "/topics/adblock-setting",
+          richTopic: {
+            __typename: "RichTopic",
+            id: ADBLOCK_ENTRY_ID,
+            sourceId: "0",
+            seo: { __typename: "Seo", description: rubric, title: "ADBlockSetting" },
+            brand: "ECONOMIST",
+            identity: { __typename: "ImageComponent", url: img.url, height: img.height, width: img.width },
+            reverseChron: false,
+            components: [
+              {
+                __typename: "StandardCollection",
+                id: "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e7b",
+                headline: "ADBlockSetting",
+                type: "STANDARD_COLLECTION",
+                cta: { __typename: "Cta", link: "", text: "" },
+                items: [gameItem, articleItem]
+              }
+            ],
+            introduction: { __typename: "AnnotatedText", text: "Tap the card below to open ADBlockSetting.", textJson: [], annotations: [] },
+            teaserPrefix: ""
+          }
+        }
+      }
+    };
+  }
 
   // ==================== A0. 内置 ADBlockSetting 中文可视化设置面板 ====================
   function handleAdBlockSettingRequest() {
@@ -1303,13 +1411,23 @@ const BOOT=${bootPayload};
       return $done({});
     }
 
-    // A1. Firebase Realtime 失效通道：仅在脚本或设置变更时下发无 backoff 的纯版本失效通知；已同步时原样放行真实长连接
+    // A1. Firebase Realtime 失效通道：脚本 / 设置变了、App 上报的配置版本落后于本机下发过的版本、或本版脚本还没推过一次时，
+    //     回一个更高的版本号让 App 立刻重拉配置（不受拉取间隔限制）；其余时候原样放行真实长连接
     if (url.includes("firebaseremoteconfigrealtime.googleapis.com") && url.includes("streamFetchInvalidations")) {
-      const appliedSig = psRead(SIG_KEY);
-      if (appliedSig !== currentSig) {
+      const RT_ONCE_KEY = "EconomistPure_RT_Once";
+      const reqBody = typeof $request.body === "string" ? $request.body : "";
+      const lkvMatch = reqBody.match(/lastKnownVersionNumber["']?\s*[:=]\s*["']?(\d+)/);
+      const lkv = lkvMatch ? Number(lkvMatch[1]) : 0;
+      const servedVer = Number(psRead(VER_KEY)) || 0;
+      const needPush =
+        psRead(SIG_KEY) !== currentSig ||
+        (lkv > 0 && servedVer > 0 && lkv < servedVer) ||
+        psRead(RT_ONCE_KEY) !== "v20";
+      if (needPush) {
         const prevVer = Number(psRead(VER_KEY)) || BASE_VER;
-        const nextTarget = Math.max(prevVer, BASE_VER) + 1;
+        const nextTarget = Math.max(prevVer, BASE_VER, lkv) + 1;
         psWrite(nextTarget, TARGET_VER_KEY);
+        psWrite("v20", RT_ONCE_KEY);
         return $done({
           response: {
             status: 200,
@@ -1324,6 +1442,48 @@ const BOOT=${bootPayload};
         });
       }
       return $done({});
+    }
+
+    // A1b. 菜单 ADBlockSetting（TOPIC）点开后的话题页：本地生成，页面里一张卡片，点开就是设置面板
+    if (/operationName=FindTagTopic/.test(url) && (url.includes(ADBLOCK_ENTRY_ID) || /adblock-setting/i.test(url))) {
+      return $done({
+        response: {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store"
+          },
+          body: JSON.stringify(buildAdBlockTopicPage())
+        }
+      });
+    }
+    // A1c. 同一个话题页的文章列表（FindTagArticles）：本地回一篇 ADBlockSetting，避免服务器回 findTag:null 让整页报错
+    if (/operationName=FindTagArticles/.test(url) && (url.includes(ADBLOCK_ENTRY_ID) || /adblock-setting/i.test(url))) {
+      return $done({
+        response: {
+          status: 200,
+          headers: {
+            "content-type": "application/json; charset=utf-8",
+            "cache-control": "no-store"
+          },
+          body: JSON.stringify({
+            data: {
+              findTag: {
+                __typename: "Tag",
+                id: ADBLOCK_ENTRY_ID,
+                slug: "adblock-setting",
+                name: "ADBlockSetting",
+                description: "Choose the bottom bar, Today tabs and Weekly sections",
+                articles: {
+                  __typename: "ArticleConnection",
+                  edges: [{ __typename: "ArticleEdge", cursor: "1", node: buildAdBlockTopicPage(true) }],
+                  pageInfo: { __typename: "PageInfo", hasNextPage: false, hasPreviousPage: false, endCursor: "1" }
+                }
+              }
+            }
+          })
+        }
+      });
     }
 
     // A2. 右上角 Insider：默认放行真实节目单请求；仅当手动设隐藏右上角Insider=1 时本地秒空
@@ -1905,6 +2065,7 @@ const BOOT=${bootPayload};
           return true;
         });
 
+        // v22：菜单只画 TOPIC 条目，入口改成 TOPIC（点开走 FindTagTopic，由请求脚本本地回一个话题页）
         // v21：入口放进菜单里一定会显示的那一组（第一个带有效 id 条目的组，现在是「Current topics」）的最前面。
         //      v20 单独做成第一组没显示：App 很可能直接不画第一组（官方第一组「Weekly edition」也从来不显示），
         //      而「Current topics」里本来就有 ARTICLE + /interactive/ 的「Trump approval tracker」，同格式一定能显示、能点开
@@ -1914,8 +2075,8 @@ const BOOT=${bootPayload};
           url: {
             __typename: "ContentEntity",
             id: ADBLOCK_ENTRY_ID,
-            type: "ARTICLE",
-            canonicalUrl: "https://www.economist.com/interactive/adblock-setting"
+            type: "TOPIC",
+            canonicalUrl: "https://www.economist.com/topics/adblock-setting"
           }
         };
         const host = cleanedSections.find((sec) => Array.isArray(sec.items) && sec.items.some((it) => it && it.url && it.url.id && it.url.type && it.url.type !== "UNKNOWN"));
