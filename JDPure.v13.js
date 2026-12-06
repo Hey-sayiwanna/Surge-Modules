@@ -1,12 +1,16 @@
-// JDPure.v11.js — 京东 16.2+ 界面精简与去广告脚本 (Hey-sayiwanna)
-// v11：只剩两个开关（顶栏保留「特价」默认开、顶栏保留「新品」默认关），其余功能固定开着；
-//      首页图标整排去掉；特价页顶部分栏和商品流分类栏（推荐 / 特价权益 / 休闲食品…）全去掉，只剩商品；
-//      搜索页底部「京东热榜 / 今日热搜」榜单去掉（京东和秒送的搜索页都是 hotSearchTerms）；
-//      秒送独立页去「常点」，购物页去顶部两排图标，外卖页去「钓个外卖」横条、「超级补贴」和插在店铺里的横幅；
-//      秒送走 color.jddj.com 时也处理（v10 只认 api.m.jd.com，所以外卖页那排横条有时还在）；
-//      我的页去「设置」上的「工具」气泡和资产栏里的「秒送」券；
-//      重写：按 functionId 直接分发，删掉 16.2 已经不存在的旧接口兼容代码，不带 functionId 的请求不再进脚本
-(() => {
+// JDPure.v13.js — 京东 16.2+ / 京东外卖 界面精简与去广告脚本 (Hey-sayiwanna)
+// v13：商品页去底部「您有 1 个红包即将过期」黄条（wareBusiness 的 BottomTipBar）和分享键上的「领福利」气泡（queryWechatDomainActivity_jsf）；
+//      新品页改成「只藏不删」：v12 把楼层从页面数据里删掉，和服务器先渲染好的页面对不上，商品流顶上的分类就只剩文字了；
+//      现在页面数据只去悬浮广告，其余楼层用样式藏起来；秒送购物页去右下角「下单返现」悬浮窗；
+//      商品详情请求去掉 available-dictionary 头（模块里），服务器就不会回 Surge 解不开的字典压缩（dcb），脚本才处理得到
+// v12：外卖「我的」去「每日赚钱 · 超级月卡 · 领券中心 · 亲密卡 · 签到领券」一排；
+//      首页顶栏「特价」「新品」直接打开商品页，不再套多分栏容器（顶部「推荐 / 特价二手」「新品推荐 / 新奇集市…」那排没了）；
+//      新品页只留商品流，去掉新发布 / 十点抢新 / 尖货抽签 / 天天领红包和悬浮广告；
+//      秒送翻页接口 hours_feeds_page 也去插播横幅；
+//      试关京东私有加密通道（basicConfig JDCronet 开关）：外卖往下滑时翻页请求先走私有通道被拒、要等十来秒才改走 HTTPS，就是「加载中」卡住的原因
+// v11：只剩两个开关（顶栏保留「特价」「新品」），首页图标、特价分栏、搜索热榜、秒送常点 / 购物页图标 / 外卖横条全去，按 functionId 分发
+// 整个脚本包在 try 里：任何意外都直接放行原响应，绝不让 Surge 干等到超时（那样 App 会卡住）
+function jdpure() {
   const url = ($request && $request.url) || "";
 
   // 1. 开关：Surge 参数 → 京东「设置 → 去广告设置」里保存的值（优先）
@@ -37,19 +41,23 @@
   const body = $response && typeof $response.body === "string" ? $response.body : "";
   if (body.length < 10) return $done({});
 
-  // 3. 秒送「购物」页（H5 活动页）：加一段样式藏掉顶部两排图标（秒杀 · 新奇集市 · 9.9包邮…，class=quickLinks）
-  if (/^https?:\/\/pro\.m\.jd\.com\/mall\/active\/3qiRpDyYgnnYFbuzuTatBgbKdtFr\//.test(url)) {
-    if (body.includes("jdpure-shop")) return $done({});
-    const css = '<style id="jdpure-shop">.quickLinks{display:none!important}</style>';
-    const i = body.indexOf("</head>");
-    return $done(i > 0 ? { body: body.slice(0, i) + css + body.slice(i) } : {});
-  }
+  // 3. H5 活动页（秒送「购物」页 / 新品页）
+  if (/\/mall\/active\/(?:3qiRpDyYgnnYFbuzuTatBgbKdtFr|3ejBfFZtaQMQ4RYpBxHekmm9vyrs)\//.test(url)) return h5Page();
 
   const m = url.match(/[?&]functionId=([^&#]+)/);
-  const fid = m ? decodeURIComponent(m[1]) : "";
+  let fid = m ? m[1] : "";
+  try { fid = decodeURIComponent(fid); } catch (_) {}
+  // 商品详情（约 200 KB，下单主流程）不整包解析再生成，只把「BottomTipBar」这一段原样剪掉，其余一个字节都不动
+  if (fid === "wareBusiness") {
+    const cut = cutKey(body, "BottomTipBar");
+    return $done(cut === body ? {} : { body: cut });
+  }
   const H = handlers();
   const handler = (Object.prototype.hasOwnProperty.call(H, fid) && H[fid]) || (/^uniformRecommend/.test(fid) ? recommend : /^hours_feeds_\d+$/.test(fid) ? hoursFeeds : /^queryMessages/.test(fid) ? queryMessages : /^(?:payFinish|getPayFinish)\w*$/.test(fid) ? payFinish : /^(?:dp|dianping)/.test(fid) ? dianping : null);
   if (!handler) return $done({});
+  // 大响应先看一眼有没有要改的东西，没有就不解析
+  const NEED = { queryWechatDomainActivity_jsf: "bubbleTextContent", hotSearchTerms: '"rankName"' };
+  if (NEED[fid] && !body.includes(NEED[fid])) return $done({});
   const c = body.charAt(0) === "{" ? "{" : body.trimStart().charAt(0);
   if (c !== "{") return $done({});
   let obj;
@@ -58,6 +66,50 @@
   let changed = false;
   try { changed = handler(obj) === true; } catch (_) { changed = false; }
   return $done(changed ? { body: JSON.stringify(obj) } : {});
+
+  // ───────────────────────── H5 页 ─────────────────────────
+  // 页面是服务器先渲染好再由页面脚本接管的，楼层不能从数据里删（删了对不上，样式会乱），只用样式藏：
+  //   购物页：顶部两排图标（class=quickLinks）；新品页：除商品流（providerData 里带 tabList 的那层）以外的楼层（class=module_楼层号）。
+  // 悬浮广告（「下单返现」「赢明星红包」）不在服务器渲染的页面里，可以安全地从数据里去掉
+  function h5Page() {
+    if (body.includes("jdpure-h5")) return $done({});
+    const shop = url.includes("3qiRpDyYgnnYFbuzuTatBgbKdtFr");
+    const hide = shop ? [".quickLinks"] : [];
+    let out = body;
+    const mark = "window.__react_data__ = ";
+    const st = body.indexOf(mark);
+    const a = st < 0 ? -1 : st + mark.length;
+    const b = a < 0 ? -1 : body.indexOf("\n", a);
+    if (b > a) {
+      let raw = body.slice(a, b).trimEnd();
+      const semi = raw.endsWith(";");
+      if (semi) raw = raw.slice(0, -1);
+      let d = null;
+      try { d = JSON.parse(raw); } catch (_) { d = null; }
+      const ad = d && d.activityData;
+      if (ad && Array.isArray(ad.floorList)) {
+        if (!shop) {
+          const isFeed = (f) => f && f.providerData && Array.isArray(f.providerData.tabList);
+          if (ad.floorList.some(isFeed)) {
+            for (const f of ad.floorList) if (f && !isFeed(f) && f.moduleId != null && /^\d+$/.test(String(f.moduleId))) hide.push(".module_" + f.moduleId);
+          }
+        }
+        const isFloat = (f) => f && f.template === "floatLayer";
+        if (ad.floorList.some(isFloat) || (Array.isArray(ad.floatLayerList) && ad.floatLayerList.length)) {
+          ad.floorList = ad.floorList.filter((f) => !isFloat(f));
+          if (Array.isArray(ad.orderedFloorList)) ad.orderedFloorList = ad.orderedFloorList.filter((f) => !isFloat(f));
+          ad.floatLayerList = [];
+          if ("haveFloatLayer" in ad) ad.haveFloatLayer = false;
+          // 写回同一行；</ 和 U+2028/2029 要转义，不然会截断页面里的 <script>
+          const json = JSON.stringify(d).replace(/<\//g, "<\\/").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+          out = body.slice(0, a) + json + (semi ? ";" : "") + body.slice(b);
+        }
+      }
+    }
+    const i = out.indexOf("</head>");
+    if (hide.length && i > 0) out = out.slice(0, i) + '<style id="jdpure-h5">' + hide.join(",") + "{display:none!important}</style>" + out.slice(i);
+    return $done(out === body ? {} : { body: out });
+  }
 
   // ───────────────────────── 工具 ─────────────────────────
   function isAd(it) {
@@ -98,7 +150,7 @@
       qryAppBabelFloors: babelFloors, queryUpgradeMultiTab: babelTabs, welcomeHome,
       payFinish: payFinish, getPayFinish: payFinish, myOrderInfo, deliverLayer, orderTrackBusiness: deliverLayer,
       personinfoBusiness: personinfo, myjdSetBusiness: myjdSet, jdDiscoveryFloorWithList: discovery, videoHb_newCustomerHbLayer: newCustomerHb,
-      hotSearchTerms, hours_home: hoursHome, wmHome, getTabHomeInfo: tabHomeInfo, queryFloorDataForColor: floorDataForColor
+      hotSearchTerms, queryWechatDomainActivity_jsf: shareBubble, hours_home: hoursHome, hours_feeds_page: hoursFeedsPage, wmHome, getTabHomeInfo: tabHomeInfo, queryFloorDataForColor: floorDataForColor
     };
   }
 
@@ -124,6 +176,9 @@
     if (msg && msg.pushguide) { msg.pushguide.popUpTimes = "0"; msg.pushguide.requestTimes = "0"; msg.pushguide.pushDialogStyle4 = "0"; }
     if (d.JDXView && d.JDXView.TejiaTabTip && d.JDXView.TejiaTabTip.config) d.JDXView.TejiaTabTip.config.disable = true;
     if (d.JDXView && d.JDXView.xviewLaunchReqOptA2) d.JDXView.xviewLaunchReqOptA2.close = 1;
+    // v12：私有加密通道（抓包里首字节 16 5f 58 的连接，模块一直在拦）的开关和走它的接口名单都在 JDCronet 里（加密的），删掉让请求直接走 HTTPS，
+    //      省掉每次启动一百多次被拒的连接，也让秒送翻页不用先失败再等十来秒
+    if (d.JDCronet) del(d.JDCronet, ["enc_switch", "enc_businessTask"]);
     return true;
   }
 
@@ -259,6 +314,13 @@
       }
       const kept = mt.data.filter((tb) => tb && (keep.has(String(tb.tabName || "").trim()) || String(tb.tabType) === "0"));
       if (kept.length && kept.length !== mt.data.length) { mt.data = kept; ch = true; }
+      // v12：「特价」「新品」的链接去掉 mTabId，直接打开商品页，不再套顶部那排分栏（推荐 / 特价二手…）
+      for (const tb of mt.data) {
+        if (tb && /^(?:特价|新品)$/.test(String(tb.tabName || "").trim()) && typeof tb.url === "string" && /[?&]mTabId=/.test(tb.url)) {
+          tb.url = tb.url.replace(/([?&])mTabId=[^&#]*&?/, "$1").replace(/[?&]$/, "");
+          ch = true;
+        }
+      }
     }
     // 右上角轮播活动、活动日历引导、皮肤 / 浮层
     if (del(obj, ["promotionTabs", "calender", "floatLayer", "topBgImgBig", "pullDownFloor", "skinConfig", "searchIcon"])) ch = true;
@@ -374,6 +436,34 @@
     return true;
   }
 
+  // v13：从 JSON 文本里剪掉 "key":{...}（连同一个逗号），只认对象值；找不到或结构不对就原样返回。
+  //      商品页底部「您有 1 个红包即将过期，快去使用吧」黄条 = tnOverlayDataMap.BottomTipBar
+  function cutKey(text, key) {
+    const m = new RegExp('"' + key + '"\\s*:\\s*\\{').exec(text);
+    if (!m) return text;
+    let i = m.index + m[0].length, depth = 1, inStr = false;
+    for (; i < text.length && depth; i++) {
+      const ch = text.charCodeAt(i);
+      if (inStr) { if (ch === 92) i++; else if (ch === 34) inStr = false; }
+      else if (ch === 34) inStr = true;
+      else if (ch === 123) depth++;
+      else if (ch === 125) depth--;
+    }
+    if (depth) return text;
+    let a = m.index, b = i;
+    let j = b; while (j < text.length && /\s/.test(text[j])) j++;
+    if (text[j] === ",") b = j + 1;
+    else { let k = a - 1; while (k >= 0 && /\s/.test(text[k])) k--; if (text[k] === ",") a = k; else if (!(text[k] === "{" && text[j] === "}")) return text; }
+    return text.slice(0, a) + text.slice(b);
+  }
+  // v13：商品页右上角分享键上冒出来的「领福利」气泡（分享裂变活动），分享本身不受影响
+  function shareBubble(obj) {
+    const d = obj.data;
+    if (!d || typeof d !== "object" || !d.bubbleTextContent) return false;
+    d.bubbleTextContent = ""; d.redDotStatus = 0; d.hitActivity = false; d.isHitActivity = false;
+    return true;
+  }
+
   // 秒送页（hours_home）
   function hoursHome(obj) {
     const r = obj.result;
@@ -410,11 +500,7 @@
       for (const tab of r.feedsDataList) {
         if (!tab || !Array.isArray(tab.feedsDataVOList)) continue;
         const before = tab.feedsDataVOList.length;
-        const kept = tab.feedsDataVOList.filter((x) => {
-          if (!x) return false;
-          const bc = String((x.tnConfigVO && x.tnConfigVO.businessCode) || "");
-          return !/^HourlyGo_(?:CMS_Banner|Retail_Hot_Products\w*)$/.test(bc);
-        });
+        const kept = tab.feedsDataVOList.filter(isStoreItem);
         if (kept.length && kept.length !== before) {
           tab.feedsDataVOList = kept;
           if ("feedsTabDataSize" in tab) tab.feedsTabDataSize = typeof tab.feedsTabDataSize === "number" ? kept.length : String(kept.length); // 条数和列表对上（原来是字符串）
@@ -424,9 +510,28 @@
     }
     return ch;
   }
+  // 店铺流里插播的横幅（今日特价 / 偏好助手 = CMS_Banner）、超市穿插（Retail_Hot_Products）
+  function isStoreItem(x) {
+    return !!x && !/^HourlyGo_(?:CMS_Banner|Retail_Hot_Products\w*)$/.test(String((x.tnConfigVO && x.tnConfigVO.businessCode) || ""));
+  }
+  // v12：往下滑翻页（hours_feeds_page，第 2 页起）同样去插播；feedsTabDataSize 是累计条数，删几条就减几条
+  function hoursFeedsPage(obj) {
+    const r = obj.result;
+    if (!r || !Array.isArray(r.data)) return false;
+    const kept = r.data.filter(isStoreItem);
+    const n = r.data.length - kept.length;
+    if (!n || !kept.length) return false;
+    r.data = kept;
+    if (r.feedsTabDataSize != null && !isNaN(Number(r.feedsTabDataSize))) {
+      const v = Math.max(0, Number(r.feedsTabDataSize) - n);
+      r.feedsTabDataSize = typeof r.feedsTabDataSize === "number" ? v : String(v);
+    }
+    return true;
+  }
   function wmHome(obj) {
     if (!Array.isArray(obj.floors)) return false;
-    obj.floors = obj.floors.filter((f) => f && f.mId !== "newWalletIdFloor" && f.mId !== "recommendfloor");
+    // v12：「每日赚钱 · 超级月卡 · 领券中心 · 亲密卡 · 签到领券」那一排 = newIconfloorTN
+    obj.floors = obj.floors.filter((f) => f && f.mId !== "newWalletIdFloor" && f.mId !== "recommendfloor" && f.refId !== "newIconfloorTN");
     for (const f of obj.floors) if (f.data && f.data.tnData) del(f.data.tnData, ["newsInfo", "cardList", "cardListStatic", "walletList"]);
     return true;
   }
@@ -499,4 +604,5 @@
       '</script></body></html>';
     return reply(200, "text/html; charset=utf-8", html);
   }
-})();
+}
+try { jdpure(); } catch (_) { $done({}); }
