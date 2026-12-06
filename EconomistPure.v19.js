@@ -1,3 +1,10 @@
+// EconomistPure.v19.js — 经济学人 (The Economist) v21 (Hey-sayiwanna)
+// v21：ADBlockSetting 入口挪到菜单「Current topics」组的第一项（v20 单独放第一组没显示，官方第一组「Weekly edition」也从来不显示）；
+//      设置面板默认英文，右上角「中 / EN」切换（记在本机）；配置签名改为 v19，保存后会让 Firebase 重新拉配置
+// v20：菜单入口 ADBlockSetting 真正显示出来——v19 注入的条目是 type=UNKNOWN、id 为空，App 存菜单时把这种条目连同整组丢掉（官方的「Weekly edition」「Our A-to-Zs」也一样不显示）。
+//      现在照官方能显示、点开直接进内置网页的「Trump approval tracker」「Big Mac index」的格式：type=ARTICLE + 固定 UUID + /interactive/ 链接，
+//      作为菜单最上面单独一组「ADBlockSetting」；点开就是中文面板（底栏、Today 首页顶栏标签、Weekly 分栏，可勾选可排序）
+// v19 及更早说明见下一行
 // EconomistPure.v17.js — 经济学人 (The Economist) v19：修复 iPad (4.106.0) 首页下拉刷新卡白屏问题；左上角菜单顶部内置纯英文 ADBlockSetting 入口，点击打开全中文可视化配置面板（自由定制与排序底栏、Today 首页上方标签、Weekly 周刊上方分栏，保存后写入 Surge 本地存储并优先于模块参数） (Hey-sayiwanna)
 (() => {
   const url = (typeof $request !== "undefined" && $request && $request.url) || "";
@@ -362,6 +369,8 @@
   };
 
   const UI_CFG_KEY = "EconomistPure_UIConfig_v1";
+  // 菜单入口用的固定文章 id（UUID 格式，App 只校验非空和格式，点开 /interactive/ 链接不会拿它查文章）
+  const ADBLOCK_ENTRY_ID = "e5a1b10c-5e77-4a1d-9b0c-0ad6b10c5e77";
   let savedUiCfg = null;
   const rawUiStoreStr = psRead(UI_CFG_KEY);
   if (rawUiStoreStr) {
@@ -384,7 +393,7 @@
   const TARGET_VER_KEY = "EconomistPure_RC_TargetVer";
   const BASE_VER = 1000050;
   const currentSig =
-    "v17|" +
+    "v19|" +
     [
       activeUiCfg.bottomTabs.join("+"),
       activeUiCfg.homeMode,
@@ -469,7 +478,7 @@
     }).replace(/</g, "\\u003c");
 
     const html = `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -556,6 +565,7 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);font:15px/1.45
 .bar button{height:44px;border:0;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap}
 .btn-rst{flex:1;background:var(--pill);color:var(--fg);border:1px solid var(--line)}
 .btn-save{flex:2;background:var(--acc);color:#ffffff}
+html[lang="en"] .en,html[lang="en"] .chip-en{display:none}
 #appToast{position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99;background:rgba(15,23,42,0.95)!important;color:#f8fafc!important;border:1px solid rgba(255,255,255,0.14);padding:10px 16px;border-radius:12px;font-size:13.5px;font-weight:500;max-width:calc(100vw - 32px);text-align:center;display:none;box-shadow:0 8px 24px rgba(0,0,0,0.35)}
 </style>
 <script>
@@ -563,6 +573,9 @@ const BOOT=${bootPayload};
 (function(){
   var t = BOOT.urlTheme || localStorage.getItem("ep_ui_theme") || "dark";
   document.documentElement.setAttribute("data-theme", t);
+  var l = "en";
+  try { l = localStorage.getItem("ep_ui_lang") || "en"; } catch (_) {}
+  document.documentElement.setAttribute("lang", l === "zh" ? "zh-CN" : "en");
 })();
 </script>
 </head>
@@ -573,7 +586,10 @@ const BOOT=${bootPayload};
       <div class="hdr-t">经济学人界面与标签定制</div>
       <div class="hdr-s" id="statusSub"></div>
     </div>
-    <button class="th-btn" id="themeBtn" type="button" aria-label="切换深浅色">☀️</button>
+    <div style="display:flex;gap:8px;flex:none">
+      <button class="th-btn" id="langBtn" type="button" aria-label="Language" style="font-size:13px;font-weight:700">中</button>
+      <button class="th-btn" id="themeBtn" type="button" aria-label="Theme">☀️</button>
+    </div>
   </div>
 
   <div class="seg" id="navSeg">
@@ -613,9 +629,118 @@ const BOOT=${bootPayload};
   var weeklyMap = {};
   BOOT.weeklyCatalog.forEach(function(x){ weeklyMap[x.id] = x; });
 
+  // 界面语言：默认英文，右上角「中 / EN」切换，记在本机。界面文字按中文原文查表翻成英文
+  var LANG = "en";
+  try { LANG = localStorage.getItem("ep_ui_lang") || "en"; } catch (_) {}
+  var EN = {
+    "经济学人界面与标签定制": "Economist layout & tabs",
+    "底部导航栏": "Bottom bar",
+    "首页上方标签": "Today tabs",
+    "Weekly 标签": "Weekly tabs",
+    "说明：点击底部「保存设置」立即写入 Surge 本地存储，上滑关闭经济学人重新打开即可生效。若 5 分钟内刚加载过旧标签缓存未立即刷新，在右上角 Settings 点一次 Clear storage 即可。": "Tap Save to store the settings in Surge. Then swipe The Economist away and reopen it. If old tabs still show (the app caches them for about 5 minutes), use Settings → Clear app storage once.",
+    "恢复默认": "Reset",
+    "保存设置": "Save",
+    "当前生效：面板自定义配置": "Using: your saved settings",
+    "当前生效：Surge 模块默认参数": "Using: module defaults",
+    "（有未保存修改）": " (unsaved changes)",
+    "快捷预设方案": "Presets",
+    "仅支持 4 栏或 5 栏": "4 or 5 tabs only",
+    "精简四栏（推荐）": "Lean 4 (recommended)",
+    "播客四栏": "Podcasts 4",
+    "视频五栏": "Video 5",
+    "原版五栏": "Original 5",
+    "注：自由底栏基于官方 4.116.0+ 动态接口生效（iPhone）；iPadOS 17.4 旧版 4.106.0 底栏为客户端固定结构。": "Note: a custom bottom bar works on app 4.116.0+ (iPhone). On iPad (iPadOS 17.4, app 4.106.0) the bottom bar is fixed by the app.",
+    "当前已启用底栏（从左到右）": "Current bottom bar (left to right)",
+    "首栏固定": "Fixed",
+    "移除": "Remove",
+    "置顶": "Top",
+    "可添加底栏标签": "Add a tab",
+    "点击加入底栏": "Tap to add",
+    "已全部加入": "All tabs added",
+    "+ 添加": "+ Add",
+    "客户端底栏最少需保留 4 栏（仅识别 4 或 5 栏），请先添加第 5 栏再移除": "The app needs at least 4 tabs. Add a 5th tab before removing one.",
+    "客户端底栏最多支持 5 栏，请先在上方移除一栏": "The app allows at most 5 tabs. Remove one first.",
+    "首页（Today）上方标签显示模式": "Tabs at the top of Today",
+    "手机与 iPad 通用": "iPhone and iPad",
+    "全部默认": "Default",
+    "自选与排序": "Custom",
+    "隐藏整个顶栏": "Hide all",
+    "默认 15 项全选": "All 15 default",
+    "核心政经精简（8项）": "Core 8",
+    "仅留中美财经科技（5项）": "China, US, money, tech (5)",
+    "已设为隐藏首页顶部横向标签栏（左上角菜单与 ADBlockSetting 入口仍正常保留）": "The tab row on Today is hidden. The ≡ menu and ADBlockSetting still work.",
+    "已启用首页标签（首栏主页自动保留）": "Tabs shown (the first one always stays)",
+    "主页首栏": "Home",
+    "若需清空整个顶栏，请点击上方「隐藏整个顶栏」": "To remove every tab, choose “Hide all” above.",
+    "可添加 / 扩展专题标签": "More tabs",
+    "含 1843、人工智能等隐藏专题": "Includes 1843, AI and other topics",
+    "全部可选标签均已启用": "Every tab is already shown",
+    "Weekly（周刊）上方分栏标签": "Sections at the top of Weekly",
+    "全部官方分栏": "All sections",
+    "自选分栏与排序": "Custom",
+    "全部 21 项标准分栏": "All 21 sections",
+    "高频必读精简（10项）": "Must-reads (10)",
+    "去来信/指标/讣闻（18项）": "No letters, indicators, obituary (18)",
+    "自动保留特刊罕见栏目": "Keep rare special sections",
+    "遇到圣诞双周刊等未列出的特殊专题时自动附在末尾不丢失": "Sections not in this list (e.g. the Christmas double issue) are added at the end",
+    "已启用周刊分栏（按顺序排列）": "Sections shown (in order)",
+    "周刊至少需保留 1 个分栏": "Keep at least one section",
+    "已隐藏的周刊分栏": "Hidden sections",
+    "点击可重新加入": "Tap to add back",
+    "当前显示全部周刊分栏": "All sections are shown",
+    "保存成功！上滑划掉经济学人重开即可生效": "Saved. Swipe The Economist away and reopen it.",
+    "保存失败，请重试": "Save failed, please try again",
+    "保存失败：请检查 Surge MITM 与脚本开关": "Save failed: check Surge MITM and the module",
+    "再点一次确认": "Tap again to confirm",
+    "已恢复为 Surge 模块默认参数": "Back to module defaults",
+    "恢复默认失败，请重试": "Reset failed, please try again",
+    "主屏精选流（固定首栏）": "Main feed (always first)",
+    "当期与往期杂志全刊": "This week's issue and past issues",
+    "填字与新闻问答小游戏": "Crosswords and news quizzes",
+    "关注话题与个性化推荐流": "Followed topics and picks for you",
+    "The Intelligence 等音频节目": "The Intelligence and other shows",
+    "深度报道长视频列表": "Long-form video",
+    "竖屏短视频快讯": "Short vertical videos",
+    "Insider 视频专栏剧集": "Insider video series"
+  };
+  // 栏目名直接按语言取（中英名在各自目录里，不走查表，免得「美国」在首页和周刊里英文不同）
+  function nm(meta){ return LANG === "zh" ? meta.zh : meta.en; }
+  var EN_KEYS = Object.keys(EN).sort(function(a, b){ return b.length - a.length; });
+  function tr(text){
+    if (LANG === "zh" || !text || !/[\\u4e00-\\u9fff]/.test(text)) return text;
+    var raw = String(text), core = raw.trim();
+    if (EN[core] !== undefined) return raw.replace(core, EN[core]);
+    var m;
+    if ((m = core.match(/^已选 (\\d+) \\/ 5 栏$/))) return m[1] + " / 5 selected";
+    if ((m = core.match(/^共 (\\d+) 项$/))) return m[1] + " items";
+    var out = raw;
+    for (var i = 0; i < EN_KEYS.length; i++) if (out.indexOf(EN_KEYS[i]) >= 0) out = out.split(EN_KEYS[i]).join(EN[EN_KEYS[i]]);
+    return out;
+  }
+  // 把页面里的中文原文换成当前语言（原文记在节点上，来回切换不丢）
+  function translateTree(root){
+    var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode())) {
+      if (n.__zh === undefined) n.__zh = n.nodeValue;
+      var v = tr(n.__zh);
+      if (n.nodeValue !== v) n.nodeValue = v;
+    }
+  }
+  function syncLangBtn(){
+    document.documentElement.setAttribute("lang", LANG === "zh" ? "zh-CN" : "en");
+    document.getElementById("langBtn").textContent = LANG === "zh" ? "EN" : "中";
+  }
+  syncLangBtn();
+  document.getElementById("langBtn").onclick = function(){
+    LANG = LANG === "zh" ? "en" : "zh";
+    try { localStorage.setItem("ep_ui_lang", LANG); } catch (_) {}
+    syncLangBtn();
+    render();
+  };
+
   function showToast(msg, ms){
     var el = document.getElementById("appToast");
-    el.textContent = msg;
+    el.textContent = tr(msg);
     el.style.display = "block";
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ el.style.display = "none"; }, ms || 2200);
@@ -711,7 +836,7 @@ const BOOT=${bootPayload};
       var left = document.createElement("div");
       left.className = "item-l";
       left.innerHTML = '<div class="idx' + (idx === 0 ? ' pin' : '') + '">' + (idx + 1) + '</div>' +
-        '<div class="txt"><div class="zh">' + meta.zh + '<span class="en">' + meta.en + '</span></div>' +
+        '<div class="txt"><div class="zh">' + nm(meta) + '<span class="en">' + meta.en + '</span></div>' +
         (meta.desc ? '<div class="desc">' + meta.desc + '</div>' : '') + '</div>';
       row.appendChild(left);
 
@@ -772,7 +897,7 @@ const BOOT=${bootPayload};
         var c = document.createElement("button");
         c.type = "button";
         c.className = "chip";
-        c.innerHTML = '<div class="chip-t"><div class="chip-zh">' + meta.zh + '</div><div class="chip-en">' + meta.en + '</div></div><div class="chip-add">+ 添加</div>';
+        c.innerHTML = '<div class="chip-t"><div class="chip-zh">' + nm(meta) + '</div><div class="chip-en">' + meta.en + '</div></div><div class="chip-add">+ 添加</div>';
         c.onclick = function(){
           if (S.bottomTabs.length >= 5) {
             showToast("客户端底栏最多支持 5 栏，请先在上方移除一栏");
@@ -854,7 +979,7 @@ const BOOT=${bootPayload};
       row.className = "item";
       var left = document.createElement("div");
       left.className = "item-l";
-      left.innerHTML = '<div class="idx">' + (idx + 1) + '</div><div class="txt"><div class="zh">' + meta.zh + '<span class="en">' + meta.en + '</span></div></div>';
+      left.innerHTML = '<div class="idx">' + (idx + 1) + '</div><div class="txt"><div class="zh">' + nm(meta) + '<span class="en">' + meta.en + '</span></div></div>';
       row.appendChild(left);
 
       var acts = document.createElement("div");
@@ -924,7 +1049,7 @@ const BOOT=${bootPayload};
         var c = document.createElement("button");
         c.type = "button";
         c.className = "chip";
-        c.innerHTML = '<div class="chip-t"><div class="chip-zh">' + meta.zh + '</div><div class="chip-en">' + meta.en + '</div></div><div class="chip-add">+ 添加</div>';
+        c.innerHTML = '<div class="chip-t"><div class="chip-zh">' + nm(meta) + '</div><div class="chip-en">' + meta.en + '</div></div><div class="chip-add">+ 添加</div>';
         c.onclick = function(){
           if (S.homeMode !== "custom") {
             S.homeMode = "custom";
@@ -1011,7 +1136,7 @@ const BOOT=${bootPayload};
       row.className = "item";
       var left = document.createElement("div");
       left.className = "item-l";
-      left.innerHTML = '<div class="idx">' + (idx + 1) + '</div><div class="txt"><div class="zh">' + meta.zh + '<span class="en">' + meta.en + '</span></div></div>';
+      left.innerHTML = '<div class="idx">' + (idx + 1) + '</div><div class="txt"><div class="zh">' + nm(meta) + '<span class="en">' + meta.en + '</span></div></div>';
       row.appendChild(left);
 
       var acts = document.createElement("div");
@@ -1081,7 +1206,7 @@ const BOOT=${bootPayload};
         var c = document.createElement("button");
         c.type = "button";
         c.className = "chip";
-        c.innerHTML = '<div class="chip-t"><div class="chip-zh">' + meta.zh + '</div><div class="chip-en">' + meta.en + '</div></div><div class="chip-add">+ 添加</div>';
+        c.innerHTML = '<div class="chip-t"><div class="chip-zh">' + nm(meta) + '</div><div class="chip-en">' + meta.en + '</div></div><div class="chip-add">+ 添加</div>';
         c.onclick = function(){
           if (S.weeklyMode !== "custom") {
             S.weeklyMode = "custom";
@@ -1104,6 +1229,7 @@ const BOOT=${bootPayload};
     if (curTab === "bottom") renderBottom(root);
     else if (curTab === "home") renderHome(root);
     else renderWeekly(root);
+    translateTree(document.body);
   }
 
   document.getElementById("saveBtn").onclick = function(){
@@ -1132,16 +1258,16 @@ const BOOT=${bootPayload};
     var btn = this;
     if (!resetArmed) {
       resetArmed = true;
-      btn.textContent = "再点一次确认";
+      btn.textContent = tr("再点一次确认");
       if (resetTimer) clearTimeout(resetTimer);
       resetTimer = setTimeout(function(){
         resetArmed = false;
-        btn.textContent = "恢复默认";
+        btn.textContent = tr("恢复默认");
       }, 2500);
       return;
     }
     resetArmed = false;
-    btn.textContent = "恢复默认";
+    btn.textContent = tr("恢复默认");
     fetch("/interactive/adblock-setting/reset?_t=" + Date.now())
       .then(function(r){ return r.json(); })
       .then(function(j){
@@ -1766,7 +1892,7 @@ const BOOT=${bootPayload};
         const cleanedSections = mh.sections.filter((sec) => {
           if (!sec || typeof sec !== "object") return false;
           const st = String(sec.title || "").trim();
-          if (Array.isArray(sec.items) && sec.items.some((it) => it && it.text === "ADBlockSetting")) return false;
+          if (Array.isArray(sec.items) && sec.items.length > 0 && sec.items.every((it) => it && (it.text === "ADBlockSetting" || /adblock-setting/i.test(String((it.url && it.url.canonicalUrl) || ""))))) return false;
           if (!args.keep_tab_podcasts && /\bpodcasts?\b/i.test(st)) return false;
           if (args.hide_insider && !args.keep_home_video && /\b(?:videos?|insider)\b/i.test(st)) return false;
           if (Array.isArray(sec.items)) {
@@ -1779,23 +1905,26 @@ const BOOT=${bootPayload};
           return true;
         });
 
-        const adBlockSection = {
-          __typename: "NavSection",
-          title: "Settings",
-          items: [
-            {
-              __typename: "NavSectionItem",
-              text: "ADBlockSetting",
-              url: {
-                __typename: "ContentEntity",
-                id: "",
-                type: "UNKNOWN",
-                canonicalUrl: "https://www.economist.com/interactive/adblock-setting"
-              }
-            }
-          ]
+        // v21：入口放进菜单里一定会显示的那一组（第一个带有效 id 条目的组，现在是「Current topics」）的最前面。
+        //      v20 单独做成第一组没显示：App 很可能直接不画第一组（官方第一组「Weekly edition」也从来不显示），
+        //      而「Current topics」里本来就有 ARTICLE + /interactive/ 的「Trump approval tracker」，同格式一定能显示、能点开
+        const adBlockItem = {
+          __typename: "NavSectionItem",
+          text: "ADBlockSetting",
+          url: {
+            __typename: "ContentEntity",
+            id: ADBLOCK_ENTRY_ID,
+            type: "ARTICLE",
+            canonicalUrl: "https://www.economist.com/interactive/adblock-setting"
+          }
         };
-        mh.sections = [adBlockSection, ...cleanedSections];
+        const host = cleanedSections.find((sec) => Array.isArray(sec.items) && sec.items.some((it) => it && it.url && it.url.id && it.url.type && it.url.type !== "UNKNOWN"));
+        if (host) {
+          host.items = [adBlockItem, ...host.items.filter((it) => !(it && (it.text === "ADBlockSetting" || /adblock-setting/i.test(String((it.url && it.url.canonicalUrl) || "")))))];
+        } else {
+          cleanedSections.unshift({ __typename: "NavSection", title: "Settings", items: [adBlockItem] });
+        }
+        mh.sections = cleanedSections;
         changed = true;
       }
     }
