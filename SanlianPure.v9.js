@@ -1,10 +1,8 @@
-// SanlianPure.v6.js — 三联中读去广告、去悬浮残影叉号、完整保留会员页功能仅隐藏到期时间与数字刊全文+音频解锁脚本 (Hey-sayiwanna)
+// SanlianPure.v9.js — 三联中读界面净化、保留原商城图标改「设置」面板与阅读增强脚本 (Hey-sayiwanna)
 (() => {
-  if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 2) {
-    return $done({});
-  }
-  const rawBody = $response.body;
   const url = ($request && $request.url) || "";
+  const SETTINGS_KEY = "SanlianPure_Settings_v1";
+  const CACHE_KEY = "SanlianPure_ArticleCache_v1";
 
   const args = {
     unlock_mag: 1,
@@ -21,6 +19,32 @@
     hide_banner: 1,
     hide_market_tab: 1
   };
+
+  const PANEL_BOOL_KEYS = [
+    "keep_recommend",
+    "keep_youth_news",
+    "keep_audiobook",
+    "keep_course",
+    "keep_podcast",
+    "keep_youth_zone",
+    "clean_tabs",
+    "hide_banner",
+    "clean_mine"
+  ];
+
+  const VALID_DEFAULT_TABS = new Set([
+    "0", "数字刊", "推荐", "少年新闻", "听书", "课程", "播客", "青少专区"
+  ]);
+
+  const CHANNEL_SWITCH_BY_NAME = {
+    "推荐": "keep_recommend",
+    "少年新闻": "keep_youth_news",
+    "听书": "keep_audiobook",
+    "课程": "keep_course",
+    "播客": "keep_podcast",
+    "青少专区": "keep_youth_zone"
+  };
+
   const ARG_MAP = {
     "解锁数字刊全文": "unlock_mag", unlock_mag: "unlock_mag",
     "隐藏到期时间": "hide_expire", hide_expire: "hide_expire",
@@ -37,6 +61,10 @@
     "隐藏底栏大促": "hide_market_tab", hide_market_tab: "hide_market_tab"
   };
 
+  const store = typeof $persistentStore !== "undefined" && $persistentStore ? $persistentStore : null;
+  const readStore = (k) => { try { return store && typeof store.read === "function" ? store.read(k) : null; } catch (_) { return null; } };
+  const writeStore = (v, k) => { try { if (store && typeof store.write === "function") return store.write(v, k); } catch (_) {} return false; };
+
   if (typeof $argument === "string" && $argument.length > 0) {
     for (const pair of $argument.split("&")) {
       const eq = pair.indexOf("=");
@@ -46,16 +74,172 @@
       try { k = decodeURIComponent(k); } catch (_) {}
       try { v = decodeURIComponent(v); } catch (_) {}
       const mapped = ARG_MAP[k];
-      if (!mapped || (v === "" && mapped !== "default_tab") || v.startsWith("{{{")) continue;
+      if (!mapped || (v === "" && mapped !== "default_tab") || v.startsWith("{{")) continue;
       if (mapped === "default_tab") {
         args.default_tab = v || "0";
       } else {
-        const n = Number(v);
-        args[mapped] = Number.isNaN(n) ? args[mapped] : n;
+        const lv = v.toLowerCase();
+        if (lv === "false") {
+          args[mapped] = 0;
+        } else if (lv === "true") {
+          args[mapped] = 1;
+        } else {
+          const n = Number(v);
+          if (!Number.isNaN(n)) args[mapped] = n ? 1 : 0;
+        }
       }
     }
   }
 
+  let savedPanel = null;
+  try {
+    const rawSaved = readStore(SETTINGS_KEY);
+    if (rawSaved && rawSaved.length > 2) {
+      const p = JSON.parse(rawSaved);
+      if (p && typeof p === "object") savedPanel = p;
+    }
+  } catch (_) {
+    savedPanel = null;
+  }
+  if (savedPanel) {
+    if (typeof savedPanel.default_tab === "string" && VALID_DEFAULT_TABS.has(savedPanel.default_tab.trim())) {
+      args.default_tab = savedPanel.default_tab.trim();
+    }
+    for (const k of PANEL_BOOL_KEYS) {
+      if (k in savedPanel) args[k] = Number(savedPanel[k]) ? 1 : 0;
+    }
+  }
+
+  // 请求阶段：处理底栏「设置」面板页面与保存/重置（同时兜底拦截原商城根路径，冷启动未刷新前点击同样直达设置页）
+  if (typeof $response === "undefined") {
+    if (
+      /^https?:\/\/(?:ny\.zdline\.cn|apis\.lifeweek\.com\.cn)\/slpure\//.test(url) ||
+      /^https?:\/\/apputentnp99646\.h5\.(?:xiaoeknow|xet\.pomoho)\.com\/(?:(?:\?|#|$)|slpure\/)/.test(url)
+    ) {
+      return renderSettingsPanel();
+    }
+    return $done({});
+  }
+
+  function renderSettingsPanel() {
+    const method = String(($request && $request.method) || "GET").toUpperCase();
+    const reply = (status, ct, b) =>
+      $done({
+        response: {
+          status,
+          headers: {
+            "Content-Type": ct,
+            "Cache-Control": "no-store, no-cache, must-revalidate"
+          },
+          body: b
+        }
+      });
+
+    if (/\/slpure\/save(?:[/?#]|$)/.test(url) && method === "POST") {
+      let inc;
+      try { inc = JSON.parse(($request && $request.body) || "{}"); } catch (_) { return reply(400, "application/json; charset=utf-8", '{"ok":false}'); }
+      if (!inc || typeof inc !== "object") return reply(400, "application/json; charset=utf-8", '{"ok":false}');
+      const next = {};
+      const dt = typeof inc.default_tab === "string" ? inc.default_tab.trim() : "0";
+      next.default_tab = VALID_DEFAULT_TABS.has(dt) ? dt : "0";
+      for (const k of PANEL_BOOL_KEYS) {
+        next[k] = k in inc ? (Number(inc[k]) ? 1 : 0) : 1;
+      }
+      const reqKey = CHANNEL_SWITCH_BY_NAME[next.default_tab];
+      if (reqKey) next[reqKey] = 1;
+      writeStore(JSON.stringify(next), SETTINGS_KEY);
+      return reply(200, "application/json; charset=utf-8", '{"ok":true}');
+    }
+
+    if (/\/slpure\/reset(?:[/?#]|$)/.test(url)) {
+      writeStore("", SETTINGS_KEY);
+      return reply(200, "application/json; charset=utf-8", '{"ok":true}');
+    }
+
+    const TABS = [
+      { v: "0", n: "跟随App" },
+      { v: "数字刊", n: "数字刊" },
+      { v: "推荐", n: "推荐" },
+      { v: "少年新闻", n: "少年新闻" },
+      { v: "听书", n: "听书" },
+      { v: "课程", n: "课程" },
+      { v: "播客", n: "播客" },
+      { v: "青少专区", n: "青少专区" }
+    ];
+    const CH_ITEMS = [
+      { k: "keep_recommend", n: "保留「推荐」", ch: "推荐" },
+      { k: "keep_youth_news", n: "保留「少年新闻」", ch: "少年新闻" },
+      { k: "keep_audiobook", n: "保留「听书」", ch: "听书" },
+      { k: "keep_course", n: "保留「课程」", ch: "课程" },
+      { k: "keep_podcast", n: "保留「播客」", ch: "播客" },
+      { k: "keep_youth_zone", n: "保留「青少专区」", ch: "青少专区" }
+    ];
+    const UI_ITEMS = [
+      { k: "clean_tabs", n: "精简顶栏营销入口", d: "剔除训练营、大会员、企业版、活人感、文明寻踪及频道花哨底图" },
+      { k: "hide_banner", n: "隐藏轮播与金刚区", d: "去掉推荐页与数字刊页顶部的轮播横幅、图标排及促销栏" },
+      { k: "clean_mine", n: "精简「我的」页面", d: "关闭「Hi~ Ai速读」横幅及礼品卡、推广分销、兑换红点等服务端推广项" }
+    ];
+
+    const cur = { default_tab: args.default_tab };
+    for (const k of PANEL_BOOL_KEYS) cur[k] = args[k] ? 1 : 0;
+    const payload = JSON.stringify({ tabs: TABS, chItems: CH_ITEMS, uiItems: UI_ITEMS, cur, saved: !!savedPanel }).replace(/</g, "\\u003c");
+
+    const html =
+      '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">' +
+      '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">' +
+      '<title>去广告设置</title><style>' +
+      ':root{--bg:#f2f2f7;--card:#fff;--fg:#1c1c1e;--sub:#8e8e93;--line:#e5e5ea;--pill:#f2f2f7;--acc:#5b578e;--sel:#5b578e;--selFg:#fff}' +
+      '@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f2f2f7;--sub:#98989f;--line:#38383a;--pill:#2c2c2e;--acc:#7b76b8;--sel:#7b76b8;--selFg:#fff}}' +
+      '*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}' +
+      'body{margin:0;background:var(--bg);color:var(--fg);font:16px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(98px + env(safe-area-inset-bottom,0px))}' +
+      '.hd{display:flex;align-items:baseline;justify-content:space-between;margin:2px 4px 10px}.hd b{font-size:20px;font-weight:700}.hd span{font-size:12px;color:var(--sub)}' +
+      '.sec{font-size:13px;color:var(--sub);margin:14px 4px 7px}' +
+      '.card{background:var(--card);border-radius:12px;overflow:hidden}' +
+      '.chips{display:flex;flex-wrap:wrap;gap:8px;padding:13px 14px 10px}' +
+      '.chip{padding:7px 12px;border-radius:8px;background:var(--pill);color:var(--fg);font-size:13px;border:1px solid transparent;user-select:none;cursor:pointer}' +
+      '.chip.on{background:var(--sel);color:var(--selFg);font-weight:600}' +
+      '.cap{font-size:12px;color:var(--sub);padding:0 14px 12px;line-height:1.45}' +
+      '.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:.5px solid var(--line)}.row:first-child{border-top:0}' +
+      '.t{font-size:16px;line-height:1.3}.d{font-size:12px;color:var(--sub);margin-top:3px;line-height:1.4}' +
+      '.sw{position:relative;width:51px;height:31px;flex:none}.sw input{display:none}' +
+      '.sw i{position:absolute;inset:0;border-radius:31px;background:var(--line);transition:background .15s}' +
+      '.sw i:after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.22);transition:transform .15s}' +
+      '.sw input:checked+i{background:#34c759}.sw input:checked+i:after{transform:translateX(20px)}' +
+      '.note{font-size:12px;color:var(--sub);margin:10px 4px;line-height:1.5}' +
+      '.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:10px;padding:10px 16px calc(12px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:.5px solid var(--line)}' +
+      '.bar button{flex:1;height:46px;border:0;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer}' +
+      '.reset{background:var(--card);color:var(--fg)}.save{background:var(--acc);color:#fff}' +
+      '#toast{position:fixed;left:50%;top:42%;transform:translateX(-50%);background:rgba(0,0,0,.82);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;display:none;z-index:99;white-space:nowrap}' +
+      '</style></head><body>' +
+      '<div class="hd"><b>去广告设置</b><span id="src"></span></div>' +
+      '<div class="sec">启动默认频道</div>' +
+      '<div class="card"><div class="chips" id="tabs"></div><div class="cap">选「跟随App」时沿用三联中读「我的 → 右上角设置 → 设置默认频道」的选择；选具体频道则每次冷启动直达该栏。</div></div>' +
+      '<div class="sec">首页顶栏保留频道（「数字刊」常驻保留）</div>' +
+      '<div class="card" id="chBox"></div>' +
+      '<div class="sec">界面与推广精简</div>' +
+      '<div class="card" id="uiBox"></div>' +
+      '<div class="note">开屏广告、弹窗、悬浮残影叉号、底栏大促商城与有赞带货一直自动去除；模块顶部两个基础参数保留在 Surge 模块「编辑参数」里。点「保存」后把三联中读从后台划掉重新打开生效。</div>' +
+      '<div class="bar"><button type="button" class="reset" id="reset">恢复默认</button><button type="button" class="save" id="save">保存</button></div>' +
+      '<div id="toast"></div>' +
+      '<script>var D=' + payload + ',S={default_tab:D.cur.default_tab||"0"},CB={};' +
+      'D.chItems.concat(D.uiItems).forEach(function(it){S[it.k]=D.cur[it.k]?1:0});' +
+      'var srcEl=document.getElementById("src");srcEl.textContent=D.saved?"已保存自定义":"默认设置";' +
+      'var tabsEl=document.getElementById("tabs");' +
+      'function renderTabs(){tabsEl.innerHTML="";D.tabs.forEach(function(tb){var el=document.createElement("div");el.className="chip"+(S.default_tab===tb.v?" on":"");el.textContent=tb.n;el.onclick=function(){S.default_tab=tb.v;D.chItems.forEach(function(ci){if(ci.ch===tb.v){S[ci.k]=1;if(CB[ci.k])CB[ci.k].checked=true}});renderTabs()};tabsEl.appendChild(el)})}' +
+      'function buildRows(boxId,list){var box=document.getElementById(boxId);list.forEach(function(it){var r=document.createElement("div");r.className="row";var left=document.createElement("div");var t=document.createElement("div");t.className="t";t.textContent=it.n;left.appendChild(t);if(it.d){var d=document.createElement("div");d.className="d";d.textContent=it.d;left.appendChild(d)}r.appendChild(left);var lb=document.createElement("label");lb.className="sw";var cb=document.createElement("input");cb.type="checkbox";cb.checked=!!S[it.k];CB[it.k]=cb;cb.onchange=function(){if(!cb.checked&&it.ch&&S.default_tab===it.ch){S.default_tab="0";renderTabs()}S[it.k]=cb.checked?1:0};lb.appendChild(cb);lb.appendChild(document.createElement("i"));r.appendChild(lb);box.appendChild(r)})}' +
+      'renderTabs();buildRows("chBox",D.chItems);buildRows("uiBox",D.uiItems);' +
+      'function toast(m){var t=document.getElementById("toast");t.textContent=m;t.style.display="block";setTimeout(function(){t.style.display="none"},1700)}' +
+      'document.getElementById("save").onclick=function(){fetch("/slpure/save",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(S)}).then(function(r){return r.json()}).then(function(j){toast(j.ok?"已保存，划掉三联中读重开生效":"保存失败");if(j.ok)srcEl.textContent="已保存自定义"}).catch(function(){toast("保存失败：Surge 未接住请求")})};' +
+      'var armed=0;document.getElementById("reset").onclick=function(){var b=this;if(!armed){armed=1;b.textContent="再点一次确认";setTimeout(function(){armed=0;b.textContent="恢复默认"},2500);return}fetch("/slpure/reset",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"}).then(function(){toast("已恢复默认设置");setTimeout(function(){location.reload()},800)})};' +
+      '</script></body></html>';
+
+    return reply(200, "text/html; charset=utf-8", html);
+  }
+
+  if (!$response || typeof $response.body !== "string" || $response.body.length < 2) {
+    return $done({});
+  }
+  const rawBody = $response.body;
   let obj;
   try {
     obj = JSON.parse(rawBody);
@@ -64,19 +248,18 @@
   }
   if (!obj || typeof obj !== "object") return $done({});
 
-  const CACHE_KEY = "SanlianPure_ArticleCache_v1";
   const PROMO_TAB_NAMES = new Set(["训练营", "大会员", "企业版", "活人感", "文明寻踪", "商城", "市集"]);
-  const CHANNEL_SWITCH_BY_NAME = {
-    "推荐": "keep_recommend",
-    "少年新闻": "keep_youth_news",
-    "听书": "keep_audiobook",
-    "课程": "keep_course",
-    "播客": "keep_podcast",
-    "青少专区": "keep_youth_zone"
-  };
-
-  const finish = () => $done({ body: JSON.stringify(obj) });
   const expText = () => (args.hide_expire ? "" : "2099-12-31");
+
+  function finish(stripCache) {
+    if (!stripCache) return $done({ body: JSON.stringify(obj) });
+    const hdrs = Object.assign({}, ($response && $response.headers) || {});
+    for (const hk of Object.keys(hdrs)) {
+      if (/^(?:etag|last-modified|cache-control)$/i.test(hk)) delete hdrs[hk];
+    }
+    hdrs["Cache-Control"] = "no-store";
+    return $done({ headers: hdrs, body: JSON.stringify(obj) });
+  }
 
   function clearExpireFieldsInSubCard(sub) {
     if (!sub || typeof sub !== "object") return;
@@ -91,21 +274,13 @@
   }
 
   function readArticleCache() {
-    try {
-      if (typeof $persistentStore !== "undefined" && $persistentStore && typeof $persistentStore.read === "function") {
-        const raw = $persistentStore.read(CACHE_KEY);
-        if (raw && raw.length > 2) return JSON.parse(raw);
-      }
-    } catch (_) {}
-    return null;
+    const raw = readStore(CACHE_KEY);
+    if (!raw || raw.length <= 2) return null;
+    try { return JSON.parse(raw); } catch (_) { return null; }
   }
 
   function writeArticleCache(entry) {
-    try {
-      if (typeof $persistentStore !== "undefined" && $persistentStore && typeof $persistentStore.write === "function") {
-        $persistentStore.write(JSON.stringify(entry), CACHE_KEY);
-      }
-    } catch (_) {}
+    writeStore(JSON.stringify(entry), CACHE_KEY);
   }
 
   function fetchLegacyFullArticle(artId, cb) {
@@ -134,9 +309,7 @@
               readTime: typeof dm.readTime === "string" ? dm.readTime : "",
               audioUrl: typeof dm.audio_url === "string" ? dm.audio_url : ""
             };
-            if (entry.content.length > 0 || entry.audioUrl.length > 0) {
-              writeArticleCache(entry);
-            }
+            if (entry.content.length > 0 || entry.audioUrl.length > 0) writeArticleCache(entry);
             return cb(entry);
           }
         } catch (_) {}
@@ -172,16 +345,29 @@
       return finish();
     }
 
-    // 2. 底部导航栏动态「大促/市集」换皮与悬浮购物车清理
+    // 2. 底部导航栏第 2 格保留原「商城」购物袋图标，仅将名称改为「设置」并指向去广告设置面板
     if (url.includes("/navigation/bottom/search")) {
-      if (args.hide_market_tab) {
-        obj.model = null;
-        obj.resultCode = "FAIL";
-        obj.success = false;
-      } else if (obj.model && typeof obj.model === "object") {
-        obj.model.cartShow = 0;
-      }
-      return finish();
+      obj.model = {
+        id: 1,
+        name: "设置",
+        routineDefaultIcon: "https://ny.zdline.cn/slpure/mall_light.png",
+        routineDefaultFont: "#87868B",
+        routineSelectedIcon: "https://ny.zdline.cn/slpure/mall_light_sel.png",
+        routineSelectedFont: "#555184",
+        darkDefaultIcon: "https://ny.zdline.cn/slpure/mall_dark.png",
+        darkDefaultFont: "#677285",
+        darkSelectedIcon: "https://ny.zdline.cn/slpure/mall_dark_sel.png",
+        darkSelectedFont: "#8E8AC8",
+        linkUrl: "https://ny.zdline.cn/slpure/settings",
+        alternateField: "",
+        cartShow: 0,
+        userRegist: 0
+      };
+      obj.resultCode = "SUCCESS";
+      obj.resultCodeBean = "SUCCESS";
+      obj.resultMsg = "操作成功！";
+      obj.success = true;
+      return finish(true);
     }
 
     // 3. 顶栏频道栏与「设置默认频道」列表净化、按开关删减频道及默认频道锁定
@@ -240,7 +426,7 @@
 
         m.appBar = filtered;
       }
-      return finish();
+      return finish(true);
     }
 
     if (url.includes("/api/cueWord/recommend")) {
@@ -350,7 +536,7 @@
     if (url.includes("/vip/loadMyVipV3")) {
       if (obj.model && typeof obj.model === "object") {
         if (args.unlock_mag) obj.model.isYearMember = true;
-        if (args.hide_expire) {
+        if (args.unlock_mag || args.hide_expire) {
           clearExpireFieldsInSubCard(obj.model);
           clearExpireFieldsInSubCard(obj.model.digital);
           clearExpireFieldsInSubCard(obj.model.doubleMember);
