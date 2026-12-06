@@ -1,4 +1,5 @@
-// JDPure.v1.js — 京东 16.2+ 去广告与底栏/顶栏/我的页/秒送极致精简脚本 (Hey-sayiwanna)
+// JDPure.v4.js — 京东 16.2+ 界面精简与无损去广告脚本 (Hey-sayiwanna)
+// v4 更新：修复 uniformRecommend 半屏红包商详页/凑单页空白与无 fid 场景误清图片隐患；新增流内广告卡/问卷卡剥离、订单种草与支付完成页抽奖广告楼层净化
 (() => {
   if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 10) {
     return $done({});
@@ -11,11 +12,23 @@
   const fidMatch = url.match(/[?&]functionId=([^&#]+)/);
   const fid = fidMatch ? decodeURIComponent(fidMatch[1]) : "";
 
-  // 快速放行无关小接口（避免对加购、结算、查库存等普通接口做多余 JSON.parse）
-  if (fid && !/^(?:basicConfig|start|navigation\w*|getNavigation\w*|welcomeHome|homePage\w*|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|wmHome|uniformRecommend\w*)$/.test(fid)) {
+  const TARGET_FID_RE = /^(?:basicConfig|start|navigation\w*|getNavigation\w*|welcomeHome|homePage\w*|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*)$/;
+  if (fid && !TARGET_FID_RE.test(fid)) {
     return $done({});
   }
-  if (!fid && url.includes("api.m.jd.com") && !rawBody.includes('"JDHttpToolKit"') && !rawBody.includes('"floorList"') && !rawBody.includes('"floors"') && !rawBody.includes('"tabList"') && !rawBody.includes('"images"') && !rawBody.includes('"nodes"')) {
+  if (
+    !fid &&
+    (url.includes("api.m.jd.com") || url.includes("api-ai.jd.com")) &&
+    !rawBody.includes('"JDHttpToolKit"') &&
+    !rawBody.includes('"JDTabBar"') &&
+    !rawBody.includes('"floorList"') &&
+    !rawBody.includes('"floors"') &&
+    !rawBody.includes('"tabList"') &&
+    !rawBody.includes('"showTimesDaily"') &&
+    !rawBody.includes('"nodes"') &&
+    !rawBody.includes('"wareInfoList"') &&
+    !rawBody.includes('"pay_finish_')
+  ) {
     return $done({});
   }
 
@@ -56,12 +69,27 @@
     }
   }
 
+  function isExplicitAdItem(it) {
+    if (!it || typeof it !== "object") return false;
+    if (it.isAd === 1 || it.isAd === true || it.isAd === "1") return true;
+    if (it.adFlag === 1 || it.adFlag === true || it.adFlag === "1") return true;
+    if (Boolean(it.ad_info) || Boolean(it.advertInfo) || Boolean(it.adInfo) || Boolean(it.adSource)) return true;
+    if (typeof it.clickUrl === "string" && /(?:jzt|img-x|c-nfa|cm|bdsp(?:-x)?|dsp-x)\.jd\.com|ad\.3\.cn/i.test(it.clickUrl)) {
+      return true;
+    }
+    const tpl = String(it.templateId || it.mId || it.refId || it.floorType || it.moduleId || "").trim();
+    if (/^(?:recommend_surveyPositive|recommend_surveyProfile|recommend_JDUR_interactive|recommend_ad_\w+)$/i.test(tpl)) {
+      return true;
+    }
+    return false;
+  }
+
   try {
     const obj = JSON.parse(rawBody);
     if (!obj || typeof obj !== "object") return $done({});
     let modified = false;
 
-    // 2. 全局底层配置 basicConfig（兼容 16.2+ 根路径 POST https://api.m.jd.com/ 无 query 参数形态）
+    // 2. 全局底层配置 basicConfig（兼容 16.2+ 根路径 POST 无 query 参数形态）
     if (fid === "basicConfig" || (obj.data && (obj.data.JDHttpToolKit || obj.data.JDTabBar))) {
       const d = obj.data;
       if (d && typeof d === "object") {
@@ -73,18 +101,38 @@
           if (d.JDHttpToolKit.dnsvipV6) d.JDHttpToolKit.dnsvipV6.dnsvip_v6 = "";
           modified = true;
         }
-        // 关闭 tepenc 响应体加密，确保首页/我的页/底栏接口保持明文 JSON 可净化
-        if (d.JDFoundationConfig && d.JDFoundationConfig.NetworkConfig) {
-          d.JDFoundationConfig.NetworkConfig.encryptTransmission = "0";
+        // 关闭端到端加密开关与 React 独立 DNS，保持标准 HTTPS JSON 明文可净化
+        if (d.JDFoundationConfig) {
+          if (d.JDFoundationConfig.NetworkConfig) {
+            d.JDFoundationConfig.NetworkConfig.encryptTransmission = "0";
+            d.JDFoundationConfig.NetworkConfig.encryptFailedThreshold = 1;
+          }
+          if (d.JDFoundationConfig.PhcEngineConfig) {
+            d.JDFoundationConfig.PhcEngineConfig.phcEngineConfig = "0";
+          }
           modified = true;
         }
-        // 强制底栏向服务端拉取最新配置，避免死锁在旧缓存底栏
+        if (d.JDReact && d.JDReact.JDReactDNS) {
+          d.JDReact.JDReactDNS.switch = "0";
+          modified = true;
+        }
+        if (d.JDCart && d.JDCart.requestEncryption) {
+          d.JDCart.requestEncryption.isRequestBodyEncrypt = "0";
+          modified = true;
+        }
+        if (d.JDSearch && d.JDSearch.couponEncryptBodySwitcher) {
+          d.JDSearch.couponEncryptBodySwitcher.shouldOpenEncrypt = "0";
+          modified = true;
+        }
+        if (d.JDMyJd && d.JDMyJd.recommendPreloadSwitchV15110) {
+          d.JDMyJd.recommendPreloadSwitchV15110.value = "0";
+          modified = true;
+        }
         if (args.clean_bottom && d.JDTabBar) {
           if (d.JDTabBar.ConfigCenter) d.JDTabBar.ConfigCenter.needRequest = "1";
           if (d.JDTabBar.TabbarConfig) d.JDTabBar.TabbarConfig.enableBackup = "0";
           modified = true;
         }
-        // 关闭消息页底部「打开系统通知，物流优惠等消息不错过」悬浮条与长连接探针
         if (d.JDMessage) {
           if (d.JDMessage.socketmonitor) {
             d.JDMessage.socketmonitor.isSocketEstablishedAhead = 0;
@@ -97,7 +145,6 @@
           }
           modified = true;
         }
-        // 关闭特价顶栏气泡与启动 XView 营销层
         if (d.JDXView) {
           if (d.JDXView.TejiaTabTip && d.JDXView.TejiaTabTip.config) {
             d.JDXView.TejiaTabTip.config.disable = true;
@@ -111,20 +158,61 @@
       return $done(modified ? { body: JSON.stringify(obj) } : {});
     }
 
-    // 3. 开屏广告 (start)
-    if (fid === "start" || Array.isArray(obj.images)) {
+    // 3. 开屏广告 (start) —— 无 fid 时严格校验开屏特征字段，绝不误清商详/评价页 images 数组
+    if (fid === "start" || (!fid && Array.isArray(obj.images) && ("showTimesDaily" in obj || "countdown" in obj || "skipText" in obj))) {
       if (Array.isArray(obj.images) && obj.images.length > 0) {
         obj.images = [];
         modified = true;
       }
-      if ("showTimesDaily" in obj) {
+      if (fid === "start" && Array.isArray(obj.data) && obj.data.length > 0) {
+        obj.data = [];
+        modified = true;
+      }
+      if ("showTimesDaily" in obj && obj.showTimesDaily !== 0) {
         obj.showTimesDaily = 0;
         modified = true;
       }
       return $done(modified ? { body: JSON.stringify(obj) } : {});
     }
 
-    // 4. 底部导航栏精简 (navigation / navigationAll / bottomTabs)
+    // 4. 通用推荐接口 uniformRecommend*（承载 0.01 元红包半屏商详页 recommend_jdur_mini_product_page、优惠换购与凑单流）
+    // 仅在消息中心底部推荐流且开启「精简我的页」时清空；商详半屏页与凑单页完整保留真实商品，仅手术式剔除带明确商业标记的广告卡与问卷卡
+    if (/^uniformRecommend/i.test(fid) || (!fid && (Array.isArray(obj.wareInfoList) || (obj.result && Array.isArray(obj.result.wareInfoList))))) {
+      if (args.clean_mine && /[?&]appid=MessageCenter(?:&|$)/i.test(url)) {
+        return $done({
+          body: JSON.stringify({
+            code: "0",
+            hasNext: false,
+            wareInfoList: [],
+            floors: [],
+            data: [],
+            list: []
+          })
+        });
+      }
+      const filterRecList = (arr) => {
+        if (!Array.isArray(arr) || arr.length === 0) return arr;
+        const kept = arr.filter((it) => !isExplicitAdItem(it));
+        if (kept.length !== arr.length) modified = true;
+        return kept;
+      };
+      if (Array.isArray(obj.wareInfoList)) obj.wareInfoList = filterRecList(obj.wareInfoList);
+      if (Array.isArray(obj.data)) obj.data = filterRecList(obj.data);
+      if (Array.isArray(obj.list)) obj.list = filterRecList(obj.list);
+      if (Array.isArray(obj.floors)) obj.floors = filterRecList(obj.floors);
+      if (obj.result && typeof obj.result === "object") {
+        if (Array.isArray(obj.result)) {
+          obj.result = filterRecList(obj.result);
+        } else {
+          if (Array.isArray(obj.result.wareInfoList)) obj.result.wareInfoList = filterRecList(obj.result.wareInfoList);
+          if (Array.isArray(obj.result.list)) obj.result.list = filterRecList(obj.result.list);
+          if (Array.isArray(obj.result.data)) obj.result.data = filterRecList(obj.result.data);
+        }
+      }
+      return $done(modified ? { body: JSON.stringify(obj) } : {});
+    }
+
+    // 5. 底部导航栏精简 (navigation / navigationAll / bottomTabs)
     function filterBottomTabArray(arr) {
       if (!Array.isArray(arr) || arr.length < 3) return arr;
       const dropRe = /^(?:finder|discover|guang|newProduct|hourlyGo|miaosong|jddj|nearby|live|video|逛|发现|新品|秒送|附近|直播)$/i;
@@ -149,16 +237,15 @@
       return kept.length >= 2 ? kept : arr;
     }
 
-    if (/^(?:navigation\w*|getNavigation\w*)$/.test(fid) || (obj.data && Array.isArray(obj.data.nodes) && !obj.floors)) {
+    if (/^(?:navigation\w*|getNavigation\w*)$/.test(fid) || (!fid && obj.data && Array.isArray(obj.data.nodes) && !obj.floors && !obj.floorList)) {
       if (Array.isArray(obj.nodes)) { obj.nodes = filterBottomTabArray(obj.nodes); modified = true; }
       if (obj.data && Array.isArray(obj.data.nodes)) { obj.data.nodes = filterBottomTabArray(obj.data.nodes); modified = true; }
       if (obj.data && Array.isArray(obj.data.navigationList)) { obj.data.navigationList = filterBottomTabArray(obj.data.navigationList); modified = true; }
       return $done(modified ? { body: JSON.stringify(obj) } : {});
     }
 
-    // 5. 首页精简 (welcomeHome / homePageV9)
+    // 6. 首页精简 (welcomeHome / homePageV9)
     if (fid === "welcomeHome" || /^homePage/i.test(fid) || Array.isArray(obj.floorList)) {
-      // (a) 底部导航若随 welcomeHome 下发则一并净化
       for (const bKey of ["bottomTabs", "navigationBar", "tabBarList", "navigationList"]) {
         if (Array.isArray(obj[bKey])) {
           obj[bKey] = filterBottomTabArray(obj[bKey]);
@@ -166,7 +253,6 @@
         }
       }
 
-      // (b) 顶部「秒送·首页·特价·国补·直播·试用」多余频道去除，仅留「首页」
       if (args.clean_top_tabs) {
         const keepHomeTop = (tab) => {
           if (!tab || typeof tab !== "object") return false;
@@ -192,7 +278,6 @@
         }
       }
 
-      // (c) 搜索框热词与二楼/浮层清理
       if (Array.isArray(obj.webViewFloorList) && obj.webViewFloorList.length > 0) {
         obj.webViewFloorList = [];
         modified = true;
@@ -201,25 +286,24 @@
         if (fk in obj) { delete obj[fk]; modified = true; }
       }
 
-      // (d) 首页楼层列表 floorList 过滤
       if (Array.isArray(obj.floorList)) {
         const dropFloorTypes = new Set([
-          "bottomXview",      // 底部悬浮通栏推广
-          "float",            // 右下角悬浮球/红包挂件
-          "photoCeiling",     // 顶部大促通栏广告（如盛大招股横幅）
-          "ruleFloat",        // 侧边资质规则浮条
-          "searchIcon",       // 搜索栏右侧消费券动图
-          "topRotate",        // 左上角翻转营销Logo
-          "tabBarAtmosphere", // 底栏上方大促氛围条
+          "bottomXview",
+          "float",
+          "photoCeiling",
+          "ruleFloat",
+          "searchIcon",
+          "topRotate",
+          "tabBarAtmosphere",
           "xview",
           "popWindow"
         ]);
         if (args.hide_kingkong) {
-          dropFloorTypes.add("appcenter"); // 两排10个营销金刚区图标
+          dropFloorTypes.add("appcenter");
           dropFloorTypes.add("kingkong");
         }
         if (args.clean_sub_cats) {
-          dropFloorTypes.add("categoryTab"); // 搜索框下方「电脑办公·手机·食品饮料...频道」横滑条
+          dropFloorTypes.add("categoryTab");
           dropFloorTypes.add("category");
           dropFloorTypes.add("subTab");
           dropFloorTypes.add("navTab");
@@ -238,8 +322,17 @@
           if (dropFloorTypes.has(fType) || dropFloorTypes.has(fMid)) return false;
           if (args.clean_sub_cats && /category|classifyTab|channelTab/i.test(fType + "_" + fMid)) return false;
           if (args.clean_top_tabs && /topTab|headTab|headerTab/i.test(fType + "_" + fMid)) return false;
-          // 剔除大促通栏横幅 hybrid 楼层（保留秒杀/百亿补贴商品卡或常规双列流）
-          if (fl.isAd === 1 || fl.adFlag === 1) return false;
+          if (isExplicitAdItem(fl)) return false;
+          if (fl.data && Array.isArray(fl.data.nodes)) {
+            const nBefore = fl.data.nodes.length;
+            fl.data.nodes = fl.data.nodes.filter((n) => !isExplicitAdItem(n));
+            if (fl.data.nodes.length !== nBefore) modified = true;
+          }
+          if (Array.isArray(fl.subFloors)) {
+            const sBefore = fl.subFloors.length;
+            fl.subFloors = fl.subFloors.filter((sf) => !isExplicitAdItem(sf));
+            if (fl.subFloors.length !== sBefore) modified = true;
+          }
           return true;
         });
         if (obj.floorList.length !== beforeLen) modified = true;
@@ -247,18 +340,81 @@
       return $done(modified ? { body: JSON.stringify(obj) } : {});
     }
 
-    // 6. 「我的」页面深度净化（兼容旧版 floors/others.floors 与 16.2+ Taro Native jdmine_page v26/TN 架构）
+    // 7. 支付完成页抽奖/外卖引流楼层、订单详情种草楼层与物流页横幅净化（严禁触碰收银台 paycore）
+    const PAY_FINISH_AD_FLOORS = new Set([
+      "pay_finish_waimai_rec_floor",
+      "pay_finish_plus_prize_floor",
+      "pay_finish_three_gift_floor",
+      "pay_finish_pull_weed_floor",
+      "pay_finish_nine_box_floor",
+      "pay_finish_compress_nineBox_floor",
+      "pay_finish_channel_flow_floor",
+      "pay_finish_share_growth_floor",
+      "recommendfloor",
+      "recommendFloor",
+      "bannerFloor"
+    ]);
+    if (/^(?:payFinish\w*|getPayFinish\w*)$/.test(fid) || (!fid && rawBody.includes('"pay_finish_'))) {
+      const stripPayFloors = (arr) => {
+        if (!Array.isArray(arr)) return arr;
+        const kept = arr.filter((f) => {
+          if (!f || typeof f !== "object") return false;
+          const mid = String(f.mId || f.refId || f.moduleId || f.floorId || "").trim();
+          return !PAY_FINISH_AD_FLOORS.has(mid) && !isExplicitAdItem(f);
+        });
+        if (kept.length !== arr.length) modified = true;
+        return kept;
+      };
+      if (Array.isArray(obj.floors)) obj.floors = stripPayFloors(obj.floors);
+      if (obj.data && Array.isArray(obj.data.floors)) obj.data.floors = stripPayFloors(obj.data.floors);
+      if (obj.result && Array.isArray(obj.result.floors)) obj.result.floors = stripPayFloors(obj.result.floors);
+      return $done(modified ? { body: JSON.stringify(obj) } : {});
+    }
+
+    if (fid === "myOrderInfo" && Array.isArray(obj.floors)) {
+      const before = obj.floors.length;
+      obj.floors = obj.floors.filter((f) => {
+        if (!f) return false;
+        const mid = String(f.mId || f.refId || "").trim();
+        return !["bannerFloor", "bpDynamicFloor", "plusFloor", "recommendfloor", "recommendFloor", "order_detail_plant_grass", "plantGrassFloor", "waimaiRecFloor"].includes(mid);
+      });
+      if (obj.floors.length !== before) modified = true;
+      return $done(modified ? { body: JSON.stringify(obj) } : {});
+    }
+    if (fid === "deliverLayer" || fid === "orderTrackBusiness") {
+      if ("bannerInfo" in obj) { delete obj.bannerInfo; modified = true; }
+      if (Array.isArray(obj.floors)) {
+        const before = obj.floors.length;
+        obj.floors = obj.floors.filter((f) => {
+          if (!f) return false;
+          const mid = String(f.mId || f.refId || "").trim();
+          return !["banner", "jdDeliveryBanner", "recommendfloor", "recommendFloor", "order_detail_plant_grass", "plantGrassFloor"].includes(mid);
+        });
+        if (obj.floors.length !== before) modified = true;
+      }
+      return $done(modified ? { body: JSON.stringify(obj) } : {});
+    }
+    if (fid === "getTabHomeInfo" && obj.result) {
+      delete obj.result.iconInfo;
+      delete obj.result.roofTop;
+      return $done({ body: JSON.stringify(obj) });
+    }
+    if (fid === "queryFloorDataForColor" && obj.CHANNEL_FLOOR_RES && obj.CHANNEL_FLOOR_RES.itemDataMap) {
+      obj.CHANNEL_FLOOR_RES.itemDataMap = {};
+      return $done({ body: JSON.stringify(obj) });
+    }
+
+    // 8. 「我的」页面深度净化（兼容旧版 floors/others.floors 与 16.2+ Taro Native jdmine_page v26/TN 架构）
     function cleanMineFloors(floors) {
       if (!Array.isArray(floors)) return floors;
       const dropIds = new Set([
         "bigSaleFloor", "conciseBigSaleFloor", "conciseBigSaleTNFloor", "conciseBigSaleFloorTNLarge",
-        "newBigSaleFloor", "newBigSaleFloorTN",
-        "buyOften", "newAttentionCard", "newStyleAttentionCard", "wmAttentionTN",
-        "newsFloor", "noticeFloor", "plusFloor", "recommendfloor", "iconToolFloor",
-        "joyFloor", "gameFloor", "loanFloor", "financeFloor"
+        "newBigSaleFloor", "newBigSaleFloorTN", "behaviorFloor", "behaviorFloor_v26", "jdmine_behavior_move",
+        "buyOften", "newAttentionCard", "newStyleAttentionCard", "wmAttentionTN", "elder_attention",
+        "newsFloor", "noticeFloor", "plusFloor", "recommendfloor", "recommendFloor", "recommendFloorTN",
+        "iconToolFloor", "joyFloor", "gameFloor", "loanFloor", "financeFloor"
       ]);
       if (args.hide_wallet_game) {
-        // 16.2+ 我的页底部三栏合并卡片：钱包(白条/金条借款) + 京东服务(888京豆) + 互动游戏(50京豆/刮卡/赚红包)
         dropIds.add("actionTNFloor");
       }
 
@@ -274,10 +430,11 @@
 
         if (floor.data && typeof floor.data === "object") {
           const fd = floor.data;
-          // 清理弹窗、悬浮层与通栏提示
           for (const pk of [
             "commonPopup", "commonPopup_dynamic", "floatLayer",
             "equityTips", "equityWindows", "equityFloatLayer",
+            "page_tips", "page_windows", "vpage_windows", "freqCardInfoList",
+            "lottieFatigue", "lottieFatigueInfo",
             "sidebarXview", "dialogXview", "tipsXview",
             "newPlusBlackCard", "plusBlackCard", "studentCard",
             "titleBarIconBubble", "titleBarIconBubbleHeadGp",
@@ -291,7 +448,6 @@
             fd.commentRemindInfo.infos = [];
             modified = true;
           }
-          // 16.2+ 资产卡 (equityFloor_v26 / simpleAssetsFloorTN / newWalletIdFloor)：保留优惠券·京豆·红包·购物卡余额，剥离底部「新到0.1元红包 去使用」横条与「大额券/最高20万」动效角标
           if (fd.tnData && typeof fd.tnData === "object") {
             for (const tk of ["cardList", "cardListStatic", "giftInfo", "lottieList", "lottieFatigue", "redDotList", "bannerList", "tipsInfo"]) {
               if (tk in fd.tnData) { delete fd.tnData[tk]; modified = true; }
@@ -307,52 +463,34 @@
       return out;
     }
 
-    if (fid === "personinfoBusiness" || (args.clean_mine && (Array.isArray(obj.floors) || (obj.others && Array.isArray(obj.others.floors))))) {
-      if (args.clean_mine && fid !== "myOrderInfo" && fid !== "deliverLayer" && fid !== "orderTrackBusiness" && fid !== "wmHome") {
-        if (Array.isArray(obj.floors)) obj.floors = cleanMineFloors(obj.floors);
-        if (obj.others && Array.isArray(obj.others.floors)) obj.others.floors = cleanMineFloors(obj.others.floors);
-        for (const topK of ["titleBarIconBubble", "titleBarIconBubbleHeadGp", "equityTips", "equityWindows", "equityFloatLayer"]) {
-          if (topK in obj) { delete obj[topK]; modified = true; }
-        }
-        return $done(modified ? { body: JSON.stringify(obj) } : {});
+    const isMinePayload =
+      fid === "personinfoBusiness" ||
+      (!fid &&
+        (Array.isArray(obj.floors) || (obj.others && Array.isArray(obj.others.floors))) &&
+        (rawBody.includes("userInfoSns") || rawBody.includes("orderIdFloor") || rawBody.includes("equityFloor") || rawBody.includes("jdmine") || rawBody.includes("actionTNFloor")));
+    if (args.clean_mine && isMinePayload) {
+      if (Array.isArray(obj.floors)) obj.floors = cleanMineFloors(obj.floors);
+      if (obj.others && Array.isArray(obj.others.floors)) obj.others.floors = cleanMineFloors(obj.others.floors);
+      for (const topK of ["titleBarIconBubble", "titleBarIconBubbleHeadGp", "equityTips", "equityWindows", "equityFloatLayer"]) {
+        if (topK in obj) { delete obj[topK]; modified = true; }
       }
+      return $done(modified ? { body: JSON.stringify(obj) } : {});
     }
 
-    // 7. 订单页、物流页、新品页与通天塔弹窗楼层净化
-    if (fid === "myOrderInfo" && Array.isArray(obj.floors)) {
-      obj.floors = obj.floors.filter((f) => f && !["bannerFloor", "bpDynamicFloor", "plusFloor", "recommendfloor"].includes(f.mId));
-      modified = true;
-    } else if (fid === "deliverLayer" || fid === "orderTrackBusiness") {
-      if ("bannerInfo" in obj) { delete obj.bannerInfo; modified = true; }
-      if (Array.isArray(obj.floors)) {
-        obj.floors = obj.floors.filter((f) => f && !["banner", "jdDeliveryBanner", "recommendfloor"].includes(f.mId));
-        modified = true;
-      }
-    } else if (fid === "getTabHomeInfo" && obj.result) {
-      delete obj.result.iconInfo;
-      delete obj.result.roofTop;
-      modified = true;
-    } else if (fid === "queryFloorDataForColor") {
-      if (obj.CHANNEL_FLOOR_RES && obj.CHANNEL_FLOOR_RES.itemDataMap) {
-        obj.CHANNEL_FLOOR_RES.itemDataMap = {};
-        modified = true;
-      }
-    }
-
-    // 8. 京东秒送 / 外卖与点评页净化 (hours_home / wmHome / tabList)
+    // 9. 京东秒送 / 外卖与点评页净化 (hours_home / wmHome / tabList)
     if (args.clean_waimai) {
       if (fid === "hours_home" && obj.result) {
         if (obj.result.config && obj.result.config.searchFloor && Array.isArray(obj.result.config.searchFloor.data)) {
           for (const s of obj.result.config.searchFloor.data) {
-            if (s) delete s.searchWords;
+            if (s && "searchWords" in s) { delete s.searchWords; modified = true; }
           }
-          modified = true;
         }
         if (Array.isArray(obj.result.data)) {
+          const bLen = obj.result.data.length;
           obj.result.data = obj.result.data.filter(
-            (x) => !(x && x.tnConfigVO && x.tnConfigVO.businessCode === "nearby_HourlyGo_Operation_Tags")
+            (x) => !(x && x.tnConfigVO && x.tnConfigVO.businessCode === "nearby_HourlyGo_Operation_Tags") && !isExplicitAdItem(x)
           );
-          modified = true;
+          if (obj.result.data.length !== bLen) modified = true;
         }
       } else if (fid === "wmHome" && Array.isArray(obj.floors)) {
         obj.floors = obj.floors
@@ -368,8 +506,8 @@
           });
         modified = true;
       } else if (obj.data && (obj.data.tabList || obj.data.searchDTO || obj.data.wishlistDTO)) {
-        if (obj.data.searchDTO) { delete obj.data.searchDTO.searchWords; modified = true; }
-        if (obj.data.wishlistDTO) { delete obj.data.wishlistDTO.bubbleTip; modified = true; }
+        if (obj.data.searchDTO && "searchWords" in obj.data.searchDTO) { delete obj.data.searchDTO.searchWords; modified = true; }
+        if (obj.data.wishlistDTO && "bubbleTip" in obj.data.wishlistDTO) { delete obj.data.wishlistDTO.bubbleTip; modified = true; }
         if (Array.isArray(obj.data.tabList)) {
           obj.data.tabList = obj.data.tabList
             .filter((t) => t && (t.code === "recommendation" || t.code === "find_food"))
