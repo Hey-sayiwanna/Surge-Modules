@@ -1,4 +1,6 @@
-// JDPure.v14.js — 京东 16.2+ / 京东外卖 界面精简与去广告脚本 (Hey-sayiwanna)
+// JDPure.v16.js — 京东 16.2+ / 京东外卖 界面精简与去广告脚本 (Hey-sayiwanna)
+// v16：京东外卖 App 首页顶部「钓个外卖」横条和「超级补贴」恢复原样（v15 的空楼层占位会多出一条白条），京东 App 秒送页照旧去掉
+// v15：修京东外卖 App 首页第一家店被筛选栏盖住（外卖首页顶部楼层删空后 App 排版算错，现在留一个内容为空的楼层占位）
 // v14：新品页连分页懒加载的楼层也一起藏（页面数据里的 paginationFlrs 名单）；外卖首页 / 翻页、搜索热榜先看有没有要去的东西，没有就不解析；
 //      模块里把商品曝光 / 广告点击上报（sh.jd.com、ccc-x.jd.com）本地回成功，jddebug.com 探测域名直接解析到 0.0.0.0，不再等 DNS 超时
 // v13：商品页去底部「您有 1 个红包即将过期」黄条（wareBusiness 的 BottomTipBar）和分享键上的「领福利」气泡（queryWechatDomainActivity_jsf）；
@@ -14,6 +16,7 @@
 // 整个脚本包在 try 里：任何意外都直接放行原响应，绝不让 Surge 干等到超时（那样 App 会卡住）
 function jdpure() {
   const url = ($request && $request.url) || "";
+  const ua = (() => { const h = ($request && $request.headers) || {}; for (const k of Object.keys(h)) if (k.toLowerCase() === "user-agent") return String(h[k]); return ""; })();
 
   // 1. 开关：Surge 参数 → 京东「设置 → 去广告设置」里保存的值（优先）
   const args = { top_keep_tejia: 1, top_keep_new: 0 };
@@ -503,11 +506,16 @@ function jdpure() {
     if (!r) return false;
     let ch = false;
     // 「钓个外卖 · 再享6折 · 领券中心 · 签到领券」横条（92 / Operation_Tags）、「超级补贴」（38 / HotProductFloor）
-    if (filt(r, "homeChannelFloorVOS", (x) => {
-      if (!x) return false;
-      const bc = String((x.tnConfigVO && x.tnConfigVO.businessCode) || "");
-      return String(x.floorStyle) !== "92" && bc !== "nearby_HourlyGo_Operation_Tags" && bc !== "HourlyGo_HotProductFloor";
-    })) ch = true;
+    const isAdFloor = (x) => {
+      const bc = String((x && x.tnConfigVO && x.tnConfigVO.businessCode) || "");
+      return !!x && (String(x.floorStyle) === "92" || bc === "nearby_HourlyGo_Operation_Tags" || bc === "HourlyGo_HotProductFloor");
+    };
+    // v16：京东外卖 App 里这两层原样保留（删空会让筛选栏盖住第一家店，留空壳又多一条白条）；京东 App 的秒送页照旧去掉
+    const hcf = r.homeChannelFloorVOS;
+    if (!/JDWaimai/i.test(ua) && Array.isArray(hcf) && hcf.some(isAdFloor)) {
+      r.homeChannelFloorVOS = hcf.filter((x) => x && !isAdFloor(x));
+      ch = true;
+    }
     // v11：插在店铺中间的横幅（今日特价 / 偏好助手 = type 220 CMS_Banner）、超市穿插（type 210 Retail_Hot_Products）
     if (Array.isArray(r.feedsDataList)) {
       for (const tab of r.feedsDataList) {
