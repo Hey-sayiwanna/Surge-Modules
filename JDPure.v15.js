@@ -1,4 +1,7 @@
-// JDPure.v13.js — 京东 16.2+ / 京东外卖 界面精简与去广告脚本 (Hey-sayiwanna)
+// JDPure.v15.js — 京东 16.2+ / 京东外卖 界面精简与去广告脚本 (Hey-sayiwanna)
+// v15：修京东外卖 App 首页第一家店被筛选栏盖住（外卖首页顶部楼层删空后 App 排版算错，现在留一个内容为空的楼层占位）
+// v14：新品页连分页懒加载的楼层也一起藏（页面数据里的 paginationFlrs 名单）；外卖首页 / 翻页、搜索热榜先看有没有要去的东西，没有就不解析；
+//      模块里把商品曝光 / 广告点击上报（sh.jd.com、ccc-x.jd.com）本地回成功，jddebug.com 探测域名直接解析到 0.0.0.0，不再等 DNS 超时
 // v13：商品页去底部「您有 1 个红包即将过期」黄条（wareBusiness 的 BottomTipBar）和分享键上的「领福利」气泡（queryWechatDomainActivity_jsf）；
 //      新品页改成「只藏不删」：v12 把楼层从页面数据里删掉，和服务器先渲染好的页面对不上，商品流顶上的分类就只剩文字了；
 //      现在页面数据只去悬浮广告，其余楼层用样式藏起来；秒送购物页去右下角「下单返现」悬浮窗；
@@ -12,6 +15,7 @@
 // 整个脚本包在 try 里：任何意外都直接放行原响应，绝不让 Surge 干等到超时（那样 App 会卡住）
 function jdpure() {
   const url = ($request && $request.url) || "";
+  const ua = (() => { const h = ($request && $request.headers) || {}; for (const k of Object.keys(h)) if (k.toLowerCase() === "user-agent") return String(h[k]); return ""; })();
 
   // 1. 开关：Surge 参数 → 京东「设置 → 去广告设置」里保存的值（优先）
   const args = { top_keep_tejia: 1, top_keep_new: 0 };
@@ -56,8 +60,13 @@ function jdpure() {
   const handler = (Object.prototype.hasOwnProperty.call(H, fid) && H[fid]) || (/^uniformRecommend/.test(fid) ? recommend : /^hours_feeds_\d+$/.test(fid) ? hoursFeeds : /^queryMessages/.test(fid) ? queryMessages : /^(?:payFinish|getPayFinish)\w*$/.test(fid) ? payFinish : /^(?:dp|dianping)/.test(fid) ? dianping : null);
   if (!handler) return $done({});
   // 大响应先看一眼有没有要改的东西，没有就不解析
-  const NEED = { queryWechatDomainActivity_jsf: "bubbleTextContent", hotSearchTerms: '"rankName"' };
-  if (NEED[fid] && !body.includes(NEED[fid])) return $done({});
+  const NEED = {
+    queryWechatDomainActivity_jsf: /bubbleTextContent/,
+    hotSearchTerms: /"rankName"/,
+    hours_feeds_page: /CMS_Banner|Retail_Hot_Products/
+  };
+  const need = NEED[fid] || (/^hours_feeds_\d+$/.test(fid) ? /Operation_Tags|HotProductFloor|CMS_Banner|Retail_Hot_Products|"floorStyle":"?92\b/ : null);
+  if (need && !need.test(body)) return $done({});
   const c = body.charAt(0) === "{" ? "{" : body.trimStart().charAt(0);
   if (c !== "{") return $done({});
   let obj;
@@ -90,8 +99,14 @@ function jdpure() {
       if (ad && Array.isArray(ad.floorList)) {
         if (!shop) {
           const isFeed = (f) => f && f.providerData && Array.isArray(f.providerData.tabList);
-          if (ad.floorList.some(isFeed)) {
-            for (const f of ad.floorList) if (f && !isFeed(f) && f.moduleId != null && /^\d+$/.test(String(f.moduleId))) hide.push(".module_" + f.moduleId);
+          const feed = ad.floorList.find(isFeed);
+          if (feed) {
+            // 页面里已有的楼层 + 分页名单里往下滑才加载的楼层，除了商品流全藏
+            const ids = new Set();
+            for (const f of ad.floorList) if (f && f !== feed && f.moduleId != null) ids.add(String(f.moduleId));
+            try { for (const g of JSON.parse(ad.paginationFlrs || "[]")) if (Array.isArray(g)) for (const id of g) ids.add(String(id)); } catch (_) {}
+            ids.delete(String(feed.moduleId));
+            for (const id of ids) if (/^\d+$/.test(id)) hide.push(".module_" + id);
           }
         }
         const isFloat = (f) => f && f.template === "floatLayer";
@@ -490,11 +505,21 @@ function jdpure() {
     if (!r) return false;
     let ch = false;
     // 「钓个外卖 · 再享6折 · 领券中心 · 签到领券」横条（92 / Operation_Tags）、「超级补贴」（38 / HotProductFloor）
-    if (filt(r, "homeChannelFloorVOS", (x) => {
-      if (!x) return false;
-      const bc = String((x.tnConfigVO && x.tnConfigVO.businessCode) || "");
-      return String(x.floorStyle) !== "92" && bc !== "nearby_HourlyGo_Operation_Tags" && bc !== "HourlyGo_HotProductFloor";
-    })) ch = true;
+    const isAdFloor = (x) => {
+      const bc = String((x && x.tnConfigVO && x.tnConfigVO.businessCode) || "");
+      return !!x && (String(x.floorStyle) === "92" || bc === "nearby_HourlyGo_Operation_Tags" || bc === "HourlyGo_HotProductFloor");
+    };
+    const hcf = r.homeChannelFloorVOS;
+    if (Array.isArray(hcf) && hcf.some(isAdFloor)) {
+      const kept = hcf.filter((x) => x && !isAdFloor(x));
+      // v16：京东外卖 App 里这一列删空了，筛选栏（综合排序 / 分类…）会盖住第一家店。删空时留一个空壳楼层占位（内容清空，不显示任何东西）
+      if (!kept.length && /JDWaimai/i.test(ua)) {
+        const shell = hcf.find((x) => x && String(x.floorStyle) === "92") || hcf.find(Boolean);
+        if (shell) { shell.data = []; kept.push(shell); }
+      }
+      r.homeChannelFloorVOS = kept;
+      ch = true;
+    }
     // v11：插在店铺中间的横幅（今日特价 / 偏好助手 = type 220 CMS_Banner）、超市穿插（type 210 Retail_Hot_Products）
     if (Array.isArray(r.feedsDataList)) {
       for (const tab of r.feedsDataList) {
