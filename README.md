@@ -10,7 +10,8 @@
 
 ## 一、安装
 
-一键安装页面（支持 Egern / Surge / Loon / Quantumult X 一键导入跳转与复制订阅地址）：https://hey-sayiwanna.github.io/Surge-Modules/
+一键安装页面（支持 Egern / Surge / Loon / Quantumult X 一键导入跳转与复制订阅地址）：
+https://hey-sayiwanna.github.io/Surge-Modules/
 
 <table><tr>
 <td align="center"><img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/egern_color.png" width="44" alt="Egern"><br>Egern</td>
@@ -19,7 +20,7 @@
 <td align="center"><img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/quanx_color.png" width="44" alt="Quantumult X"><br>Quantumult X</td>
 </tr></table>
 
-已适配的 App 版本：腾讯视频 iPhone 9.00.30（非最新版，作者懒的更新了，@ZenmoFeiShi有手机端可以去用肥佬的）、腾讯视频 HD 9.04.90、微博轻享版 7.2.7、京东 16.2.0、京东外卖 16.1.83、拼多多 8.34.0、淘宝闪购（饿了么 12.11+）。其余软件均截至2026年12月7日的最新版
+已适配的 App 版本：腾讯视频 iPhone 9.00.30（非最新版，作者懒了，@ZenmoFeiShi有手机端可以去用肥佬的）、腾讯视频 HD 9.04.90、微博轻享版 7.2.7、京东 16.2.0、京东外卖 16.1.83、拼多多 8.34.0、淘宝闪购（饿了么 12.11+）。其余软件均截至2026年12月7日的最新版
 
 > [!NOTE]
 > 作者有话说：京东软件真是见过最烂的，淘宝也够烂的，每一个页面下面的二级标签点进去均是单独网页，单独广告弹窗，单独域名，说一句广告里做了个软件都不为过，真是屎中之屎，必须狠狠吐槽，所以无法单独加二级域名开关，想去什么可以直接搜索，能跳转！拼多多反而是非常容易的一个，本身也确实够精简，只是稍微一删除就行。然后淘宝闪购是有还是有底蕴的，走的全是阿里云私密链接，初步估计是搞了个AB端，每个人手机都不太相同，广告好去，但是找到不同手机再配合抓包很费劲！这几个软件都是加密，所以对代理软件功能要求较高，quanx缺少功能并非刻意不适配～
