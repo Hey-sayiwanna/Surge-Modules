@@ -69,7 +69,8 @@
         "TencentVideoHD-iPad": { name: "腾讯视频HD去广告", apps: "egern surge loon qx" },
         WeiboPure: { name: "微博去广告", apps: "egern surge loon qx" },
         JDPure: { name: "京东去广告", apps: "egern surge loon qx" },
-        PDDPure: { name: "拼多多去广告", apps: "egern surge loon" }
+        PDDPure: { name: "拼多多去广告", apps: "egern surge loon" },
+        TaobaoFlashPure: { name: "淘宝闪购去广告", path: "TaobaoFlash/TaobaoFlashPure", apps: "egern surge loon qx" }
       };
       var APPS = {
         egern: { label: "Egern", ext: ".sgmodule" },
@@ -87,7 +88,7 @@
         open.href = "https://github.com/Hey-sayiwanna/Surge-Modules";
         return;
       }
-      var url = BASE + key + app.ext, e = encodeURIComponent, scheme;
+      var url = BASE + (mod.path || key) + app.ext, e = encodeURIComponent, scheme;
       if (q.get("app") === "egern") scheme = "egern:/modules/new?name=" + e(mod.name) + "&url=" + e(url);
       else if (q.get("app") === "surge") scheme = "surge:///install-module?url=" + e(url);
       else if (q.get("app") === "loon") scheme = "loon://import?plugin=" + e(url);

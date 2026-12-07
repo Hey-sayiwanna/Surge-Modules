@@ -2,20 +2,53 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
   <title>Surge-Modules 一键安装</title>
   <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --fg: #1f2328;
+      --sub: #59636e;
+      --border: #d8dee4;
+      --accent: #0969da;
+      --sheet-bg: rgba(255, 255, 255, 0.88);
+      --sheet-btn: rgba(0, 0, 0, 0.05);
+      --sheet-btn-active: rgba(0, 0, 0, 0.1);
+      --raw-bg: rgba(0, 0, 0, 0.04);
+      --mask: rgba(0, 0, 0, 0.36);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0d1117;
+        --card: #161b22;
+        --fg: #e6edf3;
+        --sub: #8b949e;
+        --border: #30363d;
+        --accent: #2f81f7;
+        --sheet-bg: rgba(28, 33, 40, 0.88);
+        --sheet-btn: rgba(255, 255, 255, 0.08);
+        --sheet-btn-active: rgba(255, 255, 255, 0.14);
+        --raw-bg: rgba(255, 255, 255, 0.06);
+        --mask: rgba(0, 0, 0, 0.6);
+      }
+    }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
     body {
       margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      background: #f6f7f9;
-      color: #1f2328;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
       line-height: 1.5;
     }
     main {
       max-width: 720px;
       margin: 0 auto;
-      padding: 28px 16px 40px;
+      padding: 28px 16px calc(40px + env(safe-area-inset-bottom));
     }
     h1 {
       margin: 0 0 8px;
@@ -28,7 +61,7 @@
       letter-spacing: 0;
     }
     p {
-      color: #59636e;
+      color: var(--sub);
     }
     .repo {
       margin: 0 0 14px;
@@ -36,7 +69,7 @@
       word-break: break-all;
     }
     .repo a {
-      color: #0969da;
+      color: var(--accent);
       text-decoration: none;
       font-weight: 600;
     }
@@ -46,9 +79,9 @@
     .module {
       margin: 12px 0;
       padding: 16px;
-      border: 1px solid #d8dee4;
-      border-radius: 8px;
-      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--card);
     }
     .module h3 {
       margin: 0 0 8px;
@@ -67,19 +100,121 @@
       margin: 0 8px 8px 0;
       padding: 0 14px;
       border-radius: 8px;
-      border: 1px solid #0969da;
+      border: 1px solid var(--accent);
       color: #fff;
-      background: #0969da;
+      background: var(--accent);
       text-decoration: none;
       font-weight: 600;
       font-size: 14px;
+      cursor: pointer;
+    }
+    .button:active {
+      opacity: 0.85;
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px 12px calc(16px + env(safe-area-inset-bottom));
+      background: var(--mask);
+    }
+    .overlay.open {
+      display: flex;
+    }
+    @media (min-width: 640px) {
+      .overlay {
+        align-items: center;
+      }
+    }
+    .sheet {
+      width: min(440px, 100%);
+      padding: 18px 16px 14px;
+      border-radius: 18px;
+      background: var(--sheet-bg);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22);
+    }
+    .sheet-title {
+      margin: 0 0 8px;
+      font-size: 16px;
+      font-weight: 600;
+      text-align: center;
+    }
+    .sheet-url {
+      margin: 0 0 14px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--raw-bg);
+      color: var(--sub);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.4;
+      word-break: break-all;
+      user-select: all;
+      -webkit-user-select: all;
+    }
+    .sheet-btn {
+      display: flex;
+      width: 100%;
+      height: 46px;
+      margin-top: 8px;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      border-radius: 12px;
+      background: var(--sheet-btn);
+      color: var(--fg);
+      font: inherit;
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .sheet-btn:active {
+      background: var(--sheet-btn-active);
+    }
+    .sheet-btn.primary {
+      margin-top: 0;
+      background: var(--accent);
+      color: #fff;
+    }
+    .sheet-btn.primary:active {
+      opacity: 0.86;
+    }
+    .sheet-btn.cancel {
+      color: var(--sub);
+      font-weight: 500;
+    }
+    .toast {
+      position: fixed;
+      left: 50%;
+      top: 42%;
+      z-index: 200;
+      transform: translateX(-50%);
+      display: none;
+      padding: 10px 18px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.82);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .toast.show {
+      display: block;
     }
   </style>
 </head>
 <body>
   <main>
     <h1>Surge-Modules</h1>
-    <p>启用前请先安装并信任 MITM 证书，开启 HTTPS 解密并开启屏蔽 QUIC。首次启用腾讯视频、腾讯视频 HD 或京东模块时，建议先卸载重装一次对应 App 以清除本地缓存广告。</p>
+    <p>启用前请先安装并信任 MITM 证书，开启 HTTPS 解密并开启屏蔽 QUIC。首次启用腾讯视频、腾讯视频 HD、京东或淘宝闪购模块时，建议先卸载重装一次对应 App 以清除本地缓存广告。</p>
 
     <h2>去广告与精简模块</h2>
     <p class="repo">仓库地址：<a href="https://github.com/Hey-sayiwanna/Surge-Modules">https://github.com/Hey-sayiwanna/Surge-Modules</a></p>
@@ -87,48 +222,160 @@
     <section class="module">
       <h3>腾讯视频（iPhone 端）</h3>
       <p>适配腾讯视频 iPhone 9.00.30，手机端专用，请勿与 iPad 版混装。</p>
-      <a class="button" href="egern:/modules/new?name=%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.sgmodule">导入 Egern</a>
-      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.sgmodule">导入 Surge</a>
-      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.plugin">导入 Loon</a>
-      <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.qx.conf%2C%20tag%3D%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91%E5%8E%BB%E5%B9%BF%E5%91%8A%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D">导入 Quantumult X</a>
+      <a class="button" href="egern:/modules/new?name=%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoAdBlock.sgmodule" data-module="腾讯视频（iPhone 端）" data-client="Egern">导入 Egern</a>
+      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoAdBlock.sgmodule" data-module="腾讯视频（iPhone 端）" data-client="Surge">导入 Surge</a>
+      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.plugin" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoAdBlock.plugin" data-module="腾讯视频（iPhone 端）" data-client="Loon">导入 Loon</a>
+      <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%20%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.qx.conf%2C%20tag%3D%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91%E5%8E%BB%E5%B9%BF%E5%91%8A%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoAdBlock.qx.conf" data-module="腾讯视频（iPhone 端）" data-client="Quantumult X">导入 Quantumult X</a>
     </section>
 
     <section class="module">
       <h3>腾讯视频 HD（iPad 端）</h3>
       <p>适配腾讯视频 HD 9.04.90，专为 iPad 端定制，请勿与手机端混装。</p>
-      <a class="button" href="egern:/modules/new?name=%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91HD%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.sgmodule">导入 Egern</a>
-      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.sgmodule">导入 Surge</a>
-      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.plugin">导入 Loon</a>
-      <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.qx.conf%2C%20tag%3D%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91HD%E5%8E%BB%E5%B9%BF%E5%91%8A%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D">导入 Quantumult X</a>
+      <a class="button" href="egern:/modules/new?name=%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91HD%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.sgmodule" data-module="腾讯视频 HD（iPad 端）" data-client="Egern">导入 Egern</a>
+      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.sgmodule" data-module="腾讯视频 HD（iPad 端）" data-client="Surge">导入 Surge</a>
+      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.plugin" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.plugin" data-module="腾讯视频 HD（iPad 端）" data-client="Loon">导入 Loon</a>
+      <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%20%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.qx.conf%2C%20tag%3D%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91HD%E5%8E%BB%E5%B9%BF%E5%91%8A%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.qx.conf" data-module="腾讯视频 HD（iPad 端）" data-client="Quantumult X">导入 Quantumult X</a>
     </section>
 
     <section class="module">
       <h3>微博 / 微博轻享版</h3>
       <p>单模块同时接管微博主版与微博轻享版（7.2.7），轻享版可在「我的 - 设置 - 极简模式」调整开关。</p>
-      <a class="button" href="egern:/modules/new?name=%E5%BE%AE%E5%8D%9A%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.sgmodule">导入 Egern</a>
-      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.sgmodule">导入 Surge</a>
-      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.plugin">导入 Loon</a>
-      <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.qx.conf%2C%20tag%3D%E5%BE%AE%E5%8D%9A%E5%8E%BB%E5%B9%BF%E5%91%8A%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D">导入 Quantumult X</a>
+      <a class="button" href="egern:/modules/new?name=%E5%BE%AE%E5%8D%9A%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.sgmodule" data-module="微博 / 微博轻享版" data-client="Egern">导入 Egern</a>
+      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.sgmodule" data-module="微博 / 微博轻享版" data-client="Surge">导入 Surge</a>
+      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.plugin" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.plugin" data-module="微博 / 微博轻享版" data-client="Loon">导入 Loon</a>
+      <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%20%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.qx.conf%2C%20tag%3D%E5%BE%AE%E5%8D%9A%E5%8E%BB%E5%B9%BF%E5%91%8A%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.qx.conf" data-module="微博 / 微博轻享版" data-client="Quantumult X">导入 Quantumult X</a>
     </section>
 
     <section class="module">
       <h3>京东 / 京东外卖</h3>
       <p>适配京东 16.2.0 与京东外卖 16.1.83，可视化开关在京东「我的 - 设置 - 去广告设置」，QuanX 只加这一个重写即可。</p>
-      <a class="button" href="egern:/modules/new?name=%E4%BA%AC%E4%B8%9C%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FJDPure.sgmodule">导入 Egern</a>
-      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FJDPure.sgmodule">导入 Surge</a>
-      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FJDPure.plugin">导入 Loon</a>
-      <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FJDPure.qx.conf%2C%20tag%3D%E4%BA%AC%E4%B8%9C%E5%8E%BB%E5%B9%BF%E5%91%8A%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D">导入 Quantumult X</a>
+      <a class="button" href="egern:/modules/new?name=%E4%BA%AC%E4%B8%9C%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FJDPure.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.sgmodule" data-module="京东 / 京东外卖" data-client="Egern">导入 Egern</a>
+      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FJDPure.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.sgmodule" data-module="京东 / 京东外卖" data-client="Surge">导入 Surge</a>
+      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FJDPure.plugin" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.plugin" data-module="京东 / 京东外卖" data-client="Loon">导入 Loon</a>
+      <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%20%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FJDPure.qx.conf%2C%20tag%3D%E4%BA%AC%E4%B8%9C%E5%8E%BB%E5%B9%BF%E5%91%8A%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.qx.conf" data-module="京东 / 京东外卖" data-client="Quantumult X">导入 Quantumult X</a>
     </section>
 
     <section class="module">
       <h3>拼多多</h3>
       <p>适配拼多多 8.34.0，同时接管标准版与长辈版首页，底栏精简为「首页 · 聊天 · 个人中心」。</p>
-      <a class="button" href="egern:/modules/new?name=%E6%8B%BC%E5%A4%9A%E5%A4%9A%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FPDDPure.sgmodule">导入 Egern</a>
-      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FPDDPure.sgmodule">导入 Surge</a>
-      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FPDDPure.plugin">导入 Loon</a>
+      <a class="button" href="egern:/modules/new?name=%E6%8B%BC%E5%A4%9A%E5%A4%9A%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FPDDPure.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.sgmodule" data-module="拼多多" data-client="Egern">导入 Egern</a>
+      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FPDDPure.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.sgmodule" data-module="拼多多" data-client="Surge">导入 Surge</a>
+      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FPDDPure.plugin" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.plugin" data-module="拼多多" data-client="Loon">导入 Loon</a>
     </section>
 
-    <p>如果浏览器没有弹出 Egern、Surge、Loon 或 Quantumult X，请在 Safari 中打开本页面，或点击上方仓库地址复制订阅链接手动添加。</p>
+    <section class="module">
+      <h3>淘宝闪购</h3>
+      <p>适配淘宝闪购（饿了么 12.11+），可视化开关在「我的 - 更多功能 / 全部功能 - 去广告设置」。</p>
+      <a class="button" href="egern:/modules/new?name=%E6%B7%98%E5%AE%9D%E9%97%AA%E8%B4%AD%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTaobaoFlash%2FTaobaoFlashPure.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlash/TaobaoFlashPure.sgmodule" data-module="淘宝闪购" data-client="Egern">导入 Egern</a>
+      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTaobaoFlash%2FTaobaoFlashPure.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlash/TaobaoFlashPure.sgmodule" data-module="淘宝闪购" data-client="Surge">导入 Surge</a>
+      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTaobaoFlash%2FTaobaoFlashPure.plugin" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlash/TaobaoFlashPure.plugin" data-module="淘宝闪购" data-client="Loon">导入 Loon</a>
+      <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%20%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTaobaoFlash%2FTaobaoFlashPure.qx.conf%2C%20tag%3D%E6%B7%98%E5%AE%9D%E9%97%AA%E8%B4%AD%E5%8E%BB%E5%B9%BF%E5%91%8A%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlash/TaobaoFlashPure.qx.conf" data-module="淘宝闪购" data-client="Quantumult X">导入 Quantumult X</a>
+    </section>
+
+    <p>点击任意导入按钮，可选择直接拉起对应客户端一键导入，或直接复制原始订阅地址手动添加。</p>
   </main>
+
+  <div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet">
+      <div class="sheet-title" id="sheetTitle">选择导入方式</div>
+      <div class="sheet-url" id="sheetUrl"></div>
+      <a class="sheet-btn primary" id="actJump" href="#">一键导入（跳转客户端）</a>
+      <button type="button" class="sheet-btn" id="actCopy">复制订阅地址（自行导入）</button>
+      <button type="button" class="sheet-btn cancel" id="actCancel">取消</button>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (function () {
+      var overlay = document.getElementById("overlay");
+      var sheetTitle = document.getElementById("sheetTitle");
+      var sheetUrl = document.getElementById("sheetUrl");
+      var actJump = document.getElementById("actJump");
+      var actCopy = document.getElementById("actCopy");
+      var actCancel = document.getElementById("actCancel");
+      var toastEl = document.getElementById("toast");
+      var currentRaw = "";
+      var toastTimer = 0;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.classList.remove("show");
+        }, 1600);
+      }
+
+      function closeSheet() {
+        overlay.classList.remove("open");
+      }
+
+      function fallbackCopy(text) {
+        var ta = document.createElement("textarea");
+        ta.value = text;
+        ta.setAttribute("readonly", "readonly");
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        var ok = false;
+        try { ok = document.execCommand("copy"); } catch (_) { ok = false; }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      function copyText(text, done) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          navigator.clipboard.writeText(text).then(function () {
+            done(true);
+          }, function () {
+            done(fallbackCopy(text));
+          });
+        } else {
+          done(fallbackCopy(text));
+        }
+      }
+
+      var buttons = document.querySelectorAll("a.button[data-raw]");
+      for (var i = 0; i < buttons.length; i++) {
+        buttons[i].addEventListener("click", function (e) {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          var mod = this.getAttribute("data-module") || "";
+          var cli = this.getAttribute("data-client") || "";
+          currentRaw = this.getAttribute("data-raw") || "";
+          sheetTitle.textContent = mod + " · " + cli;
+          sheetUrl.textContent = currentRaw;
+          actJump.textContent = "一键导入 " + cli;
+          actJump.setAttribute("href", this.getAttribute("href") || "#");
+          overlay.classList.add("open");
+        });
+      }
+
+      actJump.addEventListener("click", function () {
+        closeSheet();
+      });
+
+      actCopy.addEventListener("click", function () {
+        if (!currentRaw) return;
+        copyText(currentRaw, function (ok) {
+          closeSheet();
+          showToast(ok ? "已复制订阅地址" : "复制失败，请长按上方地址复制");
+        });
+      });
+
+      actCancel.addEventListener("click", closeSheet);
+      overlay.addEventListener("click", function (e) {
+        if (e.target === overlay) closeSheet();
+      });
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") closeSheet();
+      });
+    })();
+  </script>
 </body>
 </html>
