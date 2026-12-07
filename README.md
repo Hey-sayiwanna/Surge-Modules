@@ -5,50 +5,16 @@
 腾讯视频 iPhone / iPad HD 的 Surge 去广告模块（底层协议解析逻辑参考自 @ZenmoFeiShi，并针对双端深度重构适配），iOS 和 iPad 模块不要装混，二者逻辑不一样。
 
 > [!IMPORTANT]
-> 首次启用本模块时，请先 **卸载并重新安装腾讯视频 / 腾讯视频 HD App**，以确保清除 App 本地缓存的广告视频。
+> 首次启用本模块时，请先 **卸载并重新安装腾讯视频 / 腾讯视频 HD、京东、淘宝闪购 App**，以确保清除 App 本地缓存的广告视频。
 > 完成后，请安装并信任 Surge MITM 证书，开启 HTTPS 解密，并开启屏蔽 QUIC。
 
 ## 一、安装
 
 一键安装页面（支持 Egern / Surge / Loon / Quantumult X 一键导入跳转与复制订阅地址）：https://hey-sayiwanna.github.io/Surge-Modules/
 
-已适配的 App 版本：腾讯视频 iPhone 9.00.30、腾讯视频 HD 9.04.90、微博轻享版 7.2.7、京东 16.2.0、京东外卖 16.1.83、拼多多 8.34.0、淘宝闪购（饿了么 12.11+）。
+已适配的 App 版本：腾讯视频 iPhone 9.00.30（非最新版，作者懒的更新了，@ZenmoFeiShi有手机端可以去用肥佬的）、腾讯视频 HD 9.04.90、微博轻享版 7.2.7、京东 16.2.0、京东外卖 16.1.83、拼多多 8.34.0、淘宝闪购（饿了么 12.11+）。其余软件均截至2026年12月7日的最新版
 
-**腾讯视频（iPhone 端）** 模块订阅链接：
-
-```text
-https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoAdBlock.sgmodule
-```
-
-**腾讯视频 HD（iPad 端）** 模块订阅链接：
-
-```text
-https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.sgmodule
-```
-
-**微博 / 微博轻享版** 模块订阅链接：
-
-```text
-https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.sgmodule
-```
-
-**京东 / 京东外卖** 模块订阅链接：
-
-```text
-https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.sgmodule
-```
-
-**拼多多** 模块订阅链接：
-
-```text
-https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.sgmodule
-```
-
-**淘宝闪购** 模块订阅链接：
-
-```text
-https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlash/TaobaoFlashPure.sgmodule
-```
+作者有话说：京东软件真是见过最烂的，淘宝也够烂的，每一个页面下面的二级标签点进去均是单独网页，单独广告弹窗，单独域名，说一句广告里做了个软件都不为过，真是屎中之屎，必须狠狠吐槽，所以无法单独加二级域名开关，想去什么可以直接搜索，能跳转！拼多多反而是非常容易的一个，本身也确实够精简，只是稍微一删除就行。然后淘宝闪购是有还是有底蕴的，走的全是阿里云私密链接，初步估计是搞了个AB端，每个人手机都不太相同，广告好去，但是找到不同手机再配合抓包很费劲！这几个软件都是加密，所以对代理软件功能要求较高，quanx缺少功能并非刻意不适配～
 
 ## 二、Surge 更新方式
 
@@ -64,17 +30,7 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlash/T
 
 ### 2026-12-07
 
-- **拼多多 v7**：修复 Egern 及未解密 TLS 子域名（动态组件网关与跳转入口）被误拦导致 Wi-Fi 下商品页打不开的问题，放行动态页面组件包 CDN；继续封死老用户缓存裸 IP 的 Titan 私有通道，补齐 8.34.0 首页横滑金刚区与商品页弹窗净化。
-
-- **腾讯视频 v1.21**：iPhone 端新增 Loon 插件，iPhone 与 iPad HD 新增 Quantumult X 重写；去广告内容和 Surge 版一样。
-
-- **微博 v20**：脚本兼容 Quantumult X，新增 Loon 与 Quantumult X 版。
-
-- **京东 v19**：新增 Loon 与 Quantumult X 版；修复「我的」页钱包楼层，以及 Quantumult X 设置页钱包开关关不掉的问题。
-
-- **拼多多 v3 ~ v6**：拦截新版裸 IP 加密通道与 Titan 私有长连接；去个人中心「优惠券即将过期」红包横幅；新增「隐藏商品页问一问」参数（默认保留），商品页更快；新增 Loon 版。
-
-- **仓库整理**：脚本按软件放进各自文件夹，订阅链接不变，老用户不用重装；三联下架删除；安装改为 Egern / Surge / Loon / QuanX 一键安装。
+- **仓库整理**：脚本按软件放进各自文件夹，订阅链接不变，看到这条消息的小伙伴，请及时点更新，约一周后我会清理一部分老脚本，老用户不用重装；安装改为 Egern / Surge / Loon / QuanX 一键安装。
 
 ### 2026-12-06
 
