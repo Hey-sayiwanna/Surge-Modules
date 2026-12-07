@@ -35,7 +35,7 @@ https://hey-sayiwanna.github.io/Surge-Modules/
 
 - **拼多多 v9**：补上电信、联通网络下的拦截，修复首页广告去不掉、用一会儿又回来的问题。
 
-- **拼多多广告又出现了**：请到 [Issues](https://github.com/Hey-sayiwanna/Surge-Modules/issues) 留言，写上哪天、用 Wi-Fi 还是流量、哪家运营商（移动 / 电信 / 联通），我好补上对应的地址。
+- **拼多多广告又出现了**：请到 [Issues](https://github.com/Hey-sayiwanna/Surge-Modules/issues) 留言：用 Wi-Fi 还是流量、哪家运营商（移动 / 电信 / 联通），我好补上对应的地址。
 
 ### 2026-12-07
 
