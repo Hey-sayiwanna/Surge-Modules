@@ -10,26 +10,28 @@
 
 ## 一、安装
 
-一键安装页面（包含腾讯视频 HD、微博、京东、拼多多模块）：https://hey-sayiwanna.github.io/Surge-Modules/
-
 已适配的 App 版本：腾讯视频 iPhone 9.00.30、腾讯视频 HD 9.04.90、微博轻享版 7.2.7、京东 16.2.0、京东外卖 16.1.83、拼多多 8.34.0。
 
-**iOS 端**（iPhone 腾讯视频）模块订阅链接：
+在手机上点对应软件的「一键安装」即可，Egern 直接使用 Surge 模块：
+
+| App | <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/egern_color.png" width="40" alt="Egern"><br>Egern | <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/surge_color.png" width="40" alt="Surge"><br>Surge | <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/loon_color.png" width="40" alt="Loon"><br>Loon | <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/quanx_color.png" width="40" alt="QuanX"><br>QuanX |
+| :-- | :-: | :-: | :-: | :-: |
+| **腾讯视频（iPhone 端）** | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=egern&m=TencentVideoAdBlock) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=surge&m=TencentVideoAdBlock) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=loon&m=TencentVideoAdBlock) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=qx&m=TencentVideoAdBlock) |
+| **腾讯视频 HD（iPad 端）** | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=egern&m=TencentVideoHD-iPad) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=surge&m=TencentVideoHD-iPad) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=loon&m=TencentVideoHD-iPad) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=qx&m=TencentVideoHD-iPad) |
+| **微博 / 微博轻享版** | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=egern&m=WeiboPure) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=surge&m=WeiboPure) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=loon&m=WeiboPure) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=qx&m=WeiboPure) |
+| **京东 / 京东外卖** | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=egern&m=JDPure) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=surge&m=JDPure) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=loon&m=JDPure) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=qx&m=JDPure) |
+| **拼多多** | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=egern&m=PDDPure) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=surge&m=PDDPure) | [一键安装](https://hey-sayiwanna.github.io/Surge-Modules/go.html?app=loon&m=PDDPure) | — |
+
+**腾讯视频（iPhone 端）** 模块订阅链接：
 
 ```text
 https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoAdBlock.sgmodule
 ```
 
-**iPad 端**（腾讯视频 HD 或腾讯视频 iPad 端）模块订阅链接：
+**腾讯视频 HD（iPad 端）** 模块订阅链接：
 
 ```text
 https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.sgmodule
-```
-
-**iPad 端（Loon 测试）**（腾讯视频 HD 或腾讯视频 iPad 端）插件订阅链接：
-
-```text
-https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.plugin
 ```
 
 **微博 / 微博轻享版** 模块订阅链接：
@@ -38,46 +40,16 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoH
 https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.sgmodule
 ```
 
-**微博 / 微博轻享版（Loon 测试）** 插件订阅链接：
-
-```text
-https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.plugin
-```
-
-**微博 / 微博轻享版（Quantumult X 测试）** 重写订阅链接（只加这一个就行）：
-
-```text
-https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/WeiboPure.qx.conf
-```
-
 **京东 / 京东外卖** 模块订阅链接：
 
 ```text
 https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.sgmodule
 ```
 
-**京东 / 京东外卖（Loon 测试）** 插件订阅链接：
-
-```text
-https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.plugin
-```
-
-**京东 / 京东外卖（Quantumult X）** 重写订阅链接（只加这一个就行）：
-
-```text
-https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/JDPure.qx.conf
-```
-
 **拼多多** 模块订阅链接：
 
 ```text
 https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.sgmodule
-```
-
-**拼多多（Loon 测试）** 插件订阅链接：
-
-```text
-https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.plugin
 ```
 
 ## 二、Surge 更新方式
@@ -91,6 +63,18 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.plugi
 3. 点击模块上的「更新」按钮，并更新「外部资源」，随后上滑强制退出并重新打开软件即可生效。
 
 ## 三、更新日志
+
+### 2026-12-07
+
+- **腾讯视频 v1.21**：iPhone 端新增 Loon 插件，iPhone 与 iPad HD 新增 Quantumult X 重写；去广告内容和 Surge 版一样。
+
+- **微博 v20**：脚本兼容 Quantumult X，新增 Loon 与 Quantumult X 版。
+
+- **京东 v19**：新增 Loon 与 Quantumult X 版；修复「我的」页钱包楼层，以及 Quantumult X 设置页钱包开关关不掉的问题。
+
+- **拼多多 v3 ~ v6**：拦截新版裸 IP 加密通道与 Titan 私有长连接；去个人中心「优惠券即将过期」红包横幅；新增「隐藏商品页问一问」参数（默认保留），商品页更快；新增 Loon 版。
+
+- **仓库整理**：脚本按软件放进各自文件夹，订阅链接不变，老用户不用重装；三联下架删除；安装改为 Egern / Surge / Loon / QuanX 一键安装。
 
 ### 2026-12-06
 
@@ -122,7 +106,7 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/PDDPure.plugi
 
 ### 2026-11-30
 
-- **腾讯视频 v1.0.0**：告别早期粗暴封禁配置域名的方案，参考 @ZenmoFeiShi 协议思路重构，在 Surge 上完整实现双协议拆包改写。统一清理 iPhone 端开屏广告、前贴 / 中插 / 暂停广告、首页焦点图与信息流广告、青少年弹窗及个人中心推广等；经测试确立手机端独立纯净维护路线。
+- **腾讯视频 v1.0.0**：告别早期粗暴封禁配置域名的方案，参考 @ZenmoFeiShi 协议思路重构，在 Surge 上完整实现双协议拆包改写。统一清理 iPhone 端开屏广告、前贴 / 中插 / 暂停广告、首页焦点图与信息流广告、青少年弹窗及个人中心推广等；确立手机端独立纯净维护路线。
 
 ### 2026-08-08
 

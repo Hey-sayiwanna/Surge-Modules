@@ -79,42 +79,56 @@
 <body>
   <main>
     <h1>Surge-Modules</h1>
-    <p>启用前请先安装并信任 MITM 证书，开启 HTTPS 解密并开启屏蔽 QUIC。首次启用腾讯视频 HD 或京东模块时，建议先卸载重装一次对应 App 以清除本地缓存广告。</p>
+    <p>启用前请先安装并信任 MITM 证书，开启 HTTPS 解密并开启屏蔽 QUIC。首次启用腾讯视频、腾讯视频 HD 或京东模块时，建议先卸载重装一次对应 App 以清除本地缓存广告。</p>
 
     <h2>去广告与精简模块</h2>
     <p class="repo">仓库地址：<a href="https://github.com/Hey-sayiwanna/Surge-Modules">https://github.com/Hey-sayiwanna/Surge-Modules</a></p>
 
     <section class="module">
+      <h3>腾讯视频（iPhone 端）</h3>
+      <p>适配腾讯视频 iPhone 9.00.30，手机端专用，请勿与 iPad 版混装。</p>
+      <a class="button" href="egern:/modules/new?name=%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.sgmodule">导入 Egern</a>
+      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.sgmodule">导入 Surge</a>
+      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.plugin">导入 Loon</a>
+      <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.qx.conf%2C%20tag%3D%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91%E5%8E%BB%E5%B9%BF%E5%91%8A%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D">导入 Quantumult X</a>
+    </section>
+
+    <section class="module">
       <h3>腾讯视频 HD（iPad 端）</h3>
       <p>适配腾讯视频 HD 9.04.90，专为 iPad 端定制，请勿与手机端混装。</p>
+      <a class="button" href="egern:/modules/new?name=%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91HD%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.sgmodule">导入 Egern</a>
       <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.sgmodule">导入 Surge</a>
-      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.plugin">导入 Loon（测试）</a>
+      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.plugin">导入 Loon</a>
+      <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.qx.conf%2C%20tag%3D%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91HD%E5%8E%BB%E5%B9%BF%E5%91%8A%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D">导入 Quantumult X</a>
     </section>
 
     <section class="module">
       <h3>微博 / 微博轻享版</h3>
       <p>单模块同时接管微博主版与微博轻享版（7.2.7），轻享版可在「我的 - 设置 - 极简模式」调整开关。</p>
+      <a class="button" href="egern:/modules/new?name=%E5%BE%AE%E5%8D%9A%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.sgmodule">导入 Egern</a>
       <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.sgmodule">导入 Surge</a>
-      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.plugin">导入 Loon（测试）</a>
-      <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.qx.conf%2C%20tag%3D%E5%BE%AE%E5%8D%9A%E5%8E%BB%E5%B9%BF%E5%91%8A(%E6%B5%8B%E8%AF%95)%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D">导入 Quantumult X（测试）</a>
+      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.plugin">导入 Loon</a>
+      <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FWeiboPure.qx.conf%2C%20tag%3D%E5%BE%AE%E5%8D%9A%E5%8E%BB%E5%B9%BF%E5%91%8A%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D">导入 Quantumult X</a>
     </section>
 
     <section class="module">
       <h3>京东 / 京东外卖</h3>
       <p>适配京东 16.2.0 与京东外卖 16.1.83，可视化开关在京东「我的 - 设置 - 去广告设置」，QuanX 只加这一个重写即可。</p>
+      <a class="button" href="egern:/modules/new?name=%E4%BA%AC%E4%B8%9C%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FJDPure.sgmodule">导入 Egern</a>
       <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FJDPure.sgmodule">导入 Surge</a>
-      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FJDPure.plugin">导入 Loon（测试）</a>
+      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FJDPure.plugin">导入 Loon</a>
       <a class="button" href="quantumult-x:///add-resource?remote-resource=%7B%22rewrite_remote%22%3A%5B%22https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FJDPure.qx.conf%2C%20tag%3D%E4%BA%AC%E4%B8%9C%E5%8E%BB%E5%B9%BF%E5%91%8A%2C%20update-interval%3D86400%2C%20opt-parser%3Dfalse%2C%20enabled%3Dtrue%22%5D%7D">导入 Quantumult X</a>
     </section>
 
     <section class="module">
       <h3>拼多多</h3>
       <p>适配拼多多 8.34.0，同时接管标准版与长辈版首页，底栏精简为「首页 · 聊天 · 个人中心」。</p>
+      <a class="button" href="egern:/modules/new?name=%E6%8B%BC%E5%A4%9A%E5%A4%9A%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FPDDPure.sgmodule">导入 Egern</a>
       <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FPDDPure.sgmodule">导入 Surge</a>
-      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FPDDPure.plugin">导入 Loon（测试）</a>
+      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FPDDPure.plugin">导入 Loon</a>
     </section>
 
-    <p>如果浏览器没有弹出 Surge、Loon 或 Quantumult X，请在 Safari 中打开本页面，或点击上方仓库地址复制订阅链接手动添加。</p>
+    <p>如果浏览器没有弹出 Egern、Surge、Loon 或 Quantumult X，请在 Safari 中打开本页面，或点击上方仓库地址复制订阅链接手动添加。</p>
   </main>
 </body>
 </html>

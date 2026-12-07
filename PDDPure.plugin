@@ -1,5 +1,5 @@
-#!name = 拼多多去广告与界面极致精简（测试版）
-#!desc = Surge 模块 PDDPure v6 的 Loon 插件测试版：拦截 QUIC、HTTPDNS 与 Titan 裸 TCP 私有长连接，同时接管标准版与长辈版首页，去开屏、弹窗、金刚区与大促横幅，底栏精简为「首页 · 聊天 · 个人中心」。首次启用建议卸载重装一次拼多多以清除本地缓存。
+#!name = 拼多多去广告与界面极致精简
+#!desc = Surge 模块 PDDPure v6 的 Loon 插件版：拦截 QUIC、HTTPDNS 与 Titan 裸 TCP 私有长连接，同时接管标准版与长辈版首页，去开屏、弹窗、金刚区与大促横幅，底栏精简为「首页 · 聊天 · 个人中心」。首次启用建议卸载重装一次拼多多以清除本地缓存。
 #!author = Hey-sayiwanna
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!system = iOS,iPadOS
