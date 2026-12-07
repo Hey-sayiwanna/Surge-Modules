@@ -1,10 +1,10 @@
 #!name = 拼多多去广告与界面极致精简
-#!desc = Surge 模块 PDDPure v7 的 Loon 插件版：修复未解密 TLS 子域名（meta.pinduoduo.com 动态组件网关与跳转入口）被误拦及 Wi-Fi 下组件 CDN 加载受阻问题，继续封死老用户缓存裸 IP Titan 私有通道、QUIC 与 HTTPDNS，补齐拼多多 8.34.0 横滑金刚区（slide_icon_set）与商品页弹窗净化，底栏精简为「首页 · 聊天 · 个人中心」。
+#!desc = Surge 模块 PDDPure v8 的 Loon 插件版：补拦两段漏网的 Titan 私有长连接网段（114.110.98.0/23、49.235.102.0/24），修复用一会儿后首页又全是广告的问题；修复未解密 TLS 子域名（meta.pinduoduo.com 动态组件网关与跳转入口）被误拦及 Wi-Fi 下组件 CDN 加载受阻问题，继续封死老用户缓存裸 IP Titan 私有通道、QUIC 与 HTTPDNS，补齐拼多多 8.34.0 横滑金刚区（slide_icon_set）与商品页弹窗净化，底栏精简为「首页 · 聊天 · 个人中心」。
 #!author = Hey-sayiwanna
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!system = iOS,iPadOS
 #!loon_version = 3.2.1(734)
-#!date = 2026-12-07
+#!date = 2026-12-08
 #!tag = 去广告
 
 [Argument]
@@ -62,6 +62,8 @@ AND,((IP-CIDR,36.152.46.0/24,no-resolve),(OR,((DEST-PORT,80),(DEST-PORT,443))),(
 AND,((IP-CIDR,117.185.242.0/24,no-resolve),(OR,((DEST-PORT,80),(DEST-PORT,443))),(NOT,((PROTOCOL,HTTP))),(NOT,((PROTOCOL,HTTPS))),(NOT,((DOMAIN-SUFFIX,com))),(NOT,((DOMAIN-SUFFIX,net))),(NOT,((DOMAIN-SUFFIX,cn)))),REJECT
 AND,((IP-CIDR,117.185.244.0/24,no-resolve),(OR,((DEST-PORT,80),(DEST-PORT,443))),(NOT,((PROTOCOL,HTTP))),(NOT,((PROTOCOL,HTTPS))),(NOT,((DOMAIN-SUFFIX,com))),(NOT,((DOMAIN-SUFFIX,net))),(NOT,((DOMAIN-SUFFIX,cn)))),REJECT
 AND,((IP-CIDR,183.194.214.0/24,no-resolve),(OR,((DEST-PORT,80),(DEST-PORT,443))),(NOT,((PROTOCOL,HTTP))),(NOT,((PROTOCOL,HTTPS))),(NOT,((DOMAIN-SUFFIX,com))),(NOT,((DOMAIN-SUFFIX,net))),(NOT,((DOMAIN-SUFFIX,cn)))),REJECT
+AND,((IP-CIDR,114.110.98.0/23,no-resolve),(OR,((DEST-PORT,80),(DEST-PORT,443))),(NOT,((PROTOCOL,HTTP))),(NOT,((PROTOCOL,HTTPS))),(NOT,((DOMAIN-SUFFIX,com))),(NOT,((DOMAIN-SUFFIX,net))),(NOT,((DOMAIN-SUFFIX,cn)))),REJECT
+AND,((IP-CIDR,49.235.102.0/24,no-resolve),(OR,((DEST-PORT,80),(DEST-PORT,443))),(NOT,((PROTOCOL,HTTP))),(NOT,((PROTOCOL,HTTPS))),(NOT,((DOMAIN-SUFFIX,com))),(NOT,((DOMAIN-SUFFIX,net))),(NOT,((DOMAIN-SUFFIX,cn)))),REJECT
 
 # 埋点与 APM 性能日志拦截（放行 cdl-1 / cdl-p2 页面组件包 CDN）
 DOMAIN,th.pinduoduo.com,REJECT
