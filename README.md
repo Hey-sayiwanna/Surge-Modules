@@ -10,15 +10,9 @@
 
 ## 一、安装
 
-一键安装页面（支持 Egern / Surge / Loon / Quantumult X 一键导入跳转与复制订阅地址）：
-https://hey-sayiwanna.github.io/Surge-Modules/
+一键安装页面（支持 Egern <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/egern_color.png" width="22" height="22" align="middle" alt="Egern"> / Surge <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/surge_color.png" width="22" height="22" align="middle" alt="Surge"> / Loon <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/loon_color.png" width="22" height="22" align="middle" alt="Loon"> / QuanX <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/quanx_color.png" width="22" height="22" align="middle" alt="QuanX"> 一键导入跳转与复制订阅地址）：
 
-<table><tr>
-<td align="center"><img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/egern_color.png" width="44" alt="Egern"><br>Egern</td>
-<td align="center"><img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/surge_color.png" width="44" alt="Surge"><br>Surge</td>
-<td align="center"><img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/loon_color.png" width="44" alt="Loon"><br>Loon</td>
-<td align="center"><img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/quanx_color.png" width="44" alt="Quantumult X"><br>Quantumult X</td>
-</tr></table>
+https://hey-sayiwanna.github.io/Surge-Modules/
 
 已适配的 App 版本：腾讯视频 iPhone 9.00.30（非最新版，作者懒了，@ZenmoFeiShi有手机端可以去用肥佬的）、腾讯视频 HD 9.04.90、微博轻享版 7.2.7、京东 16.2.0、京东外卖 16.1.83、拼多多 8.34.0、淘宝闪购（饿了么 12.11+）。其余软件均截至2026年12月7日的最新版
 
