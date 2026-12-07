@@ -64,6 +64,8 @@ https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlash/T
 
 ### 2026-12-07
 
+- **拼多多 v7**：修复 Egern 及未解密 TLS 子域名（动态组件网关与跳转入口）被误拦导致 Wi-Fi 下商品页打不开的问题，放行动态页面组件包 CDN；继续封死老用户缓存裸 IP 的 Titan 私有通道，补齐 8.34.0 首页横滑金刚区与商品页弹窗净化。
+
 - **腾讯视频 v1.21**：iPhone 端新增 Loon 插件，iPhone 与 iPad HD 新增 Quantumult X 重写；去广告内容和 Surge 版一样。
 
 - **微博 v20**：脚本兼容 Quantumult X，新增 Loon 与 Quantumult X 版。

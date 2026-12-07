@@ -1,10 +1,34 @@
-// PDDPure.v2.js — 拼多多去广告与底栏/首页(含长辈版)/个人中心极致精简脚本 (Hey-sayiwanna)
+// PDDPure.v4.js — 拼多多去广告与底栏/首页(含长辈版)/个人中心极致精简脚本 (Hey-sayiwanna)
+// v4：适配拼多多 8.34.0 首页横向滑动金刚区（slide_icon_set）与老用户专区/拼小圈开关（old_user_zone*、timeline_visible），支持 H5 WebView 代理前缀（/proxy/api/），兼容 Surge / Egern / Loon / Quantumult X
+// v3（含 Loon 兼容）：新增 Loon 插件（PDDPure.plugin）原生兼容：支持 Loon 的对象型 $argument（含布尔开关与中文单选下拉项）及请求阶段本地秒回
+// v3：去掉个人中心底部「优惠券即将过期」红包横幅（personal_banner）；商品页右下角「问一问」AI 按钮可选隐藏（默认保留）；
+//     商品页没有要删的内容时不解析、不重写（大响应更快）；同一份脚本兼容 Quantumult X（PDDPure.qx.conf），Surge 下其余行为不变
 (() => {
-  if (typeof $response === "undefined" || !$response || typeof $response.body !== "string" || $response.body.length < 2) {
+  const url = (typeof $request !== "undefined" && $request && $request.url) || "";
+  const IS_QX = typeof $task !== "undefined" || (typeof $prefs !== "undefined" && typeof $persistentStore === "undefined");
+
+  // 0. 请求阶段：Quantumult X 没有 Map Local，这几个需要特定内容的本地应答由脚本直接给出（内容与 Surge 版 Map Local 一致）
+  if (typeof $response === "undefined") {
+    const LOCAL = [
+      [/\/api\/growth\/nagato\/app\/index\/gather(?:\?|$)/, '{"newer_index_banner":{"valid_data":false},"push_banner":{"valid_data":false}}'],
+      [/\/api\/light\/live_tab\/query\/live_red_dot(?:\?|$)/, '{"success":true,"error_code":1000000,"result":{"red_dot_result_list":[]}}'],
+      [/\/api\/(?:aquarius|flow)\/hungary\/(?:window\/)?global\//, '{"result":{"list":[]},"list":[]}'],
+      [/\/api\/(?:oak\/integration\/render\/banner_popup|goods_detail_lego_pages\/get_config\/banner_popup)(?:\?|$)/, '{}']
+    ];
+    for (const [re, b] of LOCAL) {
+      if (re.test(url)) {
+        const headers = { "Content-Type": "application/json" };
+        return IS_QX
+          ? $done({ status: "HTTP/1.1 200 OK", headers, body: b })
+          : $done({ response: { status: 200, headers, body: b } });
+      }
+    }
+    return $done({});
+  }
+  if (!$response || typeof $response.body !== "string" || $response.body.length < 2) {
     return $done({});
   }
   const rawBody = $response.body;
-  const url = ($request && $request.url) || "";
 
   // 1. 参数解析
   const args = {
@@ -15,7 +39,8 @@
     hide_banners: 1,
     keep_subsidy: 0,
     clean_personal: 1,
-    clean_feed_ad: 1
+    clean_feed_ad: 1,
+    hide_ai: 0
   };
   const ARG_MAP = {
     "保留底栏聊天": "keep_chat", keep_chat: "keep_chat",
@@ -25,20 +50,57 @@
     "隐藏大促横幅与补贴栏": "hide_banners", hide_banners: "hide_banners",
     "保留百亿补贴入口": "keep_subsidy", keep_subsidy: "keep_subsidy",
     "精简个人中心": "clean_personal", clean_personal: "clean_personal",
-    "去除信息流广告": "clean_feed_ad", clean_feed_ad: "clean_feed_ad"
+    "去除信息流广告": "clean_feed_ad", clean_feed_ad: "clean_feed_ad",
+    "隐藏商品页问一问": "hide_ai", hide_ai: "hide_ai"
   };
-  if (typeof $argument === "string" && $argument.length > 0) {
-    for (const pair of $argument.split("&")) {
-      const eq = pair.indexOf("=");
-      if (eq <= 0) continue;
-      let k = pair.slice(0, eq).trim();
-      let v = pair.slice(eq + 1).trim();
-      try { k = decodeURIComponent(k); } catch (_) {}
-      try { v = decodeURIComponent(v); } catch (_) {}
-      const mapped = ARG_MAP[k];
-      if (mapped && v !== "" && !v.startsWith("{{{")) {
-        const n = Number(v);
-        args[mapped] = Number.isNaN(n) ? v : n;
+  // Surge 用字符串模块参数；Loon 插件用对象型 $argument（含布尔开关与中文下拉选项）
+  const TOP_OPT_LABELS = {
+    "保留文字分类去图标": 2,
+    "仅留推荐": 1,
+    "保持原样": 0
+  };
+  const applyPddArg = (rawK, rawV) => {
+    const mapped = ARG_MAP[rawK];
+    if (!mapped || rawV === undefined || rawV === null || rawV === "") return;
+    if (typeof rawV === "boolean") {
+      args[mapped] = rawV ? 1 : 0;
+      return;
+    }
+    const s = String(rawV).trim();
+    if (!s || s.startsWith("{{{")) return;
+    if (s === "true") { args[mapped] = 1; return; }
+    if (s === "false") { args[mapped] = 0; return; }
+    if (mapped === "clean_top_opts" && Object.prototype.hasOwnProperty.call(TOP_OPT_LABELS, s)) {
+      args[mapped] = TOP_OPT_LABELS[s];
+      return;
+    }
+    const n = Number(s);
+    args[mapped] = Number.isNaN(n) ? s : n;
+  };
+  if (typeof $argument === "object" && $argument !== null) {
+    for (const k of Object.keys($argument)) applyPddArg(k, $argument[k]);
+  } else {
+    let argStr = typeof $argument === "string" ? $argument : "";
+    if (!argStr && typeof $prefs !== "undefined") {
+      try { argStr = $prefs.valueForKey("PDDPure_args") || ""; } catch (_) {}
+    }
+    const trimmed = argStr.trim();
+    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+      try {
+        const parsedObj = JSON.parse(trimmed);
+        if (parsedObj && typeof parsedObj === "object") {
+          for (const k of Object.keys(parsedObj)) applyPddArg(k, parsedObj[k]);
+        }
+      } catch (_) {}
+    } else if (trimmed.length > 0) {
+      for (const pair of trimmed.split("&")) {
+        const eq = pair.indexOf("=");
+        if (eq <= 0) continue;
+        let k = pair.slice(0, eq).trim();
+        let v = pair.slice(eq + 1).trim();
+        try { k = decodeURIComponent(k); } catch (_) {}
+        try { v = decodeURIComponent(v); } catch (_) {}
+        applyPddArg(k, v);
       }
     }
   }
@@ -83,6 +145,12 @@
         );
         return $done({ body: stringifySafe(quickObj) });
       }
+    }
+
+    // 商品详情页响应动辄几百 KB：没有要删的字段时直接放行，不解析、不重写
+    if (url.includes("/api/oak/integration/render")) {
+      const needAi = args.hide_ai && rawBody.includes('"ai_entrance"');
+      if (!needAi && !/"(?:bottom_section_list|bottom_section|float_info)"/.test(rawBody)) return $done({});
     }
 
     const obj = parseSafe(rawBody);
@@ -160,10 +228,11 @@
           }
         }
 
-        // (c) 首页中部十宫格金刚区去除
+        // (c) 首页中部十宫格与 8.34.0 横滑金刚区去除（icon_set / slide_icon_set / icon_fold_zone）
         if (args.hide_icon_set) {
-          if ("icon_set" in res) { delete res.icon_set; modified = true; }
-          if ("icon_fold_zone" in res) { delete res.icon_fold_zone; modified = true; }
+          for (const ik of ["icon_set", "slide_icon_set", "icon_fold_zone"]) {
+            if (ik in res) { delete res[ik]; modified = true; }
+          }
         }
 
         // (d) 彻底去除首页顶部「多多买菜（明天达）」「百亿补贴（大牌正品）」双横卡、双12大促横幅、新人专区与搜索框预填广告词
@@ -171,6 +240,10 @@
           res.carousel_banner_visible = false;
           if (res.template_ext && typeof res.template_ext === "object" && res.template_ext.is_show_mc) {
             res.template_ext.is_show_mc = false;
+            modified = true;
+          }
+          if (res.timeline_visible) {
+            res.timeline_visible = false;
             modified = true;
           }
           for (const directKey of [
@@ -181,6 +254,9 @@
             "new_user_zone",
             "new_user_zone_dy",
             "new_user_zone_v2",
+            "old_user_zone",
+            "old_user_zone_dy",
+            "old_user_zone_v2",
             "ad_module",
             "timeline"
           ]) {
@@ -211,6 +287,9 @@
               "new_user_zone",
               "new_user_zone_dy",
               "new_user_zone_v2",
+              "old_user_zone",
+              "old_user_zone_dy",
+              "old_user_zone_v2",
               "ad_module",
               "jiyun_entrance",
               "community_goods",
@@ -220,7 +299,11 @@
               "fresh_info",
               "maicai_entrance"
             ]);
-            if (args.hide_icon_set) dropModules.add("icon_set");
+            if (args.hide_icon_set) {
+              dropModules.add("icon_set");
+              dropModules.add("slide_icon_set");
+              dropModules.add("icon_fold_zone");
+            }
             if (!args.keep_subsidy) {
               dropModules.add("billion_subsidy_entrance");
               dropModules.add("billion_subsidy_entrance_dy");
@@ -272,7 +355,8 @@
         for (const k of [
           "monthly_card_entrance", "personal_center_style_v2_vo",
           "activity_section", "floating_window", "marketing_banner_vo",
-          "irregular_banner", "new_user_zone", "recommend_header"
+          "irregular_banner", "new_user_zone", "recommend_header",
+          "personal_banner"
         ]) {
           if (k in obj) { delete obj[k]; modified = true; }
           if (obj.result && k in obj.result) { delete obj.result[k]; modified = true; }
@@ -287,7 +371,7 @@
             delete target.icon_set.service_section;
             modified = true;
           }
-          if (Array.isArray(target.icon_set.top_personal_icons)) {
+          if (Array.isArray(target.icon_set.top_personal_icons) && target.icon_set.top_personal_icons.length > 0) {
             const junkNames = /(果园|牧场|视频|消消乐|短剧|火车票|买菜|抽奖|领现金|省钱月卡|大转盘|免单)/;
             target.icon_set.top_personal_icons = target.icon_set.top_personal_icons
               .filter((ic) => ic && !junkNames.test(String(ic.title || ic.name || "")))
@@ -323,6 +407,12 @@
           modified = true;
         }
       }
+      // 商品页右下角「问一问」AI 助手按钮（及顶栏 / 浮层入口），参数开启才去掉
+      if (args.hide_ai && obj.control && typeof obj.control === "object" && "ai_entrance" in obj.control) {
+        delete obj.control.ai_entrance;
+        obj.control.ai_assistant_enable = false;
+        modified = true;
+      }
     } else if (url.includes("/api/aristotle/order_list_v")) {
       if (Array.isArray(obj.orders)) {
         for (const ord of obj.orders) {
@@ -342,7 +432,7 @@
         delete obj.shipping.banner_above_recommend;
         modified = true;
       }
-    } else if (url.includes("/search")) {
+    } else if (/\/search(?:\?|$)/.test(url)) {
       if ("expansion" in obj) { delete obj.expansion; modified = true; }
     }
 
