@@ -33,6 +33,8 @@ https://hey-sayiwanna.github.io/Surge-Modules/
 
 ### 2026-12-08
 
+- **微博 v21**：消息页「动态」里不再出现「你完成了一项任务，快去领取奖励」这类领红包通知；打开任务中心不再弹活动大弹窗。
+
 - **拼多多 v9**：补上电信、联通网络下的拦截，修复首页广告去不掉、用一会儿又回来的问题。
 
 - **拼多多广告又出现了**：请到 [Issues](https://github.com/Hey-sayiwanna/Surge-Modules/issues) 留言：用 Wi-Fi 还是流量、哪家运营商（移动 / 电信 / 联通），我好补上对应的地址。
