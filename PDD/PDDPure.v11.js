@@ -1,4 +1,7 @@
-// PDDPure.v7.js — 拼多多去广告与底栏/首页(含长辈版)/个人中心极致精简脚本 (Hey-sayiwanna)
+// PDDPure.v11.js — 拼多多去广告与底栏/首页(含长辈版)/个人中心极致精简脚本 (Hey-sayiwanna)
+// v11：去广告设置加「顶部横栏」开关（搜索框下面「限时秒杀 · 9块9特卖…」那一排图标，即 icon_set / slide_icon_set / icon_fold_zone，默认不显示）；
+//      「百亿补贴」横栏开关照旧。v9、v10 的「多多买菜」开关没用（买菜只是这排图标里的一个），已撤掉
+// v8：去掉百亿补贴页的三个开关（页面保持原样），惊喜券悬浮挂件和弹窗照旧去掉
 // v7：百亿补贴页三个开关（顶部活动大图、活动卡片横条、商品营销角标，默认都不显示），惊喜券悬浮挂件与页面弹窗直接去掉；
 //     首页顶部分类栏、商品页「问一问」搬进 App 内「去广告设置」，其余开关固定为原默认值，不再读模块 / 插件参数（Loon 各版本参数写法不一，容易拨了没反应）
 // v6：修好「去广告设置」打不开：拼多多会把站内网页统一换到 m.pinduoduo.net 打开（抓包证实，原地址 mobile.yangkeduo.com 被换掉后由服务器 302 到错误页），入口和拦截地址都改成 m.pinduoduo.net
@@ -18,18 +21,16 @@
   const rStore = (k) => { try { return IS_QX ? $prefs.valueForKey(k) : $persistentStore.read(k); } catch (_) { return null; } };
   const wStore = (v, k) => { try { return IS_QX ? $prefs.setValueForKey(v, k) : $persistentStore.write(v, k); } catch (_) { return false; } };
   const getCfg = () => { try { const o = JSON.parse(rStore(SET_KEY) || "{}"); return o && typeof o === "object" ? o : {}; } catch (_) { return {}; } };
-  // v7：所有开关的默认值（show_* / bybt_* 为 true = 显示）
-  const DEFAULTS = { show_subsidy: false, top_opts: 2, show_ai: true, bybt_banner: false, bybt_cards: false, bybt_tags: false };
+  // 所有开关的默认值（show_* 为 true = 显示）
+  const DEFAULTS = { show_icons: false, show_subsidy: false, top_opts: 2, show_ai: true };
   const normCfg = (o) => {
     o = o && typeof o === "object" ? o : {};
     const t = Number(o.top_opts);
     return {
+      show_icons: o.show_icons === true,
       show_subsidy: o.show_subsidy === true,
       top_opts: t === 0 || t === 1 || t === 2 ? t : DEFAULTS.top_opts,
-      show_ai: o.show_ai !== false,
-      bybt_banner: o.bybt_banner === true,
-      bybt_cards: o.bybt_cards === true,
-      bybt_tags: o.bybt_tags === true
+      show_ai: o.show_ai !== false
     };
   };
   const cfg = normCfg(getCfg());
@@ -63,7 +64,7 @@
     keep_chat: 1,
     keep_cat_tab: 0,
     clean_top_opts: cfg.top_opts,
-    hide_icon_set: 1,
+    hide_icon_set: cfg.show_icons ? 0 : 1,
     hide_banners: 1,
     keep_subsidy: cfg.show_subsidy ? 1 : 0,
     clean_personal: 1,
@@ -87,8 +88,6 @@
   }
 
   try {
-    // v7：百亿补贴页（服务端直出的网页，页面数据在 window.rawData 里）
-    if (/\/brand_activity_subsidy\.html/.test(url)) return subsidyPage(rawBody);
     // v7：百亿补贴页的悬浮挂件（「低至5折 惊喜券」）、页面弹窗、退出挽留弹窗、底部条，一律去掉（服务器本来也常常回空）
     if (url.includes("/api/brand-hermes-special-api/widget/getall")) {
       const w = parseSafe(rawBody);
@@ -101,13 +100,6 @@
       }
       return $done(hit ? { body: stringifySafe(w) } : {});
     }
-    // v7：百亿补贴页翻页、切换分类时拿到的商品，同样去营销角标（字段可能是驼峰或下划线写法）
-    if (url.includes("/api/hermes/")) {
-      if (cfg.bybt_tags || !/"(?:ltIcon|lt_icon)"|low_quantity|_live"/.test(rawBody)) return $done({});
-      const h = parseSafe(rawBody);
-      return $done(h && typeof h === "object" && stripGoodsTags(h) ? { body: stringifySafe(h) } : {});
-    }
-
     // 快递包裹红包推广秒空
     if (url.includes("/waybill/red_packet/goods_list")) {
       return $done({ body: rawBody.replace(/"list"\s*:\s*\[[\s\S]*\]/, '"list":[]') });
@@ -436,128 +428,6 @@
   } catch (_) {
     return $done({});
   }
-  // v7：商品营销角标：图左上角大促角标（ltIcon）、「最后补贴N件!」（low_quantity_tag）、「直播中」（area221_live）
-  function stripGoodsTags(root) {
-    let changed = false;
-    const walk = (x) => {
-      if (Array.isArray(x)) { for (const v of x) walk(v); return; }
-      if (!x || typeof x !== "object") return;
-      for (const k of ["ltIcon", "lt_icon"]) {
-        if (typeof x[k] === "string" && x[k]) { delete x[k]; changed = true; }  // 只删图片地址（refreshKeyMap 里的 ltIcon:true 是配置，不动）
-      }
-      for (const k of ["seasonGoodsInfo", "season_goods_info"]) {
-        const v = x[k];
-        if (v && typeof v === "object" && /low_quantity/.test(String(v.type || ""))) { delete x[k]; changed = true; }
-      }
-      const liveUrls = [];
-      for (const k of ["titleTop", "title_top"]) {
-        if (!Array.isArray(x[k])) continue;
-        const keep = x[k].filter((t) => {
-          const live = t && typeof t === "object" && /(?:^|_)live$/.test(String(t.type || ""));
-          if (live && t.url) liveUrls.push(t.url);
-          return !live;
-        });
-        if (keep.length !== x[k].length) { x[k] = keep; changed = true; }
-      }
-      if (liveUrls.length) {
-        for (const k of ["goodsFlagIcon", "goods_flag_icon"]) {
-          if (Array.isArray(x[k])) x[k] = x[k].filter((u) => liveUrls.indexOf(u) < 0);
-        }
-      }
-      for (const k of Object.keys(x)) {
-        const v = x[k];
-        if (v && typeof v === "object") walk(v);
-      }
-    };
-    walk(root);
-    return changed;
-  }
-
-  // v7：一段数据里出现的图片文件名（用来认出服务端直出的是哪一块）
-  function imgTokens(o) {
-    const set = new Set();
-    const re = /\/([A-Za-z0-9_-]{12,})\.(?:jpe?g|png|gif|webp)/g;
-    let m;
-    const str = JSON.stringify(o) || "";
-    while ((m = re.exec(str))) set.add(m[1]);
-    return set;
-  }
-
-  // v7：把改过数据的那几块服务端直出 HTML 清空，让页面按改过的数据重新画（避免新旧 DOM 对不上）
-  function blankChunks(pre, tokenSets) {
-    const chunks = [];
-    // a) 用脚本写进去的块：getElementById('module_chunk_N');if(root){root.innerHTML="…"}
-    const sre = /getElementById\(['"](module_chunk_\d+)['"]\)\s*;\s*if\s*\(\s*root\s*\)\s*\{\s*root\.innerHTML\s*=\s*"/g;
-    let m;
-    while ((m = sre.exec(pre))) {
-      const q = m.index + m[0].length - 1;
-      let i = q + 1;
-      while (i < pre.length && pre[i] !== '"') i += pre[i] === "\\" ? 2 : 1;
-      if (i >= pre.length) continue;
-      chunks.push({ kind: "js", start: q, end: i + 1, text: pre.slice(q, i + 1) });
-    }
-    // b) 直接写在网页里的块：<div id="module_chunk_N">…</div>
-    const dre = /<div id="(module_chunk_\d+)"[^>]*>/g;
-    while ((m = dre.exec(pre))) {
-      const innerStart = m.index + m[0].length;
-      const tre = /<div\b|<\/div>/g;
-      tre.lastIndex = innerStart;
-      let depth = 1, t, innerEnd = -1;
-      while ((t = tre.exec(pre))) {
-        depth += t[0] === "</div>" ? -1 : 1;
-        if (depth === 0) { innerEnd = t.index; break; }
-      }
-      if (innerEnd > innerStart) chunks.push({ kind: "html", start: innerStart, end: innerEnd, text: pre.slice(innerStart, innerEnd) });
-    }
-    const pick = new Set();
-    for (const set of tokenSets) {
-      let best = null, bestN = 0;
-      for (const c of chunks) {
-        let n = 0;
-        for (const tk of set) if (c.text.indexOf(tk) >= 0) n++;
-        if (n > bestN) { best = c; bestN = n; }
-      }
-      if (best) pick.add(best);
-    }
-    const list = Array.from(pick).sort((a, b) => b.start - a.start);
-    for (const c of list) pre = pre.slice(0, c.start) + (c.kind === "js" ? '""' : "") + pre.slice(c.end);
-    return pre;
-  }
-
-  // v7：百亿补贴页：顶部活动大图 / 活动卡片横条 / 商品营销角标，按「去广告设置」去掉
-  function subsidyPage(html) {
-    const hideBanner = !cfg.bybt_banner, hideCards = !cfg.bybt_cards, hideTags = !cfg.bybt_tags;
-    if (!hideBanner && !hideCards && !hideTags) return $done({});
-    const m = /window\.rawData\s*=\s*(?=\{)/.exec(html);
-    if (!m) return $done({});
-    const s = m.index + m[0].length;
-    const e = html.indexOf("</script>", s);
-    if (e < 0) return $done({});
-    const jsonText = html.slice(s, e).replace(/[\s;]+$/, "");
-    let raw;
-    try { raw = parseSafe(jsonText); } catch (_) { return $done({}); }
-    const st = raw && raw.store;
-    if (!st || typeof st !== "object") return $done({});
-    const tokenSets = [];
-    if (hideBanner && st.banner && Array.isArray(st.banner.list) && st.banner.list.length) {
-      tokenSets.push(imgTokens(st.banner.list));
-      st.banner.list = [];
-    }
-    if (hideCards && st.BannerStore && Array.isArray(st.BannerStore.bannerWidgets) && st.BannerStore.bannerWidgets.length) {
-      tokenSets.push(imgTokens(st.BannerStore.bannerWidgets));
-      st.BannerStore.bannerWidgets = [];
-    }
-    if (hideTags && st.tabStore && typeof st.tabStore === "object") {
-      const tk = imgTokens(st.tabStore.tabList);
-      if (stripGoodsTags(st.tabStore)) tokenSets.push(tk);
-    }
-    if (!tokenSets.length) return $done({});
-    // 写回 <script> 里：「<」和换行符照原网页的样子转义，防止提前截断脚本
-    const json = stringifySafe(raw).replace(/</g, "\\u003C").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
-    const out = blankChunks(html.slice(0, s), tokenSets) + json + html.slice(s + jsonText.length);
-    return $done({ body: out });
-  }
-
   // v5：App 内「去广告设置」页面（请求阶段本地应答，不经过拼多多服务器）
   function settingsPage() {
     const reply = (status, type, body) => {
@@ -595,13 +465,9 @@
       '.bar button{flex:1;height:46px;border:0;border-radius:12px;font-size:16px;font-weight:600}.save{background:var(--acc);color:#fff}.reset{background:var(--card);color:var(--fg)}' +
       '</style></head><body>' +
       '<div class="sec">首页</div><div class="card">' +
-      sw("show_subsidy", "顶部「百亿补贴」横栏", "打开：首页顶部显示百亿补贴横栏；关闭（默认）：不显示，首屏直接出商品") +
+      sw("show_icons", "顶部横栏", "搜索框下面「限时秒杀 · 9块9特卖 …」那一排图标。打开：显示；关闭（默认）：不显示") +
+      sw("show_subsidy", "「百亿补贴」专区", "横栏下面「百亿补贴 · 官方补贴 100%正品」那一块商品。打开：显示；关闭（默认）：不显示") +
       '<div class="blk"><span>顶部分类栏</span><small>「推荐 · 食品 · 水果 · 女装」那一排</small><div class="seg" id="topSeg"><button type="button" data-v="2">去掉图标（默认）</button><button type="button" data-v="1">只留推荐</button><button type="button" data-v="0">原样</button></div></div>' +
-      '</div>' +
-      '<div class="sec">百亿补贴页</div><div class="card">' +
-      sw("bybt_banner", "顶部活动大图", "「百亿补贴抽福袋」那种轮播大图。关闭（默认）：不显示") +
-      sw("bybt_cards", "活动卡片横条", "百亿加倍补、消费券、专属补贴、多人团、奢品馆等一排卡片。关闭（默认）：不显示") +
-      sw("bybt_tags", "商品营销角标", "图左上角「12.12加补火热抢」、图下「最后补贴N件!」、「直播中」。关闭（默认）：不显示") +
       '</div>' +
       '<div class="sec">商品页</div><div class="card">' +
       sw("show_ai", "右下角「问一问」按钮", "打开（默认）：显示 AI 助手按钮；关闭：不显示") +
