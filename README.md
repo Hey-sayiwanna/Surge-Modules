@@ -37,6 +37,10 @@ https://hey-sayiwanna.github.io/Surge-Modules/
 
 - **拼多多广告又出现了**：请到 [Issues](https://github.com/Hey-sayiwanna/Surge-Modules/issues) 留言：用 Wi-Fi 还是流量、哪家运营商（移动 / 电信 / 联通），我好补上对应的地址。
 
+### 2026-12-10
+
+- **拼多多 v15**：去广告设置加了个多多买菜开关；
+
 ### 2026-12-09
 
 - **拼多多 v14**：加了个百亿补贴开关：**个人中心——设置旁边，去广告设置**
