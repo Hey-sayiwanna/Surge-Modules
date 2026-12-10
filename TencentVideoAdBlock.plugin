@@ -1,14 +1,10 @@
 #!name = 腾讯视频去广告（iPhone 版）
-#!desc = Surge 模块 TencentVideoAdBlock v1.22 的 Loon 插件版。v1.22：底栏默认只留首页、会员中心、个人中心，想留哪几个在插件参数「底栏」里选（手机端腾讯视频专用，iPad 腾讯视频 HD 请装 iPad 版）：顶部频道栏不再被强推新剧 / 活动标签，去除开屏广告、前贴 / 中插 / 暂停广告、首页焦点与信息流广告、详情页横幅与双列推荐流广告、个人中心广告与底部「更多功能」。首次启用请先卸载重装一次腾讯视频以清除本地缓存广告。
+#!desc = Surge 模块 TencentVideoAdBlock v1.21 的 Loon 插件版（手机端腾讯视频专用，iPad 腾讯视频 HD 请装 iPad 版）：顶部频道栏不再被强推新剧 / 活动标签，去除开屏广告、前贴 / 中插 / 暂停广告、首页焦点与信息流广告、详情页横幅与双列推荐流广告、个人中心广告与底部「更多功能」。底栏全部保留。首次启用请先卸载重装一次腾讯视频以清除本地缓存广告。
 #!author = Hey-sayiwanna
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!system = iOS
-#!loon_version = 3.2.1(734)
-#!date = 2026-12-10
+#!date = 2026-12-07
 #!tag = 去广告
-
-[Argument]
-tabs = select,"首页+会员中心+个人中心","首页+短剧+个人中心","首页+好物+个人中心","首页+短剧+会员中心+个人中心","首页+会员中心+好物+个人中心","全部",tag=底栏,desc=要保留的底栏入口（首页和个人中心总会保留，底栏最少 3 个）；选「全部」= 底栏保持原样
 
 [Rule]
 # 阻断需解密接口的 QUIC，防止 HTTP/3 绕过 MitM
@@ -24,9 +20,8 @@ DOMAIN,accvideo.wns.qq.com,REJECT
 DOMAIN,disp-qryapi.3g.qq.com,REJECT
 
 [Script]
-http-request ^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideo/Txvideoad.surge.v1.24.js, requires-body=true, binary-body-mode=true, timeout=10, argument=[{tabs}], tag=腾讯视频请求去广告
-http-response ^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideo/Txvideoad.surge.v1.24.js, requires-body=true, binary-body-mode=true, timeout=10, argument=[{tabs}], tag=腾讯视频二进制去广告
-http-response ^https:\/\/rdelivery\.qq\.com\/v1\/sdkconfig\/get(?:\?.*)?$ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideo/Txvideoad.surge.v1.24.js, requires-body=true, timeout=10, argument=[{tabs}], tag=腾讯视频底栏灰度开关
+http-request ^https?:\/\/i\.video\.qq\.com\/(?:\?.*)?$ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideo/Txvideoad.surge.v1.21.js, requires-body=true, binary-body-mode=true, timeout=10, tag=腾讯视频请求去广告
+http-response ^https?:\/\/(?:i\.video\.qq\.com\/|iacc\.qq\.com\/|config\.ab\.qq\.com\/tab\/GetTabRemoteConfig)(?:\?.*)?$ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideo/Txvideoad.surge.v1.21.js, requires-body=true, binary-body-mode=true, timeout=10, tag=腾讯视频二进制去广告
 
 [Mitm]
-hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com, rdelivery.qq.com
+hostname = i.video.qq.com, iacc.qq.com, config.ab.qq.com
