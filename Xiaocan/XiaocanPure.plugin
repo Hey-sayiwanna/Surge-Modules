@@ -1,5 +1,5 @@
 #!name = 小蚕霸王餐去广告与界面精简
-#!desc = Surge 模块 XiaocanPure v1 的 Loon 插件版。小蚕霸王餐 3.23.5 首发，去首页、我的、会员页的广告横幅 / 悬浮窗 / 弹窗，金刚区只留小蚕自家入口，底栏去掉「抖音补贴」。
+#!desc = Surge 模块 XiaocanPure v2 的 Loon 插件版。v2：修好每次打开都要重新登录，去掉首页顶部红包横幅、底栏「大额补贴」大图标和我的页免单横条。
 #!author = Hey-sayiwanna
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!system = iOS,iPadOS
@@ -8,7 +8,6 @@
 #!tag = 去广告
 
 [Argument]
-dy = switch,true,tag=去掉底栏「抖音补贴」,desc=关闭后底栏保留「抖音补贴」
 jg = switch,true,tag=金刚区只留小蚕自家入口,desc=开启时首页金刚区只留挑战赛、红包雨、开红包、购物返现、爆品好价；关闭后原样显示美团 / 淘宝 / 京东等外链图标
 
 [Rule]
@@ -22,9 +21,17 @@ IP-CIDR,119.3.254.92/32,REJECT-NO-DROP,no-resolve
 # 行为统计
 DOMAIN,sensorsdata.xiaocanapp.com,REJECT-NO-DROP
 DOMAIN,analytics.oceanengine.com,REJECT-NO-DROP
+# 小蚕自家接口和图片直连
+DOMAIN-SUFFIX,xiaocantech.com,DIRECT
+DOMAIN-SUFFIX,xinyifm.cn,DIRECT
+DOMAIN-SUFFIX,realtech-inc.com,DIRECT
+
+[Rewrite]
+# 底栏「大额补贴」大动画图标（580 KB，每次打开都重下好几遍）
+^https?:\/\/web\.xinyifm\.cn\/oss\/xc-app-assets\/images\/lynx\/shopping-rebate\/tab_shopping_rebate_guide\.svga reject
 
 [Script]
-http-response ^https?:\/\/gw\.xiaocantech\.com\/rpc(?:\?|$) script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Xiaocan/XiaocanPure.v1.js, requires-body=true, timeout=10, argument=[{dy},{jg}], tag=小蚕霸王餐净化
+http-response ^https?:\/\/gw\.xiaocantech\.com\/rpc(?:\?|$) script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Xiaocan/XiaocanPure.v2.js, requires-body=true, timeout=10, argument=[{jg}], tag=小蚕霸王餐净化
 
 [Mitm]
-hostname = gw.xiaocantech.com
+hostname = gw.xiaocantech.com, web.xinyifm.cn
