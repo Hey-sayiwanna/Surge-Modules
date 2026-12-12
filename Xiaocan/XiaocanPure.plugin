@@ -1,0 +1,30 @@
+#!name = 小蚕霸王餐去广告与界面精简
+#!desc = Surge 模块 XiaocanPure v1 的 Loon 插件版。小蚕霸王餐 3.23.5 首发，去首页、我的、会员页的广告横幅 / 悬浮窗 / 弹窗，金刚区只留小蚕自家入口，底栏去掉「抖音补贴」。
+#!author = Hey-sayiwanna
+#!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
+#!system = iOS,iPadOS
+#!loon_version = 3.2.1(734)
+#!date = 2026-12-12
+#!tag = 去广告
+
+[Argument]
+dy = switch,true,tag=去掉底栏「抖音补贴」,desc=关闭后底栏保留「抖音补贴」
+jg = switch,true,tag=金刚区只留小蚕自家入口,desc=开启时首页金刚区只留挑战赛、红包雨、开红包、购物返现、爆品好价；关闭后原样显示美团 / 淘宝 / 京东等外链图标
+
+[Rule]
+# 拒绝一律用 REJECT-NO-DROP：普通 REJECT 被频繁命中会自动升级成 REJECT-DROP，App 只能干等超时
+AND,((DOMAIN,gw.xiaocantech.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+# 首页 / 搜索框右侧 / 免费开红包悬浮 / 我的页中部这 4 个广告位的广告联盟
+DOMAIN-SUFFIX,baihemob.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,shunchangzhixing.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,bwton.com,REJECT-NO-DROP
+IP-CIDR,119.3.254.92/32,REJECT-NO-DROP,no-resolve
+# 行为统计
+DOMAIN,sensorsdata.xiaocanapp.com,REJECT-NO-DROP
+DOMAIN,analytics.oceanengine.com,REJECT-NO-DROP
+
+[Script]
+http-response ^https?:\/\/gw\.xiaocantech\.com\/rpc(?:\?|$) script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Xiaocan/XiaocanPure.v1.js, requires-body=true, timeout=10, argument=[{dy},{jg}], tag=小蚕霸王餐净化
+
+[Mitm]
+hostname = gw.xiaocantech.com
