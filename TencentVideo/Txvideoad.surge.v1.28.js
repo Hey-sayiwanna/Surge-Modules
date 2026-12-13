@@ -1,5 +1,11 @@
 /*
- * Txvideoad.surge.v1.25.js（v1.25：除了改底栏数据，再给 App 的远程开关补一条「底栏裁剪」，告诉 App 只显示要留的入口——
+ * Txvideoad.surge.v1.28.js（v1.28：打开「设置」页时，把请求里的设备等级 device_grade 报成低端机 1，
+ *   看服务器会不会在设置页里给出「精简模式」选项（App 只在精简模式下才允许底栏少于 5 个）。只在 tabbar 选了精简时才改，只改设置页这一个请求。
+ * v1.27：v1.27：补上 App「简洁模式」的另一半开关 launch_config——光开 feature_config 的底栏裁剪，
+ *   App 不进简洁模式，裁剪不生效（16:00、16:32 抓包：开关已带上，底栏照旧 5 个）；开关条目补上实验编号，和服务器正常下发的格式一致。
+ * v1.26：v1.26：加一个测试用法——tabbar 填「测试」时不删任何入口，只把底栏数据里的「个人中心」改名「我的测」，
+ *   用来判断 App 到底用不用接口下发的底栏（15:54、16:00 两次抓包：接口只给 3 个，App 仍是 5 个）。其余与 v1.25 相同。
+ * v1.25：v1.25：除了改底栏数据，再给 App 的远程开关补一条「底栏裁剪」，告诉 App 只显示要留的入口——
  *   9.04.90 开屏先用本地存的底栏，光改底栏数据不够（15:54 抓包：接口已只剩 3 个，App 仍是 5 个）。
  * v1.24：底栏精简改成自己的写法——直接改 App 画底栏用的那份底栏数据，并换掉它的版本号，
  *   不再借用 App 的「简洁模式」；模块参数名改成 Surge 认的英文 tabbar / hide_more，值照样写中文。其余去广告逻辑与 v1.21 相同）
@@ -31,7 +37,10 @@
     { no: 4, pos: 3, type: 21, key: "goods_entrance", names: ["好物"] },
     { no: 5, pos: 4, type: 4, key: "personal_entrance", names: ["我的", "个人中心"], must: true }
   ];
+  const TAB_PROBE = /^\s*测试\s*$/.test(String(ARGS.tabbar || ""));
+  const TAB_PROBE_NAME = "我的测";
   function pickTabs() {
+    if (TAB_PROBE) return null;
     let v = ARGS.tabbar != null ? ARGS.tabbar : ARGS["底栏"];
     if (v == null && (ARGS.cut_tabs === "1" || ARGS.cut_tabs === "true")) v = "首页+会员+我的";
     if (typeof v !== "string" || !v.trim() || /全部/.test(v)) return null;
@@ -425,7 +434,30 @@
     }
     return { ik, type, key };
   }
+  // 测试用：不删入口，只把「个人中心」改名，并换版本号
+  function tabProbe(b, x) {
+    if (anyName(b, x.vs, x.e) !== "GetTabListRsp") return null;
+    const rest = parse(b, ANYV, x.e);
+    const v = rest && rest.find(r => r.f === 2 && r.w === 2);
+    const vf = v && parse(b, v.vs, v.e);
+    if (!vf) return null;
+    const edits = new Map();
+    for (const it of vf.filter(r => r.f === 1 && r.w === 2)) {
+      const k = tabEntryKind(b, it);
+      if (!k || k.key !== "personal_entrance") continue;
+      const t = k.ik.find(r => r.f === 3 && r.w === 2);
+      if (!t) return null;
+      const m = new Map(); m.set(t, lenField(3, utf8(TAB_PROBE_NAME)));
+      edits.set(it, lenField(1, rebuild(b, it.vs, it.e, k.ik, m)));
+    }
+    if (!edits.size) return null;
+    const ver = vf.find(r => r.f === 4 && r.w === 2), old = ver ? ascii(b, ver.vs, ver.e) : null;
+    if (old && /^\d{6,}$/.test(old)) edits.set(ver, lenField(4, utf8(old.slice(0, -5) + "13579")));
+    const nvf = rebuild(b, v.vs, v.e, vf, edits);
+    return nvf ? lenField(x.f, concat([b.subarray(x.vs, v.s), lenField(2, nvf), b.subarray(v.e, x.e)])) : null;
+  }
   function tabFix(b, x) {
+    if (TAB_PROBE) return tabProbe(b, x);
     if (!ENABLE_CUT_TABS || anyName(b, x.vs, x.e) !== "GetTabListRsp") return null;
     const rest = parse(b, ANYV, x.e);
     const v = rest && rest.find(r => r.f === 2 && r.w === 2);
@@ -610,6 +642,9 @@
     put32(out, 4, out.length);
     return gz ? gzip(out) : out;
   }
+  // 设置页请求：page_id=page_setting；设备等级在请求头扩展里，形如 {1:"device_grade",2:"3"}
+  const SETTING_PAGE_ID = utf8("\x07page_id\x12\x0cpage_setting");
+  const GRADE_KEY = utf8("\x0cdevice_grade");
   function onTrpcRequest(raw) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
@@ -617,6 +652,18 @@
     if (!fr) return null;
     const hd = parse(u8, fr.hs, fr.he), fn = hd && hd.find(x => x.f === 7 && x.w === 2);
     const func = fn ? ascii(u8, fn.vs, fn.e) : null;
+    if (ENABLE_CUT_TABS && func && /\/getMVLPage$/.test(func) && find(u8, SETTING_PAGE_ID, fr.hs, u8.length) >= 0) {
+      const at = find(u8, GRADE_KEY, fr.hs, u8.length);
+      if (at >= 0) {
+        const v = at + GRADE_KEY.length; // 后面是 0x12 长度 1 的值
+        if (u8[v] === 0x12 && u8[v + 1] === 0x01 && u8[v + 2] !== 0x31) {
+          const out = u8.slice();
+          out[v + 2] = 0x31;
+          return gz ? gzip(out) : out;
+        }
+      }
+      return null;
+    }
     if (!func || BLOCK_FUNCS.indexOf(func) < 0) return null;
     const nb = utf8(func.slice(func.lastIndexOf("/") + 1)), out = u8.slice();
     for (let p = fr.hs; (p = find(out, nb, p, fr.he)) >= 0; p += nb.length) out[p] = out[p] === 0x58 ? 0x59 : 0x58;
@@ -844,13 +891,15 @@
     let o = {};
     try { if (js) o = JSON.parse(js) || {}; } catch (x) { o = {}; }
     if (typeof o !== "object" || Array.isArray(o)) o = {};
+    const lc = o.launch_config && typeof o.launch_config === "object" ? o.launch_config : {};
+    lc.enable = 1;
+    lc.delay_create_tab_enable = 1;
+    if (typeof lc.delay_create_tab_whitelist !== "string") lc.delay_create_tab_whitelist = "";
     const fc = o.feature_config && typeof o.feature_config === "object" ? o.feature_config : {};
     fc.enable = 1;
     fc.tab_bar_cut_enable = 1;
     fc.tab_bar_cut_whitelist = TAB_CUT_LIST;
-    o.enable = 1;
-    o.feature_config = fc;
-    return JSON.stringify(o);
+    return JSON.stringify({ enable: 1, launch_config: lc, feature_config: fc });
   }
   function addTabCut(u8) {
     const top = parse(u8, 0, u8.length);
@@ -870,7 +919,8 @@
       const ex = new Map(); ex.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
       return rebuild(u8, 0, u8.length, top, ex);
     }
-    const entry = concat([lenField(1, keyB), lenField(2, concat([lenField(1, utf8(tabCutJson(""))), lenField(4, keyB)]))]);
+    const TAB_CUT_EXP_ID = 11276; // 这个开关在服务器上的实验编号
+    const entry = concat([lenField(1, keyB), lenField(2, concat([lenField(1, utf8(tabCutJson(""))), ev(16), ev(TAB_CUT_EXP_ID), lenField(4, keyB)]))]);
     return concat([u8, lenField(3, entry)]);
   }
   function onAbConfig(raw) {
