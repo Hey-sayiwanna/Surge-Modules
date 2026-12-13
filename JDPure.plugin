@@ -1,5 +1,5 @@
-#!name = 京东去广告与界面极致精简
-#!desc = Surge 模块 JDPure v20 的 Loon 插件版，同时接管京东与京东外卖 App，去开屏、弹窗、首页营销图标与各页广告。可视化开关在京东「我的 → 设置 → 去广告设置」，也可直接在插件参数里改。
+#!name = Hey京东！
+#!desc = v20：支持京东 16.2.0、京东外卖 16.1.83。主要功能：去除开屏广告及各类弹窗广告，精简首页、商品页、订单页、外卖页和我的页面。自定义：京东「我的 → 设置 → 去广告设置」，或插件参数。
 #!author = Hey-sayiwanna
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!system = iOS,iPadOS

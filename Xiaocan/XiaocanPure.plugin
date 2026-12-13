@@ -1,5 +1,5 @@
-#!name = 小蚕霸王餐去广告与界面精简
-#!desc = Surge 模块 XiaocanPure v2 的 Loon 插件版。v2：修好每次打开都要重新登录，去掉首页顶部红包横幅、金刚区、抽免单悬浮窗、底栏「大额补贴」大图标和我的页免单横条。
+#!name = Hey小蚕霸王餐！
+#!desc = v3：支持小蚕霸王餐 3.23.5。主要功能：去除各类弹窗广告，修好每次打开都要重新登录，精简首页、会员页和我的页面。自定义：插件参数「去掉首页金刚区」。
 #!author = Hey-sayiwanna
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!system = iOS,iPadOS
@@ -31,7 +31,7 @@ DOMAIN-SUFFIX,realtech-inc.com,DIRECT
 ^https?:\/\/web\.xinyifm\.cn\/oss\/xc-app-assets\/images\/lynx\/shopping-rebate\/tab_shopping_rebate_guide\.svga reject
 
 [Script]
-http-response ^https?:\/\/gw\.xiaocantech\.com\/rpc(?:\?|$) script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Xiaocan/XiaocanPure.v2b.js, requires-body=true, timeout=10, argument=[{kk}], tag=小蚕霸王餐净化
+http-response ^https?:\/\/gw\.xiaocantech\.com\/rpc(?:\?|$) script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Xiaocan/XiaocanPure.v3.js, requires-body=true, timeout=10, argument=[{kk}], tag=小蚕霸王餐净化
 
 [Mitm]
 hostname = gw.xiaocantech.com, web.xinyifm.cn
