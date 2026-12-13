@@ -1,5 +1,11 @@
 /*
- * Txvideoad.surge.v1.24.js（v1.24：底栏精简改成自己的写法——直接改 App 画底栏用的那份底栏数据，并换掉它的版本号，
+ * Txvideoad.surge.v1.27.js（v1.27：补上 App「简洁模式」的另一半开关 launch_config——光开 feature_config 的底栏裁剪，
+ *   App 不进简洁模式，裁剪不生效（16:00、16:32 抓包：开关已带上，底栏照旧 5 个）；开关条目补上实验编号，和服务器正常下发的格式一致。
+ * v1.26：v1.26：加一个测试用法——tabbar 填「测试」时不删任何入口，只把底栏数据里的「个人中心」改名「我的测」，
+ *   用来判断 App 到底用不用接口下发的底栏（15:54、16:00 两次抓包：接口只给 3 个，App 仍是 5 个）。其余与 v1.25 相同。
+ * v1.25：v1.25：除了改底栏数据，再给 App 的远程开关补一条「底栏裁剪」，告诉 App 只显示要留的入口——
+ *   9.04.90 开屏先用本地存的底栏，光改底栏数据不够（15:54 抓包：接口已只剩 3 个，App 仍是 5 个）。
+ * v1.24：底栏精简改成自己的写法——直接改 App 画底栏用的那份底栏数据，并换掉它的版本号，
  *   不再借用 App 的「简洁模式」；模块参数名改成 Surge 认的英文 tabbar / hide_more，值照样写中文。其余去广告逻辑与 v1.21 相同）
  * 去广告部分基于 TG@ZenMoFiShi (TxvideoAD.snippet / Txvideoad.js, 2026-11-03)
  * Surge adaptation: Dual support for Surge ($request.body / $response.body Uint8Array)
@@ -23,13 +29,16 @@
 
   // 底栏入口（9.04.90 接口）：type＝底栏数据里每个入口的 1 号字段，no＝给用户的编号
   const TABBAR = [
-    { no: 1, type: 0, key: "main_entrance", names: ["首页"], must: true },
-    { no: 2, type: 1, key: "smallvideo_entrance", names: ["短剧"] },
-    { no: 3, type: 2, key: "vip_entrance", names: ["会员", "会员专区", "会员中心", "vip"] },
-    { no: 4, type: 21, key: "goods_entrance", names: ["好物"] },
-    { no: 5, type: 4, key: "personal_entrance", names: ["我的", "个人中心"], must: true }
+    { no: 1, pos: 0, type: 0, key: "main_entrance", names: ["首页"], must: true },
+    { no: 2, pos: 1, type: 1, key: "smallvideo_entrance", names: ["短剧"] },
+    { no: 3, pos: 2, type: 2, key: "vip_entrance", names: ["会员", "会员专区", "会员中心", "vip"] },
+    { no: 4, pos: 3, type: 21, key: "goods_entrance", names: ["好物"] },
+    { no: 5, pos: 4, type: 4, key: "personal_entrance", names: ["我的", "个人中心"], must: true }
   ];
+  const TAB_PROBE = /^\s*测试\s*$/.test(String(ARGS.tabbar || ""));
+  const TAB_PROBE_NAME = "我的测";
   function pickTabs() {
+    if (TAB_PROBE) return null;
     let v = ARGS.tabbar != null ? ARGS.tabbar : ARGS["底栏"];
     if (v == null && (ARGS.cut_tabs === "1" || ARGS.cut_tabs === "true")) v = "首页+会员+我的";
     if (typeof v !== "string" || !v.trim() || /全部/.test(v)) return null;
@@ -42,6 +51,8 @@
   const TAB_KEEP_TYPES = ENABLE_CUT_TABS ? TAB_KEEP.map(t => t.type) : [];
   const TAB_KEEP_KEYS = ENABLE_CUT_TABS ? TAB_KEEP.map(t => t.key) : [];
   const TAB_SIGN = TAB_KEEP_TYPES.join("-");
+  // 底栏裁剪白名单：入口类型和原始位置都写上（好物类型 21、位置 3），不管 App 按哪种认都对得上
+  const TAB_CUT_LIST = ENABLE_CUT_TABS ? Array.from(new Set([].concat(...TAB_KEEP.map(t => [t.type, t.pos])))).sort((a, b) => a - b).join(";") : "";
   function isOn(v, dflt) {
     if (typeof v !== "string" || !v) return dflt;
     return !/^(?:0|false|否|关|不|保留|显示)/.test(v);
@@ -421,7 +432,30 @@
     }
     return { ik, type, key };
   }
+  // 测试用：不删入口，只把「个人中心」改名，并换版本号
+  function tabProbe(b, x) {
+    if (anyName(b, x.vs, x.e) !== "GetTabListRsp") return null;
+    const rest = parse(b, ANYV, x.e);
+    const v = rest && rest.find(r => r.f === 2 && r.w === 2);
+    const vf = v && parse(b, v.vs, v.e);
+    if (!vf) return null;
+    const edits = new Map();
+    for (const it of vf.filter(r => r.f === 1 && r.w === 2)) {
+      const k = tabEntryKind(b, it);
+      if (!k || k.key !== "personal_entrance") continue;
+      const t = k.ik.find(r => r.f === 3 && r.w === 2);
+      if (!t) return null;
+      const m = new Map(); m.set(t, lenField(3, utf8(TAB_PROBE_NAME)));
+      edits.set(it, lenField(1, rebuild(b, it.vs, it.e, k.ik, m)));
+    }
+    if (!edits.size) return null;
+    const ver = vf.find(r => r.f === 4 && r.w === 2), old = ver ? ascii(b, ver.vs, ver.e) : null;
+    if (old && /^\d{6,}$/.test(old)) edits.set(ver, lenField(4, utf8(old.slice(0, -5) + "13579")));
+    const nvf = rebuild(b, v.vs, v.e, vf, edits);
+    return nvf ? lenField(x.f, concat([b.subarray(x.vs, v.s), lenField(2, nvf), b.subarray(v.e, x.e)])) : null;
+  }
   function tabFix(b, x) {
+    if (TAB_PROBE) return tabProbe(b, x);
     if (!ENABLE_CUT_TABS || anyName(b, x.vs, x.e) !== "GetTabListRsp") return null;
     const rest = parse(b, ANYV, x.e);
     const v = rest && rest.find(r => r.f === 2 && r.w === 2);
@@ -834,6 +868,44 @@
   }
   const AB_PATCH = { ios_nx_netframework_compatible: patchNoQuic, ios_nx_netframework_compatible_bbtf: patchNoQuic, network_resolve_config: patchNoPreResolve };
   const AB_NEEDLES = [utf8("ios_nx_netframework_compatible"), utf8("network_resolve_config")];
+  // App 远程开关里的「简洁模式」带一个底栏裁剪功能：开关列表里没有就补一条，有就改成我们的白名单。
+  const TAB_CUT_KEY = "simple_mode_config";
+  function tabCutJson(js) {
+    let o = {};
+    try { if (js) o = JSON.parse(js) || {}; } catch (x) { o = {}; }
+    if (typeof o !== "object" || Array.isArray(o)) o = {};
+    const lc = o.launch_config && typeof o.launch_config === "object" ? o.launch_config : {};
+    lc.enable = 1;
+    lc.delay_create_tab_enable = 1;
+    if (typeof lc.delay_create_tab_whitelist !== "string") lc.delay_create_tab_whitelist = "";
+    const fc = o.feature_config && typeof o.feature_config === "object" ? o.feature_config : {};
+    fc.enable = 1;
+    fc.tab_bar_cut_enable = 1;
+    fc.tab_bar_cut_whitelist = TAB_CUT_LIST;
+    return JSON.stringify({ enable: 1, launch_config: lc, feature_config: fc });
+  }
+  function addTabCut(u8) {
+    const top = parse(u8, 0, u8.length);
+    if (!top) return null;
+    const keyB = utf8(TAB_CUT_KEY);
+    for (const x of top) {
+      if (x.f !== 3 || x.w !== 2 || find(u8, keyB, x.vs, x.e) < 0) continue;
+      const ef = parse(u8, x.vs, x.e);
+      const k = ef && ef.find(z => z.f === 1 && z.w === 2), v = ef && ef.find(z => z.f === 2 && z.w === 2);
+      if (!k || !v || ascii(u8, k.vs, k.e) !== TAB_CUT_KEY) continue;
+      const vf = parse(u8, v.vs, v.e), j = vf && vf.find(z => z.f === 1 && z.w === 2);
+      const nj = tabCutJson(j ? text(u8, j.vs, j.e) : "");
+      const vm = new Map();
+      if (j) vm.set(j, lenField(1, utf8(nj)));
+      const nv = j ? rebuild(u8, v.vs, v.e, vf, vm) : concat([lenField(1, utf8(nj)), u8.subarray(v.vs, v.e)]);
+      const em = new Map(); em.set(v, lenField(2, nv));
+      const ex = new Map(); ex.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
+      return rebuild(u8, 0, u8.length, top, ex);
+    }
+    const TAB_CUT_EXP_ID = 11276; // 这个开关在服务器上的实验编号
+    const entry = concat([lenField(1, keyB), lenField(2, concat([lenField(1, utf8(tabCutJson(""))), ev(16), ev(TAB_CUT_EXP_ID), lenField(4, keyB)]))]);
+    return concat([u8, lenField(3, entry)]);
+  }
   function onAbConfig(raw) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
@@ -858,6 +930,7 @@
       edits.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
     }
     let out = rebuild(u8, 0, u8.length, top, edits);
+    if (ENABLE_CUT_TABS && top.some(x => x.f === 1 && x.w === 0)) out = addTabCut(out || u8);
     if (!out) return null;
     return gz ? gzip(out) : out;
   }
