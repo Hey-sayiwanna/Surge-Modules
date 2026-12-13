@@ -1,4 +1,8 @@
-// WeiboPure.v22.js — 微博 & 微博轻享版全合一极速去广告、双端屏蔽投票水帖、60年免溢出防刷新与精简脚本 (Hey-sayiwanna)
+// WeiboPure.v24.js — 微博 & 微博轻享版全合一极速去广告、双端屏蔽投票水帖、60年免溢出防刷新与精简脚本 (Hey-sayiwanna)
+// v25（脚本 v25b）：微博分享信息里的红包字段 rp_alert_scheme / rp_share_tip / rp_passcode（指向「领钱」小程序弹窗）在所有接口里一律清空（以前只清了详情页 loadedInfo 一处，detailInfo.extend.sharecontent 漏了）；点赞 / 关注后弹的「领钱」弹窗走的是消息网关长连接（gateway.im.weibo.cn:8080，加密，抓包里点赞 0.4 秒后它推下来一条 App 就弹），私信入口配置里把网关地址清空、模块规则把网关断掉；私信走另一条 api.im.weibo.cn，不受影响。
+// v25：任务中心整个封掉——「更多功能」里删掉「任务中心」卡片，任务中心网页和它的接口由模块本地回空（Map Local），点关注后弹的「开启 TA 的推送提醒」引导和铁粉任务、任务中心类灰度开关一律关；灰度标记升到 _wp10 / +10，App 下次启动重新拉开关。
+// v24：1) 补关点赞奖励弹窗（服务器把奖励开关改成实验分组名如 "g1"，凡推送/点赞/任务奖励类开关一律清空并升至 _wp9 / +9）；2) 修复双端「个性图标」几天后掉回默认图标：补齐 account/login 与冷启动 users/show（仅限本人账号，查看他人主页 0ms 直通）、client/skin 的会员有效态与 mb_expire_time，并将轻享版 open_app 的 4102415999 改为 32 位安全时间戳 2082729599（防 int32 溢出为负数判过期）。
+// v23：点赞、评论后弹出的「完成点赞任务 获得 x 元 · 领取奖励」奖励弹窗不是普通接口下发，是 App 收到推送后自己弹的：在灰度开关里关掉 p_push_layer_reward_enable（推送奖励弹层），并把灰度版本标记 7 改成 8，让 App 下次启动重新拉一次开关；去掉「默认进关注」参数和功能，首页默认进哪页、关注分组都按官方来。
 // v22：修复轻享版 7.2.9 在「极简模式」关闭「首页推荐」后因 allgroups/v2 删掉 homeHot 导致首页空白不加载关注流的问题（保留完整 [homeFeed, homeHot] 交由 open_app 的 vip_lite_index_recommand=0 原生隐藏推荐）；「默认进关注」参数严格限定仅对微博主版生效，不再影响轻享版及轻享版关注默认分组。
 // v21：消息页「动态」里删掉「微博任务」发的「你完成了一项任务，快去领取奖励」这类领红包通知；任务中心（m.weibo.cn 签到页）去掉活动大弹窗、回归红包等弹窗，任务、积分和提现照常。
 // v20（含 Loon 兼容）：同一份脚本同时兼容 Surge、Loon（WeiboPure.plugin）与 Quantumult X（WeiboPure.qx.conf）：支持 Loon 对象型 $argument 图形参数、$persistentStore 标准持久化与请求阶段本地秒回。Surge 与 QX 行为不变
@@ -45,14 +49,27 @@
         write: (v, k) => (v === "" || v == null ? $prefs.removeValueForKey(k) : $prefs.setValueForKey(String(v), k))
       } : null;
 
+  // 2035-12-31 23:59:59 UTC+8（严格小于 32 位有符号整数上限 2147483647，防止客户端 int32 解析溢出为负数判会员与桌面图标过期）
+  const SAFE_VIP_EXPIRE = 2082729599;
+  const SELF_UID_KEY = "WeiboPure_SelfUid";
+  const readSelfUid = () => {
+    try { return (store && store.read(SELF_UID_KEY)) || ""; } catch (_) { return ""; }
+  };
+  const rememberSelfUid = (uid) => {
+    const s = String(uid || "").trim();
+    if (!/^[1-9]\d{4,}$/.test(s) || !store) return;
+    try {
+      if (store.read(SELF_UID_KEY) !== s) store.write(s, SELF_UID_KEY);
+    } catch (_) {}
+  };
+
   // 1. 参数解析（前置轻量解析，兼容 Surge 字符串参数、Loon 对象参数、QX 本地存储及中英文键名）
   const args = {
-    default_follow: 1, hide_home_hot: 0, lock_hot_channels: "0", block_vote: 1,
+    hide_home_hot: 0, lock_hot_channels: "0", block_vote: 1,
     single_col_hot: 0, clean_comment: 1, profile_grid: 8,
     clean_profile: 1, clean_message: 1, clean_ai: 1, intl_msg_trends: 1
   };
   const ARG_MAP = {
-    "默认进关注": "default_follow", default_follow: "default_follow",
     "隐藏顶栏推荐": "hide_home_hot", hide_home_hot: "hide_home_hot",
     "锁定推荐频道": "lock_hot_channels", lock_hot_channels: "lock_hot_channels",
     "屏蔽投票微博": "block_vote", block_vote: "block_vote",
@@ -132,7 +149,13 @@
     const baseRe = /("(?:p_checkin_\w+|p_video_(?:checkin|box|reward|redpacket|task)_\w+|p_ug_box_\w+|p_sg_(?:new_home_\w+|newhome_\w+|page_new_home_\w+|home_\w+|top_super_group_\w+|v_supergroup_\w+|left_discover\w*|topleft_guide_\w+|side_pub_module_\w+|ugc_dot_view_\w+|ugc_animate_dot_\w+|entrance_lottie_\w+|pop_guide_\w+|checkin_\w+|one_checkin_\w+|lucky_bag_\w+|fans_packet_\w+|fans_envelope_\w+|comment_luck_bag_\w+)|p_supergroup_newbar_\w+|p_ug_navlottery_\w+|p_ad_\w+|wb_ad_\w+|p_search_card217_\w*|p_card_217_\w*|p_search_hot_widget_alert_\w*|p_hot_search_title_audio_bubble|p_video_hot_search_card_\w+|p_video_comment_hot_search_\w+|p_wbl_half_comment_float_\w+|p_wbl_sg_comment_redpacket_\w+|p_feed_(?:content_supertopic_enable|super_topic_forward_title_enable|vip_like_anim_enable)|p_msg_(?:noticeflow_supertopic_enable|super_topic_tags_enable)|p_hot_channel_bubble_enable_d94|p_hot_channel_\w+|p_feed_hot_channel_\w+|p_discover_tab_lottie_a_enable|p_task_(?:rp|time_box)_\w+|p_ug_(?:rp|signin)_\w+|p_search_gold_broadcast\w*|p_sg_(?:page_like_guide_\w+|pagestreamlikeguide_\w+)|p_feed_(?:push_taskrewards_like_enable|attitude_bar_show_reward_enable|content_show_reward_guide_enable)|[^"]*(?:[rR]ed[pP]ack(?:et)?|red_packet)(?![^"]*(?:disable|fix))[^"]*)"\s*:\s*)(true|"true"|"True")/g;
     let patched = rawBody
       .replace(baseRe, (_, pfx, val) => pfx + (val.charAt(0) === '"' ? '"false"' : "false"))
-      .replace(/("p_sg_pagev2_c82_enable"\s*:\s*)"1"/g, '$1"0"');
+      .replace(/("p_sg_pagev2_c82_enable"\s*:\s*)"1"/g, '$1"0"')
+      // v23：推送奖励弹层（点赞 / 评论后弹「完成点赞任务 获得 x 元」）。值是实验分组名（如 "g1"），清空即关
+      .replace(/("p_push_layer_reward_enable"\s*:\s*)"[^"]+"/g, '$1""')
+      // v24：点赞 / 推送任务奖励类开关改成下发实验分组名（"g1"、"g2"…），上面只认 true 的规则关不掉，这里不管什么值一律清空
+      .replace(/("(?![^"]*disable)(?:p_(?:feed_)?push_\w*(?:reward|task)\w*|p_feed_(?:attitude_bar_show_reward|content_show_reward_guide)\w*|p_\w*(?:like_?rewards?|rewards?_?like|taskrewards?)\w*)"\s*:\s*)"(?!false")[^"]+"/g, '$1""')
+      // v25：点关注后弹的「开启 TA 的推送提醒」引导、铁粉任务、任务中心改版 / 入口类开关（值可能是 true 或实验分组名），一律关
+      .replace(/("(?![^"]*disable)(?:p_(?:sq_)?follow_push_guide\w*|p_search_follow_notify_guide\w*|p_feed_follow_immediate_guide\w*|p_profile_huge_fan_task\w*|p_wbl_task_\w+|p_\w*task_?center\w*|p_\w*jifen\w*)"\s*:\s*)(true|"(?!false")[^"]*")/g, (_, pfx, val) => pfx + (val === "true" ? "false" : '"false"'));
     if (args.block_vote && !args.clean_ai) {
       patched = patched.replace(/("p_feed_ruibin_enable_ai_vote"\s*:\s*)(true|"true"|"True")/g, (_, pfx, val) => pfx + (val.charAt(0) === '"' ? '"false"' : "false"));
     }
@@ -141,7 +164,7 @@
       patched = patched.replace(aiRe, (_, pfx, val) => pfx + (val.charAt(0) === '"' ? '"false"' : "false"));
     }
     if (url.includes("/2/client/get_grayfeature")) {
-      patched = patched.replace(/("ab_version"\s*:\s*)(\d+)/, (_, pfx, num) => pfx + String(Number(num) + 7));
+      patched = patched.replace(/("ab_version"\s*:\s*)(\d+)/, (_, pfx, num) => pfx + String(Number(num) + 10));
     }
     return $done(patched === rawBody ? {} : { body: patched });
   }
@@ -169,24 +192,26 @@
 
   // 识别是否为「微博轻享版（原国际版）」请求（兼顾 URL 参数与 POST 请求头 User-Agent: WeiboOverseas / com.weibo.international）
   let reqUA = "";
+  let reqLogUid = "";
   const reqHeaders = $request && $request.headers;
   if (reqHeaders && typeof reqHeaders === "object") {
     reqUA = reqHeaders["User-Agent"] || reqHeaders["user-agent"] || "";
-    if (!reqUA) {
+    reqLogUid = reqHeaders["X-Log-Uid"] || reqHeaders["x-log-uid"] || "";
+    if (!reqUA || !reqLogUid) {
       for (const hk of Object.keys(reqHeaders)) {
-        if (hk.toLowerCase() === "user-agent") {
-          reqUA = reqHeaders[hk] || "";
-          break;
-        }
+        const lk = hk.toLowerCase();
+        if (!reqUA && lk === "user-agent") reqUA = reqHeaders[hk] || "";
+        else if (!reqLogUid && lk === "x-log-uid") reqLogUid = reqHeaders[hk] || "";
       }
     }
   }
+  reqLogUid = String(reqLogUid || "").trim();
+  if (/^[1-9]\d{4,}$/.test(reqLogUid)) rememberSelfUid(reqLogUid);
   const isIntl =
     url.includes("c=weicoabroad") ||
     url.includes("Weibo_intl") ||
     url.includes("weibointl.") ||
     /WeiboOverseas|Weibo_intl|Weibo(?:%20|\s)intl|com\.weibo\.international/i.test(String(reqUA));
-  const mainDefaultFollow = !isIntl && Boolean(args.default_follow);
   if (
     isIntl && (
       (url.includes("/2/statuses/container_detail") && !url.includes("container_detail_")) ||
@@ -206,6 +231,17 @@
     }
   }
 
+  // 用户资料接口前置分流：仅在冷启动自检或读取本人账号时进入续期，查看任何他人主页 0ms 原样直通（零 JSON.parse 开销、绝不改他人会员状态）
+  if (url.includes("/2/users/show")) {
+    const mUid = url.match(/[?&]uid=(\d+)/);
+    const qUid = mUid ? mUid[1] : "";
+    const knownSelf = reqLogUid || readSelfUid();
+    const isLaunchSelf = /[?&]get_teenager=1(?:&|$)/.test(url);
+    if (!isLaunchSelf && ((qUid && knownSelf && qUid !== knownSelf) || (!knownSelf && !rawBody.includes('"email"')))) {
+      return $done({});
+    }
+  }
+
   let obj;
   try {
     obj = JSON.parse(rawBody);
@@ -214,7 +250,6 @@
   }
   if (!obj || typeof obj !== "object") return $done({});
 
-  const ALLOW_FOLLOW_GROUPS = new Set(["全部关注", "最新微博", "特别关注", "好友圈", "互相关注", "原创", "视频"]);
   const COMMENT_AD_TYPES = new Set(["广告", "廣告", "相关内容", "推荐", "热推", "推薦", "荐读", "相关评论"]);
   const DISCOVER_DROP_CARDS = new Set([22, 118, 206, 217, 247, 249, 261, 291]);
   const TOP4_GRID_IDS = new Set(["100505_-_album", "100505_-_like", "100505_-_watchhistory", "100505_-_draft"]);
@@ -263,7 +298,24 @@
     }
     return changed;
   };
-  const finish = () => $done({ body: JSON.stringify(obj) });
+  // v25b：微博分享信息里的红包字段（rp_alert_scheme 指向小程序 da2y4wmxgh 的 sharePopup「领钱」弹窗），点赞后 App 照它弹窗；凡出现一律清空
+  const RP_KEYS = ["rp_alert_scheme", "rp_share_tip", "rp_passcode"];
+  const scrubRp = (o, depth) => {
+    if (!o || typeof o !== "object" || depth > 40) return;
+    if (Array.isArray(o)) {
+      for (const x of o) scrubRp(x, depth + 1);
+      return;
+    }
+    for (const k in o) {
+      const v = o[k];
+      if (RP_KEYS.includes(k)) o[k] = "";
+      else if (v && typeof v === "object") scrubRp(v, depth + 1);
+    }
+  };
+  const finish = () => {
+    if (rawBody.includes("rp_alert_scheme") || rawBody.includes("rp_passcode")) scrubRp(obj, 0);
+    $done({ body: JSON.stringify(obj) });
+  };
 
   // v21：消息页「动态」里官方号推的领奖励 / 领红包通知（如「微博任务」：你完成了一项任务，快去领取奖励）
   const TASK_MSG_UIDS = new Set(["6336710565"]);
@@ -278,12 +330,30 @@
   };
 
   // v21：任务中心签到页弹窗（字段名取自任务中心网页代码），只删弹窗，签到、任务、积分与提现数据全部保留
+  const TASK_CARD_RE = /(?:^|_)renwu(?:$|[^a-z])/;
   const TASK_CENTER_LAYERS = [
     "activityLayer", "business_layer", "newback_popup", "newback_layer", "newback_redpacket_layer",
     "channel_redpacket_layer", "windfall_layer", "guest_withdraw_layer"
   ];
 
   try {
+    // v25：「我 → 更多功能」里删掉「任务中心」卡片（已开启 / 未开启两栏都删）
+    if (/^https?:\/\/m\.weibo\.cn\/c\/mecard\/cardv3/.test(url)) {
+      const isTaskCard = (c) => {
+        if (!c || typeof c !== "object") return false;
+        const id = String(c.itemId || c.cardid || (c.config && c.config.card_id) || "");
+        return TASK_CARD_RE.test(id) || c.name === "任务中心";
+      };
+      if (obj.data && typeof obj.data === "object") {
+        for (const k of Object.keys(obj.data)) if (Array.isArray(obj.data[k])) obj.data[k] = obj.data[k].filter((c) => !isTaskCard(c));
+      }
+      if (obj.debug && typeof obj.debug === "object") {
+        if (obj.debug.config && typeof obj.debug.config === "object") for (const k of Object.keys(obj.debug.config)) if (TASK_CARD_RE.test(k)) delete obj.debug.config[k];
+        if (Array.isArray(obj.debug.closed)) obj.debug.closed = obj.debug.closed.filter((x) => !TASK_CARD_RE.test(String(x)));
+      }
+      return finish();
+    }
+
     if (/^https?:\/\/m\.weibo\.cn\/c\/checkin\/ug\/v2\/signin\/signin/.test(url)) {
       if (obj.data && typeof obj.data === "object" && !Array.isArray(obj.data)) del(obj.data, TASK_CENTER_LAYERS);
       return finish();
@@ -304,6 +374,9 @@
 
     // 5. 私信长连接入口配置（去消息页左上角发现群、福袋与 AI 机器人）
     if (url.includes("dp.im.weibo.cn/entrance")) {
+      // v25b：点赞 / 关注后「领钱」弹窗走消息网关（gw，gateway.im.weibo.cn:8080）推下来，网关地址全清空（私信用的 ps / platform_ps 不动）
+      if (Array.isArray(obj.gw)) obj.gw = [];
+      if (Array.isArray(obj.kylin_gw)) obj.kylin_gw = [];
       if (args.clean_message) {
         obj.enable_lucky_bag = 0;
         del(obj.ext, ["discovery_group_scheme", "goldfans_scheme", "goldfans_icon_url"]);
@@ -322,23 +395,41 @@
       return modified === false ? $done({}) : finish();
     }
 
-    // 7. 桌面图标/个性挂件/底栏浅色皮肤解锁与客户端来源推广条清理
+    // 7. 桌面图标/个性挂件/底栏皮肤解锁与客户端来源推广条清理
     if (url.includes("/aj/appicon/")) {
-      if (obj.data && Array.isArray(obj.data.list)) {
-        for (const item of obj.data.list) if (item && item.cardType) item.cardType = 2;
+      if (obj.data && typeof obj.data === "object") {
+        if (Array.isArray(obj.data.list)) {
+          for (const item of obj.data.list) {
+            if (item && typeof item === "object") item.cardType = 2;
+          }
+        }
+        if (Array.isArray(obj.data.expire)) obj.data.expire = [];
       }
       return finish();
     }
     if (url.includes("/aj/iconstyle/")) {
-      if (obj.data && Array.isArray(obj.data.list)) {
-        for (const item of obj.data.list) {
-          if (item && typeof item === "object") item.have = true;
+      if (obj.data && typeof obj.data === "object") {
+        if (Array.isArray(obj.data.list)) {
+          for (const item of obj.data.list) {
+            if (item && typeof item === "object") item.have = true;
+          }
         }
+        if (Array.isArray(obj.data.expire)) obj.data.expire = [];
       }
       return finish();
     }
     if (url.includes("/!/client/light_skin")) {
       if (obj.data && typeof obj.data === "object") obj.data.canUse = 1;
+      return finish();
+    }
+    if (url.includes("/2/client/skin")) {
+      obj.mbtype = 12;
+      obj.mbrank = 7;
+      if (Array.isArray(obj.list)) {
+        for (const s of obj.list) {
+          if (s && typeof s === "object" && "isvip" in s) s.isvip = 0;
+        }
+      }
       return finish();
     }
     if (url.includes("/littleskin/preview")) {
@@ -350,33 +441,42 @@
       return finish();
     }
 
-    // 8. 登录、启动中断配置、全局激活与红点
+    // 8. 登录、本人冷启动资料自检、启动中断配置、全局激活与红点（保活双端个性桌面图标）
+    const applySelfVipUser = (u) => {
+      if (!u || typeof u !== "object") return;
+      Object.assign(u, {
+        mbtype: 12, mbrank: 7, member_type: 1, svip: 1, vvip: 1,
+        mb_expire_time: SAFE_VIP_EXPIRE
+      });
+      del(u, ["icons", "avatargj_id", "avatar_extend_info", "cardid"]);
+    };
     if (url.includes("/2/account/login")) {
-      if (mainDefaultFollow) {
-        if (typeof obj.tabbar === "string" && obj.tabbar.length > 2) {
-          try {
-            const tb = JSON.parse(obj.tabbar);
-            patchTabbarObject(tb);
-            obj.tabbar = JSON.stringify(tb);
-          } catch (_) {}
-        } else if (obj.tabbar) {
-          patchTabbarObject(obj.tabbar);
-        }
-      }
-      if (isIntl && obj.user && typeof obj.user === "object") {
-        Object.assign(obj.user, { mbtype: 12, mbrank: 7, member_type: 1, svip: 1, vvip: 1 });
-        del(obj.user, ["icons", "avatargj_id", "avatar_extend_info", "cardid"]);
-      }
+      const loginUid = String(obj.uid || (obj.user && (obj.user.idstr || obj.user.id)) || "");
+      if (loginUid) rememberSelfUid(loginUid);
+      if (obj.user && typeof obj.user === "object") applySelfVipUser(obj.user);
       obj.interceptad_type = "";
+      return finish();
+    }
+    if (url.includes("/2/users/show")) {
+      const objUid = String(obj.idstr || obj.id || "");
+      const knownSelf = reqLogUid || readSelfUid();
+      const isSelf =
+        (objUid && knownSelf && objUid === knownSelf) ||
+        /[?&]get_teenager=1(?:&|$)/.test(url) ||
+        Object.prototype.hasOwnProperty.call(obj, "email");
+      if (!isSelf) return $done({});
+      if (objUid) rememberSelfUid(objUid);
+      applySelfVipUser(obj);
       return finish();
     }
 
     if (url.includes("/2/client/interrupt")) {
-      patchTabbarDefaultFollow(obj);
-      return finish();
+      // v23：不再改首页默认页，按官方原样放行
+      return $done({});
     }
 
     if (url.includes("/2/push/active")) {
+      if (obj.tabbar && Array.isArray(obj.tabbar.uids) && obj.tabbar.uids[0]) rememberSelfUid(obj.tabbar.uids[0]);
       del(obj, [
         "compose_add_guide", "floating_windows_force_show", "interceptad", "interceptad_cardlist",
         "loginconfig", "profile_lotties", "ug_red_paper", "weibo_pic_banner", "pic_viewer_banner",
@@ -405,11 +505,10 @@
       }
       del(obj, ["checkin_popup", "video_redpacket", "task_popup"]);
       del(obj, ["hot_channel", "operate_channel", "force_channel"]);
-      if (typeof obj.abtest_version_number === "number") obj.abtest_version_number += 7;
-      if (typeof obj.abserver_version === "string" && obj.abserver_version && !obj.abserver_version.endsWith("_wp7")) {
-        obj.abserver_version = obj.abserver_version.replace(/_wp\d+$/, "") + "_wp7";
+      if (typeof obj.abtest_version_number === "number") obj.abtest_version_number += 10;
+      if (typeof obj.abserver_version === "string" && obj.abserver_version && !obj.abserver_version.endsWith("_wp10")) {
+        obj.abserver_version = obj.abserver_version.replace(/_wp\d+$/, "") + "_wp10";
       }
-      if (mainDefaultFollow) obj.feedlist_change_group = [];
       if (args.clean_ai) obj.ai_preload_config = {};
       if (args.clean_message) delete obj.groupscheme;
       if (obj.remind_list && Array.isArray(obj.remind_list.cards)) {
@@ -423,7 +522,6 @@
         });
       }
       if (obj.video_config) obj.video_config.red_packet = { enable: "0" };
-      patchTabbarDefaultFollow(obj);
       return finish();
     }
 
@@ -488,14 +586,10 @@
     }
 
     // 9. 首页顶栏标签、关注流分组与双端「推荐」子频道强力锁定（阻断微博大赏/精选等官方推送频道插入）
-    // 注意：轻享版（isIntl）必须保留 allgroups/v2 的完整 [homeFeed, homeHot] 双栏结构，由 open_app 的 vip_lite_index_recommand=0 原生隐藏推荐，否则轻享版 7.2.9 会卡在灰色「关注」空白页；且「默认进关注」仅对微博主版生效。
+    // 注意：轻享版（isIntl）必须保留 allgroups/v2 的完整 [homeFeed, homeHot] 双栏结构，由 open_app 的 vip_lite_index_recommand=0 原生隐藏推荐，否则轻享版 7.2.9 会卡在灰色「关注」空白页。
     if (url.includes("/2/groups/allgroups")) {
       const lockedHotTitles = parseLockedHotChannels(args.lock_hot_channels);
       if (url.includes("/allgroups/v")) {
-        if (mainDefaultFollow) {
-          obj.defaultPageId = "homeFeed";
-          obj.feed_default = 0;
-        }
         if (Array.isArray(obj.pageDatas)) {
           obj.pageDatas = obj.pageDatas.filter((item) => {
             if (!item || item.pageDataType === "homeExtend") return false;
@@ -518,32 +612,17 @@
                 );
               }
             }
-            if (mainDefaultFollow && Array.isArray(item.categories)) {
-              for (const cate of item.categories) {
-                if (cate && cate.title === "默认分组" && Array.isArray(cate.pageDatas)) {
-                  cate.pageDatas = cate.pageDatas.filter((g) => ALLOW_FOLLOW_GROUPS.has(g && g.title));
-                }
-              }
-            }
             return true;
           });
         }
       } else {
         let v1Changed = false;
-        if (mainDefaultFollow && obj.feed_default !== 0) {
-          obj.feed_default = 0;
-          v1Changed = true;
-        }
         if (Array.isArray(obj.groups)) {
           let myHotGrp = null;
           let optHotGrp = null;
           for (const grp of obj.groups) {
             if (!grp) continue;
-            if (mainDefaultFollow && grp.title === "默认分组" && Array.isArray(grp.group)) {
-              const origLen = grp.group.length;
-              grp.group = grp.group.filter((g) => ALLOW_FOLLOW_GROUPS.has(g && g.title));
-              if (grp.group.length !== origLen) v1Changed = true;
-            } else if (grp.title === "我的频道" && Array.isArray(grp.group)) {
+            if (grp.title === "我的频道" && Array.isArray(grp.group)) {
               myHotGrp = grp;
             } else if ((grp.title === "频道推荐" || grp.title === "全部频道") && Array.isArray(grp.group)) {
               optHotGrp = grp;
@@ -1033,6 +1112,7 @@
   return finish();
 
   function handleProfileMe(root) {
+    if (root.mineinfo && root.mineinfo.uid) rememberSelfUid(root.mineinfo.uid);
     delete root.vipHeaderBgImage;
     if (!Array.isArray(root.items)) return;
 
@@ -1071,6 +1151,8 @@
 
       // 广告横幅任何模式下均去除
       if (/^100505_-_ad/.test(iid)) continue;
+      // v25：任务中心卡片（「更多功能」里打开过的话会出现在「我」页）一律去除
+      if (TASK_CARD_RE.test(iid)) continue;
 
       if (!cleanProfile) {
         out.push(item);
@@ -1194,14 +1276,15 @@
         d.assistant_name = [];
         d.assistant_url = [];
       }
-      if (d.vip_info && typeof d.vip_info === "object") {
-        Object.assign(d.vip_info, {
-          is_intl_vip: 1, is_vip: 1, is_svip: 1, is_at_vip: 1,
-          intl_vip_etime: 4102415999, endtime: 4102415999, svip_etime: 4102415999,
-          intl_vip_ctime: 1704067200, intl_vip_ment: 1,
-          vipicon: { icon: "", scheme: "", days: 3650, text: "", vip_code: 1, level: 7, svip_code: 1, svip_level: 7 }
-        });
-      }
+      const mOpenUid = reqUrl.match(/[?&]user_id=(\d+)/);
+      if (mOpenUid && mOpenUid[1]) rememberSelfUid(mOpenUid[1]);
+      if (!d.vip_info || typeof d.vip_info !== "object") d.vip_info = {};
+      Object.assign(d.vip_info, {
+        is_intl_vip: 1, is_vip: 1, is_svip: 1, is_at_vip: 1,
+        intl_vip_etime: SAFE_VIP_EXPIRE, endtime: SAFE_VIP_EXPIRE, svip_etime: SAFE_VIP_EXPIRE,
+        intl_vip_ctime: 1704067200, intl_vip_ment: 1,
+        vipicon: { icon: "", scheme: "", days: 3285, text: "", vip_code: 1, level: 7, svip_code: 1, svip_level: 7 }
+      });
       if (args.clean_ai) {
         Object.assign(d, {
           search_ai_tab_enable: 0, search_ai_tab_scheme: "",
@@ -1493,24 +1576,6 @@
       }
     }
     return out.length > 0 ? out : myList.filter((ch) => !isForcedEventChannel(ch));
-  }
-
-  function patchTabbarDefaultFollow(target) {
-    if (mainDefaultFollow && target && target.tabbar) patchTabbarObject(target.tabbar);
-  }
-
-  function patchTabbarObject(tb) {
-    if (!tb || !Array.isArray(tb.uids)) return;
-    for (const u of tb.uids) {
-      if (u && u.feed) {
-        u.feed.homeDefaultPageId = "homeFeed";
-        u.feed.feedlistChangeGroup = [];
-      }
-      if (u && u.ug) {
-        u.ug.tab_selected_index = "";
-        u.ug.tab_selected_index_times = 0;
-      }
-    }
   }
 
   function cleanToolbarMenus(tb) {
