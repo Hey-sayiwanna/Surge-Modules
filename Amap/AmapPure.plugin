@@ -1,0 +1,16 @@
+#!name = Hey高德地图！
+#!desc = v1：支持高德地图 17.06.0。主要功能：去除开屏广告及各类弹窗广告，精简首页、打车页和我的页面；探索页和导航、打车等正常功能不动。
+#!author = Hey-sayiwanna
+#!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
+#!system = iOS,iPadOS
+#!date = 2026-12-13
+#!tag = 去广告
+
+[Script]
+# 开屏广告：固定回「没有开屏」（脚本在请求阶段直接回应，不经过高德服务器）
+http-request ^https?:\/\/m5\.amap\.com\/ws\/valueadded\/alimama\/splash_screen script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Amap/AmapPure.v1.js, requires-body=false, timeout=5, tag=高德开屏秒空
+http-response ^https?:\/\/ai\.amap\.com\/v1\/ai_rec\/home_qs(?:\?|$) script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Amap/AmapPure.v1.js, requires-body=true, timeout=10, tag=高德首页卡片净化
+http-response ^https?:\/\/m5(?:-zb)?\.amap\.com\/ws\/(?:promotion-web\/resource(?:\/home)?|boss\/car\/order\/content_info|shield\/dsp\/profile\/index\/nodefaasv3)(?:\?|$) script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Amap/AmapPure.v1.js, requires-body=true, timeout=10, tag=高德打车页我的页净化
+
+[Mitm]
+hostname = ai.amap.com, m5.amap.com, m5-zb.amap.com
