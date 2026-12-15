@@ -1,4 +1,8 @@
-// WeiboPure.v24.js — 微博 & 微博轻享版全合一极速去广告、双端屏蔽投票水帖、60年免溢出防刷新与精简脚本 (Hey-sayiwanna)
+// WeiboPure.v27.js — 微博 & 微博轻享版全合一极速去广告、双端屏蔽投票水帖、60年免溢出防刷新与精简脚本 (Hey-sayiwanna)
+// v27：封死 gw.im 被拒后客户端继续回退的带编号推送网关 gw1.im.weibo.cn:8080（抓包实锤评论 / 点赞 0.39 秒后由此长连接明文推送 rewardType:1「10积分 -> m.weibo.cn/c/checkin?action_id=12」奖励弹窗及超话红点）与 im.weibo.cn 下除私信 api/quicapi 外的全部 8080/8070 推送端口及全国三网网关 IP；entrance 动态清空全部 *_gw 网关字段（保留 ps / platform_ps / quic_ps 私信通道）；灰度开关补齐评论/签到/积分奖励实验分组与 "1" 写法清零并升至 _wp11 / +11。
+// v26：网关地址清空后 App 会改连包里写死的备用网关 gw.im.weibo.cn:8080（点赞后 0.46 秒推「完成点赞任务」，关注后推「完成关注任务」气泡），模块规则一并拒绝 gw.im / quicgateway.im；从微信点开别人分享的微博会调 !/ug/activity_assist_assists 弹「给好友助力成功」，!/ug/ 下接口一律本地回空。
+// v26：微博分享信息里的红包字段 rp_alert_scheme / rp_share_tip / rp_passcode（指向「领钱」小程序弹窗）在所有接口里一律清空（以前只清了详情页 loadedInfo 一处，detailInfo.extend.sharecontent 漏了）；点赞 / 关注后弹的「领钱」弹窗走的是消息网关长连接（gateway.im.weibo.cn:8080，加密，抓包里点赞 0.4 秒后它推下来一条 App 就弹），私信入口配置里把网关地址清空、模块规则把网关断掉；私信走另一条 api.im.weibo.cn，不受影响。
+// v25：任务中心整个封掉——「更多功能」里删掉「任务中心」卡片，任务中心网页和它的接口由模块本地回空（Map Local），点关注后弹的「开启 TA 的推送提醒」引导和铁粉任务、任务中心类灰度开关一律关；灰度标记升到 _wp10 / +10，App 下次启动重新拉开关。
 // v24：1) 补关点赞奖励弹窗（服务器把奖励开关改成实验分组名如 "g1"，凡推送/点赞/任务奖励类开关一律清空并升至 _wp9 / +9）；2) 修复双端「个性图标」几天后掉回默认图标：补齐 account/login 与冷启动 users/show（仅限本人账号，查看他人主页 0ms 直通）、client/skin 的会员有效态与 mb_expire_time，并将轻享版 open_app 的 4102415999 改为 32 位安全时间戳 2082729599（防 int32 溢出为负数判过期）。
 // v23：点赞、评论后弹出的「完成点赞任务 获得 x 元 · 领取奖励」奖励弹窗不是普通接口下发，是 App 收到推送后自己弹的：在灰度开关里关掉 p_push_layer_reward_enable（推送奖励弹层），并把灰度版本标记 7 改成 8，让 App 下次启动重新拉一次开关；去掉「默认进关注」参数和功能，首页默认进哪页、关注分组都按官方来。
 // v22：修复轻享版 7.2.9 在「极简模式」关闭「首页推荐」后因 allgroups/v2 删掉 homeHot 导致首页空白不加载关注流的问题（保留完整 [homeFeed, homeHot] 交由 open_app 的 vip_lite_index_recommand=0 原生隐藏推荐）；「默认进关注」参数严格限定仅对微博主版生效，不再影响轻享版及轻享版关注默认分组。
@@ -19,7 +23,7 @@
       [/^https?:\/\/m?api\.weibo\.c(?:n|om)\/2\/direct_messages\/ai_may_be_ask_(?:show|generate)(?:\?|$)/, "{\"code\":0,\"data\":{}}"],
       [/^https?:\/\/m?api\.weibo\.c(?:n|om)\/2\/statuses\/container_timeline_topic\?(?:.*&)?(?:fid|flowId|fromlog)=232590_-_left_discovery/, "{\"items\":[],\"moreInfo\":{\"noMore\":true}}"],
       [/^https?:\/\/m?api\.weibo\.c(?:n|om)\/2\/(?:!\/)?live\/media_homelist(?:\?|$)/, "{\"code\":100000,\"data\":[],\"msg\":\"succ\"}"],
-      [/^https?:\/\/m?api\.weibo\.c(?:n|om)\/2\/(?:!\/task\/[\w\/]*|checkin\/(?:add|show|list|stream|popup|task|reward|info)|ug\/(?:checkin|task|gold|coin|incentive|welfare)\/[\w\/]*)(?:\?|$)/, "{\"status\":40000,\"show\":0,\"show_time\":0,\"msg\":\"\",\"data\":{}}"],
+      [/^https?:\/\/m?api\.weibo\.c(?:n|om)\/2\/(?:!\/(?:task|ug)\/[\w\/]*|checkin\/(?:add|show|list|stream|popup|task|reward|info)|ug\/(?:checkin|task|gold|coin|incentive|welfare)\/[\w\/]*)(?:\?|$)/, "{\"status\":40000,\"show\":0,\"show_time\":0,\"msg\":\"\",\"data\":{}}"],
       [/^https?:\/\/weibointl\.api\.weibo\.c(?:n|om)\/portal\.php\?(?:.*&)?a=get_coopen_ads(?:&|$)/, "{\"retcode\":0,\"info\":\"\",\"data\":{\"ad_list\":[],\"pic_ad\":[],\"gdt_video_ad_ios\":[],\"gdt_video_ad_android\":{},\"display_ad\":0,\"close_cyt\":1,\"ad_ios_id\":null,\"app_ad_ios_id\":null,\"reserve_ad_ios_id\":\"\",\"reserve_app_ad_ios_id\":\"\",\"ad_duration\":604800,\"ad_cd_interval\":604800}}"],
       [/^https?:\/\/weibointl\.api\.weibo\.c(?:n|om)\/portal\.php\?(?:.*&)?a=get_searching_info(?:&|$)/, "{\"retcode\":0,\"info\":\"\",\"data\":{\"expiration_time\":\"86400\",\"cards\":[{\"tip\":\"\u641c\u7d22\u5fae\u535a\",\"word\":\"\"}]}}"],
       [/^https?:\/\/weibointl\.api\.weibo\.c(?:n|om)\/portal\.php\?(?:.*&)?a=(?:hot_search_users|treehole)(?:&|$)/, "{\"retcode\":0,\"info\":\"\",\"data\":[],\"ext\":{}}"],
@@ -148,10 +152,16 @@
     let patched = rawBody
       .replace(baseRe, (_, pfx, val) => pfx + (val.charAt(0) === '"' ? '"false"' : "false"))
       .replace(/("p_sg_pagev2_c82_enable"\s*:\s*)"1"/g, '$1"0"')
-      // v23：推送奖励弹层（点赞 / 评论后弹「完成点赞任务 获得 x 元」）。值是实验分组名（如 "g1"），清空即关
-      .replace(/("p_push_layer_reward_enable"\s*:\s*)"[^"]+"/g, '$1""')
-      // v24：点赞 / 推送任务奖励类开关改成下发实验分组名（"g1"、"g2"…），上面只认 true 的规则关不掉，这里不管什么值一律清空
-      .replace(/("(?![^"]*disable)(?:p_(?:feed_)?push_\w*(?:reward|task)\w*|p_feed_(?:attitude_bar_show_reward|content_show_reward_guide)\w*|p_\w*(?:like_?rewards?|rewards?_?like|taskrewards?)\w*)"\s*:\s*)"(?!false")[^"]+"/g, '$1""');
+      // v23~v27：推送奖励弹层、点赞 / 评论 / 签到 / 积分 / 任务奖励开关（兼容 true、"true"、"1"、1 及 "g1" 等实验分组名）一律关死
+      .replace(/("p_push_layer_reward_enable"\s*:\s*)(true|1|"[^"]+")/g, (_, pfx, val) => pfx + (val === "true" ? "false" : val === "1" ? "0" : '""'))
+      .replace(/("(?![^"]*disable)(?:p_(?:feed_)?push_\w*(?:reward|task|checkin|integral|score|point)\w*|p_feed_(?:attitude_bar_show_reward|content_show_reward_guide)\w*|p_checkin_\w+|p_ug_(?:rp|box|signin|checkin|task|reward|gold|coin|incentive)\w*|p_task_(?:rp|time_box|reward|popup|layer)\w*|p_\w*(?:like_?rewards?|rewards?_?like|comment_?rewards?|rewards?_?comment|follow_?rewards?|task_?rewards?|push_?rewards?|checkin_?rewards?)\w*)"\s*:\s*)(true|1|"(?!(?:false|0)"$)[^"]+")/g, (_, pfx, val) => {
+        if (val === "true") return pfx + "false";
+        if (val === "1" || val === '"1"') return pfx + (val === "1" ? "0" : '"0"');
+        if (val === '"true"' || val === '"True"') return pfx + '"false"';
+        return pfx + '""';
+      })
+      // v25：点关注后弹的「开启 TA 的推送提醒」引导、铁粉任务、任务中心改版 / 入口类开关（值可能是 true、"1" 或实验分组名），一律关
+      .replace(/("(?![^"]*disable)(?:p_(?:sq_)?follow_push_guide\w*|p_search_follow_notify_guide\w*|p_feed_follow_immediate_guide\w*|p_profile_huge_fan_task\w*|p_wbl_task_\w+|p_\w*task_?center\w*|p_\w*(?:jifen|integral)\w*)"\s*:\s*)(true|1|"(?!(?:false|0)")[^"]*")/g, (_, pfx, val) => pfx + (val === "true" ? "false" : val === "1" ? "0" : val === '"1"' ? '"0"' : '"false"'));
     if (args.block_vote && !args.clean_ai) {
       patched = patched.replace(/("p_feed_ruibin_enable_ai_vote"\s*:\s*)(true|"true"|"True")/g, (_, pfx, val) => pfx + (val.charAt(0) === '"' ? '"false"' : "false"));
     }
@@ -160,7 +170,7 @@
       patched = patched.replace(aiRe, (_, pfx, val) => pfx + (val.charAt(0) === '"' ? '"false"' : "false"));
     }
     if (url.includes("/2/client/get_grayfeature")) {
-      patched = patched.replace(/("ab_version"\s*:\s*)(\d+)/, (_, pfx, num) => pfx + String(Number(num) + 9));
+      patched = patched.replace(/("ab_version"\s*:\s*)(\d+)/, (_, pfx, num) => pfx + String(Number(num) + 11));
     }
     return $done(patched === rawBody ? {} : { body: patched });
   }
@@ -294,7 +304,24 @@
     }
     return changed;
   };
-  const finish = () => $done({ body: JSON.stringify(obj) });
+  // v26：微博分享信息里的红包字段（rp_alert_scheme 指向小程序 da2y4wmxgh 的 sharePopup「领钱」弹窗），点赞后 App 照它弹窗；凡出现一律清空
+  const RP_KEYS = ["rp_alert_scheme", "rp_share_tip", "rp_passcode"];
+  const scrubRp = (o, depth) => {
+    if (!o || typeof o !== "object" || depth > 40) return;
+    if (Array.isArray(o)) {
+      for (const x of o) scrubRp(x, depth + 1);
+      return;
+    }
+    for (const k in o) {
+      const v = o[k];
+      if (RP_KEYS.includes(k)) o[k] = "";
+      else if (v && typeof v === "object") scrubRp(v, depth + 1);
+    }
+  };
+  const finish = () => {
+    if (rawBody.includes("rp_alert_scheme") || rawBody.includes("rp_passcode")) scrubRp(obj, 0);
+    $done({ body: JSON.stringify(obj) });
+  };
 
   // v21：消息页「动态」里官方号推的领奖励 / 领红包通知（如「微博任务」：你完成了一项任务，快去领取奖励）
   const TASK_MSG_UIDS = new Set(["6336710565"]);
@@ -309,12 +336,30 @@
   };
 
   // v21：任务中心签到页弹窗（字段名取自任务中心网页代码），只删弹窗，签到、任务、积分与提现数据全部保留
+  const TASK_CARD_RE = /(?:^|_)renwu(?:$|[^a-z])/;
   const TASK_CENTER_LAYERS = [
     "activityLayer", "business_layer", "newback_popup", "newback_layer", "newback_redpacket_layer",
     "channel_redpacket_layer", "windfall_layer", "guest_withdraw_layer"
   ];
 
   try {
+    // v25：「我 → 更多功能」里删掉「任务中心」卡片（已开启 / 未开启两栏都删）
+    if (/^https?:\/\/m\.weibo\.cn\/c\/mecard\/cardv3/.test(url)) {
+      const isTaskCard = (c) => {
+        if (!c || typeof c !== "object") return false;
+        const id = String(c.itemId || c.cardid || (c.config && c.config.card_id) || "");
+        return TASK_CARD_RE.test(id) || c.name === "任务中心";
+      };
+      if (obj.data && typeof obj.data === "object") {
+        for (const k of Object.keys(obj.data)) if (Array.isArray(obj.data[k])) obj.data[k] = obj.data[k].filter((c) => !isTaskCard(c));
+      }
+      if (obj.debug && typeof obj.debug === "object") {
+        if (obj.debug.config && typeof obj.debug.config === "object") for (const k of Object.keys(obj.debug.config)) if (TASK_CARD_RE.test(k)) delete obj.debug.config[k];
+        if (Array.isArray(obj.debug.closed)) obj.debug.closed = obj.debug.closed.filter((x) => !TASK_CARD_RE.test(String(x)));
+      }
+      return finish();
+    }
+
     if (/^https?:\/\/m\.weibo\.cn\/c\/checkin\/ug\/v2\/signin\/signin/.test(url)) {
       if (obj.data && typeof obj.data === "object" && !Array.isArray(obj.data)) del(obj.data, TASK_CENTER_LAYERS);
       return finish();
@@ -335,6 +380,10 @@
 
     // 5. 私信长连接入口配置（去消息页左上角发现群、福袋与 AI 机器人）
     if (url.includes("dp.im.weibo.cn/entrance")) {
+      // v27：动态清空全部推送网关字段（gw / kylin_gw / quic_gw 等），完整保留私信用的 ps / platform_ps / quic_ps
+      for (const k of Object.keys(obj)) {
+        if (/(?:^|_)gw$/i.test(k) && Array.isArray(obj[k])) obj[k] = [];
+      }
       if (args.clean_message) {
         obj.enable_lucky_bag = 0;
         del(obj.ext, ["discovery_group_scheme", "goldfans_scheme", "goldfans_icon_url"]);
@@ -463,9 +512,9 @@
       }
       del(obj, ["checkin_popup", "video_redpacket", "task_popup"]);
       del(obj, ["hot_channel", "operate_channel", "force_channel"]);
-      if (typeof obj.abtest_version_number === "number") obj.abtest_version_number += 9;
-      if (typeof obj.abserver_version === "string" && obj.abserver_version && !obj.abserver_version.endsWith("_wp9")) {
-        obj.abserver_version = obj.abserver_version.replace(/_wp\d+$/, "") + "_wp9";
+      if (typeof obj.abtest_version_number === "number") obj.abtest_version_number += 11;
+      if (typeof obj.abserver_version === "string" && obj.abserver_version && !obj.abserver_version.endsWith("_wp11")) {
+        obj.abserver_version = obj.abserver_version.replace(/_wp\d+$/, "") + "_wp11";
       }
       if (args.clean_ai) obj.ai_preload_config = {};
       if (args.clean_message) delete obj.groupscheme;
@@ -1109,6 +1158,8 @@
 
       // 广告横幅任何模式下均去除
       if (/^100505_-_ad/.test(iid)) continue;
+      // v25：任务中心卡片（「更多功能」里打开过的话会出现在「我」页）一律去除
+      if (TASK_CARD_RE.test(iid)) continue;
 
       if (!cleanProfile) {
         out.push(item);
