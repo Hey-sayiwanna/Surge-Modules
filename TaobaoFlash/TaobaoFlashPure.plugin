@@ -1,5 +1,5 @@
 #!name = Hey淘宝闪购！
-#!desc = v21：支持淘宝闪购（饿了么）12.11.68。主要功能：去除开屏广告及各类弹窗广告，精简首页、搜索页、订单页和我的页面。自定义：淘宝闪购「我的 → 更多功能 / 全部功能 → 去广告设置」。
+#!desc = v22：支持淘宝闪购（饿了么）12.11.68。主要功能：去除开屏广告及各类弹窗广告，精简首页、搜索页、订单页和我的页面。自定义：淘宝闪购「我的 → 更多功能 / 全部功能 → 去广告设置」。
 #!author = Hey-sayiwanna
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!icon = https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlash/icon.png
@@ -8,48 +8,49 @@
 #!tag = 去广告
 
 [Rule]
+# v22：拒绝一律用 REJECT-NO-DROP：普通 REJECT 被频繁命中会被 Loon 自动升级成 REJECT-DROP，App 拿不到回应只能干等超时（amdc.m.ele.me 实测一次卡 5.39 秒）
 # 私有长连接与 QUIC：逼核心网关走 HTTPS
-AND,((DOMAIN-SUFFIX,ele.me),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN-SUFFIX,elemecdn.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN-SUFFIX,taobao.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN-SUFFIX,alicdn.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN-SUFFIX,aliyuncs.com),(PROTOCOL,QUIC)),REJECT
-AND,((DOMAIN,waimai-guide.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
-AND,((DOMAIN,mtop.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
-AND,((DOMAIN,shopping.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
-AND,((DOMAIN,alsc-buy2.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
-AND,((DOMAIN,trade.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
-AND,((DOMAIN,rsc-api.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
-AND,((DOMAIN,alsc-config.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
-AND,((DOMAIN,guide-acs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
-AND,((DOMAIN,acs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
-AND,((DOMAIN,openacs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT
+AND,((DOMAIN-SUFFIX,ele.me),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN-SUFFIX,elemecdn.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN-SUFFIX,taobao.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN-SUFFIX,alicdn.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN-SUFFIX,aliyuncs.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,waimai-guide.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN,mtop.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN,shopping.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN,alsc-buy2.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN,trade.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN,rsc-api.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN,alsc-config.ele.me),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN,guide-acs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN,acs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN,openacs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
 # 阿里 HTTPDNS（AMDC）、广告图 CDN、监控埋点
-DOMAIN,o2oad.elemecdn.com,REJECT
-DOMAIN,amdc.m.ele.me,REJECT
-DOMAIN,amdc.m.taobao.com,REJECT
-DOMAIN,amdc.alibabachengdun.com,REJECT
+DOMAIN,o2oad.elemecdn.com,REJECT-NO-DROP
+DOMAIN,amdc.m.ele.me,REJECT-NO-DROP
+DOMAIN,amdc.m.taobao.com,REJECT-NO-DROP
+DOMAIN,amdc.alibabachengdun.com,REJECT-NO-DROP
 # Loon 没有 Surge 的 extended-matching：域名被拦后 App 改用写死的 IP 拿调度表（203.119.x、106.11.x 的 :80/amdc/mobileDispatch，Host 仍是 amdc.m.ele.me），
 # 上面的 DOMAIN 规则对直连 IP 不生效，App 拿到 IP 调度表后首页、我的等接口全部绕开 MITM（直连 IP、走 HTTP/3 或私有协议），脚本一条都碰不到
 URL-REGEX,^http:\/\/\d+\.\d+\.\d+\.\d+(?::\d+)?\/amdc\/mobileDispatch,REJECT-NO-DROP
-DOMAIN,httpdns.alicdn.com,REJECT
-DOMAIN,ossgw.alicdn.com,REJECT
-DOMAIN,ems.youku.com,REJECT
-DOMAIN,hudong.alicdn.com,REJECT
-DOMAIN,tunion-api.m.taobao.com,REJECT
-DOMAIN-SUFFIX,client-api.ele.me,REJECT
-DOMAIN-SUFFIX,grand.ele.me,REJECT
-DOMAIN-SUFFIX,mobile-pubt.ele.me,REJECT
-DOMAIN-SUFFIX,newton-api.ele.me,REJECT
-DOMAIN-SUFFIX,ut.ele.me,REJECT
-DOMAIN,wgo.mmstat.com,REJECT
-DOMAIN,log.mmstat.com,REJECT
-DOMAIN,loggw-ex.alipay.com,REJECT
-DOMAIN,adashx.m.taobao.com,REJECT
-DOMAIN,h-adashx.ut.taobao.com,REJECT
-DOMAIN,adashbc.ut.taobao.com,REJECT
-DOMAIN,adashxgc.ut.taobao.com,REJECT
-DOMAIN,m-adash.m.taobao.com,REJECT
+DOMAIN,httpdns.alicdn.com,REJECT-NO-DROP
+DOMAIN,ossgw.alicdn.com,REJECT-NO-DROP
+DOMAIN,ems.youku.com,REJECT-NO-DROP
+DOMAIN,hudong.alicdn.com,REJECT-NO-DROP
+DOMAIN,tunion-api.m.taobao.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,client-api.ele.me,REJECT-NO-DROP
+DOMAIN-SUFFIX,grand.ele.me,REJECT-NO-DROP
+DOMAIN-SUFFIX,mobile-pubt.ele.me,REJECT-NO-DROP
+DOMAIN-SUFFIX,newton-api.ele.me,REJECT-NO-DROP
+DOMAIN-SUFFIX,ut.ele.me,REJECT-NO-DROP
+DOMAIN,wgo.mmstat.com,REJECT-NO-DROP
+DOMAIN,log.mmstat.com,REJECT-NO-DROP
+DOMAIN,loggw-ex.alipay.com,REJECT-NO-DROP
+DOMAIN,adashx.m.taobao.com,REJECT-NO-DROP
+DOMAIN,h-adashx.ut.taobao.com,REJECT-NO-DROP
+DOMAIN,adashbc.ut.taobao.com,REJECT-NO-DROP
+DOMAIN,adashxgc.ut.taobao.com,REJECT-NO-DROP
+DOMAIN,m-adash.m.taobao.com,REJECT-NO-DROP
 # 业务与风控域名直连
 DOMAIN-SUFFIX,ele.me,DIRECT
 DOMAIN-SUFFIX,elemecdn.com,DIRECT
