@@ -100,8 +100,11 @@
       letter-spacing: 0;
     }
     .module p {
-      margin: 0 0 12px;
+      margin: 0 0 8px;
       font-size: 14px;
+    }
+    .module p:last-of-type {
+      margin-bottom: 12px;
     }
     .button {
       display: inline-flex;
@@ -243,7 +246,8 @@
 
     <section class="module">
       <h3>腾讯视频 / 腾讯视频 HD</h3>
-      <p>适配腾讯视频 iPhone 与 HD（iPad）9.04.90，双端模块请勿混装（蓝色按钮为 iPhone 端，浅灰色按钮为 iPad HD 端）。底栏精简（只留「首页 · 会员 · 我的」三个图标）只适配 iPhone 9.04.66 及以前的版本；之后的版本无法精简底栏，只能把「好物」换成「好片」，也可以在模块参数里改。改底栏需要开着模块卸载重装一次腾讯视频，再冷启动两次才生效。</p>
+      <p>适配腾讯视频 iPhone 与 HD 9.04.90，双端模块请勿混装，蓝色为 iPhone 端、浅灰色 iPad 端。</p>
+      <p>iPhone 端注意：底栏精简（只留「首页 · 会员 · 我的」三个图标）只适配 9.04.66 及以前的版本；之后的版本无法精简底栏，只能把「好物」换成「好片」。改底栏需要开着模块卸载重装一次腾讯视频，再冷启动两次才生效。</p>
       <a class="button" href="egern:/modules/new?name=%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoAdBlock.sgmodule" data-module="腾讯视频（iPhone 端）" data-client="Egern">导入 Egern</a>
       <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoAdBlock.sgmodule" data-module="腾讯视频（iPhone 端）" data-client="Surge">导入 Surge</a>
       <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.plugin" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoAdBlock.plugin" data-module="腾讯视频（iPhone 端）" data-client="Loon">导入 Loon</a>
