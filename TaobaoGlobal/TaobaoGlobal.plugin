@@ -1,15 +1,11 @@
 #!name = Hey淘宝Global！
-#!desc = v2：支持淘宝 10.69.16（地区选「全球」的国际版界面）。主要功能：首页顶栏「推荐」后面加「闪购」频道，首页图标排最前面加「淘宝闪购」入口。自定义：模块参数「顶栏闪购」「图标闪购」。
+#!desc = v3：支持淘宝 10.69.16（地区选「全球」的国际版界面）。主要功能：首页顶栏加「闪购」频道，去掉首页活动横幅、秒杀直播新品栏，精简购物车和我的淘宝底部商品推荐，首页图标栏可自选。自定义：淘宝「我的淘宝 → 设置 → 通用 → 去广告设置」。
 #!author = Hey-sayiwanna
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!system = iOS,iPadOS
 #!loon_version = 3.2.1(734)
 #!date = 2026-12-16
 #!tag = 去广告
-
-[Argument]
-shangou_tab = switch,true,tag=顶栏闪购,desc=开启后在首页顶栏「推荐」后面加「闪购」频道（只对地区选「全球」时的首页生效）
-shangou_icon = switch,true,tag=图标闪购,desc=开启后在首页图标排最前面加「淘宝闪购」入口（只对地区选「全球」时的首页生效）
 
 [Rule]
 # 拒绝一律用 REJECT-NO-DROP：普通 REJECT 被频繁命中会被 Loon 自动升级成静默丢弃，App 只能干等超时
@@ -22,7 +18,9 @@ URL-REGEX,^http:\/\/\d+\.\d+\.\d+\.\d+(?::\d+)?\/amdc\/mobileDispatch,REJECT-NO-
 URL-REGEX,^http:\/\/amdc\.m\.taobao\.com(?::\d+)?\/amdc\/mobileDispatch,REJECT-NO-DROP
 
 [Script]
-http-response ^https?:\/\/(?:guide-)?acs\.m\.taobao\.com(?:\.[\w.-]+)?\/gw\/mtop\.taobao\.wireless\.home\.newface\.awesome\.(?:get|newget)\/ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoGlobal/TaobaoGlobal.v2.js, requires-body=true, timeout=10, argument=[{shangou_tab},{shangou_icon}], tag=淘宝国际版首页加闪购
+http-request ^https?:\/\/guide-acs\.m\.taobao\.com\/heyglobal\/ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoGlobal/TaobaoGlobal.v3.js, requires-body=false, timeout=10, tag=淘宝Global去广告设置
+http-request ^https?:\/\/(?:guide-)?acs\.m\.taobao\.com(?:\.[\w.-]+)?\/gw\/mtop\.(?:ovs\.compass\.cn\.page\.ultron\.get|taobao\.wireless\.home\.awesome\.recommend)\/ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoGlobal/TaobaoGlobal.v3.js, requires-body=true, timeout=10, tag=淘宝Global购物车与我的推荐
+http-response ^https?:\/\/(?:guide-)?acs\.m\.taobao\.com(?:\.[\w.-]+)?\/gw\/mtop\.taobao\.(?:wireless\.home\.newface\.awesome\.(?:get|newget)|reborn\.mclaren\.general\.setting\.get)\/ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoGlobal/TaobaoGlobal.v3.js, requires-body=true, timeout=10, tag=淘宝Global首页与设置入口
 
 [Mitm]
 hostname = guide-acs.m.taobao.com, acs.m.taobao.com
