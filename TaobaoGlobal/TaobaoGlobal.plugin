@@ -1,0 +1,28 @@
+#!name = Hey淘宝Global！
+#!desc = v1：支持淘宝 10.69.16（地区选「全球」的国际版界面）。主要功能：首页顶栏「推荐」后面加「闪购」频道，首页图标排最前面加「淘宝闪购」入口。自定义：模块参数「顶栏闪购」「图标闪购」。
+#!author = Hey-sayiwanna
+#!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
+#!system = iOS,iPadOS
+#!loon_version = 3.2.1(734)
+#!date = 2026-12-16
+#!tag = 去广告
+
+[Argument]
+shangou_tab = switch,true,tag=顶栏闪购,desc=开启后在首页顶栏「推荐」后面加「闪购」频道（只对地区选「全球」时的首页生效）
+shangou_icon = switch,true,tag=图标闪购,desc=开启后在首页图标排最前面加「淘宝闪购」入口（只对地区选「全球」时的首页生效）
+
+[Rule]
+# 拒绝一律用 REJECT-NO-DROP：普通 REJECT 被频繁命中会被 Loon 自动升级成静默丢弃，App 只能干等超时
+AND,((DOMAIN-SUFFIX,taobao.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
+AND,((DOMAIN,guide-acs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+AND,((DOMAIN,acs.m.taobao.com),(DEST-PORT,443),(NOT,((PROTOCOL,HTTPS)))),REJECT-NO-DROP
+# 阿里调度表（AMDC）：淘宝国际版直接连写死的 IP（59.82.113.x、47.246.103.x）
+DOMAIN,amdc.m.taobao.com,REJECT-NO-DROP
+URL-REGEX,^http:\/\/\d+\.\d+\.\d+\.\d+(?::\d+)?\/amdc\/mobileDispatch,REJECT-NO-DROP
+URL-REGEX,^http:\/\/amdc\.m\.taobao\.com(?::\d+)?\/amdc\/mobileDispatch,REJECT-NO-DROP
+
+[Script]
+http-response ^https?:\/\/(?:guide-)?acs\.m\.taobao\.com(?:\.[\w.-]+)?\/gw\/mtop\.taobao\.wireless\.home\.newface\.awesome\.(?:get|newget)\/ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoGlobal/TaobaoGlobal.v1.js, requires-body=true, timeout=10, argument=[{shangou_tab},{shangou_icon}], tag=淘宝国际版首页加闪购
+
+[Mitm]
+hostname = guide-acs.m.taobao.com, acs.m.taobao.com
