@@ -1,5 +1,5 @@
 #!name = Hey淘宝闪购！
-#!desc = v22：支持淘宝闪购（饿了么）12.11.68。主要功能：去除开屏广告及各类弹窗广告，精简首页、搜索页、订单页和我的页面。自定义：淘宝闪购「我的 → 更多功能 / 全部功能 → 去广告设置」。
+#!desc = v23：支持淘宝闪购（饿了么）12.11.68。主要功能：去除开屏广告及各类弹窗广告，精简首页、搜索页、订单页和我的页面。自定义：淘宝闪购「我的 → 更多功能 / 全部功能 → 去广告设置」。
 #!author = Hey-sayiwanna
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!icon = https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlash/icon.png
@@ -33,6 +33,8 @@ DOMAIN,amdc.alibabachengdun.com,REJECT-NO-DROP
 # Loon 没有 Surge 的 extended-matching：域名被拦后 App 改用写死的 IP 拿调度表（203.119.x、106.11.x 的 :80/amdc/mobileDispatch，Host 仍是 amdc.m.ele.me），
 # 上面的 DOMAIN 规则对直连 IP 不生效，App 拿到 IP 调度表后首页、我的等接口全部绕开 MITM（直连 IP、走 HTTP/3 或私有协议），脚本一条都碰不到
 URL-REGEX,^http:\/\/\d+\.\d+\.\d+\.\d+(?::\d+)?\/amdc\/mobileDispatch,REJECT-NO-DROP
+# v23：有的 Loon 上 App 直连写死的 IP、日志里地址却显示成 amdc.m.ele.me，DOMAIN 规则按 IP 判断对不上、上面按 IP 写的正则也对不上，落到配置里的 IP-ASN 直连；按地址再补一条
+URL-REGEX,^http:\/\/amdc\.m\.ele\.me(?::\d+)?\/amdc\/mobileDispatch,REJECT-NO-DROP
 DOMAIN,httpdns.alicdn.com,REJECT-NO-DROP
 DOMAIN,ossgw.alicdn.com,REJECT-NO-DROP
 DOMAIN,ems.youku.com,REJECT-NO-DROP
