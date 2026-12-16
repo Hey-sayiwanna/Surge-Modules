@@ -13,6 +13,9 @@
       --sub: #59636e;
       --border: #d8dee4;
       --accent: #0969da;
+      --hd-bg: #eaeef2;
+      --hd-fg: #1f2328;
+      --hd-border: #d0d7de;
       --sheet-bg: rgba(255, 255, 255, 0.88);
       --sheet-btn: rgba(0, 0, 0, 0.05);
       --sheet-btn-active: rgba(0, 0, 0, 0.1);
@@ -27,6 +30,9 @@
         --sub: #8b949e;
         --border: #30363d;
         --accent: #2f81f7;
+        --hd-bg: #262c36;
+        --hd-fg: #e6edf3;
+        --hd-border: #3d444d;
         --sheet-bg: rgba(28, 33, 40, 0.88);
         --sheet-btn: rgba(255, 255, 255, 0.08);
         --sheet-btn-active: rgba(255, 255, 255, 0.14);
@@ -65,9 +71,13 @@
       color: var(--sub);
     }
     .repo {
-      margin: 0 0 14px;
+      margin: 0 0 6px;
       font-size: 14px;
       word-break: break-all;
+    }
+    .repo-tip {
+      margin: 0 0 14px;
+      font-size: 14px;
     }
     .repo a {
       color: var(--accent);
@@ -108,6 +118,14 @@
       font-weight: 600;
       font-size: 14px;
       cursor: pointer;
+    }
+    .module .button:last-child {
+      margin-right: 0;
+    }
+    .button.hd {
+      border-color: var(--hd-border);
+      color: var(--hd-fg);
+      background: var(--hd-bg);
     }
     .button:active {
       opacity: 0.85;
@@ -221,21 +239,17 @@
 
     <h2>去广告与精简模块</h2>
     <p class="repo">仓库地址：<a href="https://github.com/Hey-sayiwanna/Surge-Modules">https://github.com/Hey-sayiwanna/Surge-Modules</a></p>
+    <p class="repo-tip">反馈问题时请先确认未安装其他同名模块，以便更快定位问题。</p>
 
     <section class="module">
-      <h3>腾讯视频（iPhone 端）</h3>
-      <p>适配腾讯视频 iPhone 9.04.90。底栏精简（只留「首页 · 会员 · 我的」三个图标）只适配 9.04.66 及以前的版本；之后的版本无法精简底栏，只能把「好物」换成「好片」，也可以在模块参数里改。改底栏需要开着模块卸载重装一次腾讯视频，再冷启动两次才生效。</p>
+      <h3>腾讯视频 / 腾讯视频 HD</h3>
+      <p>适配腾讯视频 iPhone 与 HD（iPad）9.04.90，双端模块请勿混装（蓝色按钮为 iPhone 端，浅灰色按钮为 iPad HD 端）。底栏精简（只留「首页 · 会员 · 我的」三个图标）只适配 iPhone 9.04.66 及以前的版本；之后的版本无法精简底栏，只能把「好物」换成「好片」，也可以在模块参数里改。改底栏需要开着模块卸载重装一次腾讯视频，再冷启动两次才生效。</p>
       <a class="button" href="egern:/modules/new?name=%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoAdBlock.sgmodule" data-module="腾讯视频（iPhone 端）" data-client="Egern">导入 Egern</a>
       <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoAdBlock.sgmodule" data-module="腾讯视频（iPhone 端）" data-client="Surge">导入 Surge</a>
       <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoAdBlock.plugin" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoAdBlock.plugin" data-module="腾讯视频（iPhone 端）" data-client="Loon">导入 Loon</a>
-    </section>
-
-    <section class="module">
-      <h3>腾讯视频 HD（iPad 端）</h3>
-      <p>适配腾讯视频 HD 9.04.90，专为 iPad 端定制，请勿与手机端混装。</p>
-      <a class="button" href="egern:/modules/new?name=%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91HD%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.sgmodule" data-module="腾讯视频 HD（iPad 端）" data-client="Egern">导入 Egern</a>
-      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.sgmodule" data-module="腾讯视频 HD（iPad 端）" data-client="Surge">导入 Surge</a>
-      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.plugin" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.plugin" data-module="腾讯视频 HD（iPad 端）" data-client="Loon">导入 Loon</a>
+      <a class="button hd" href="egern:/modules/new?name=%E8%85%BE%E8%AE%AF%E8%A7%86%E9%A2%91HD%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.sgmodule" data-module="腾讯视频 HD（iPad 端）" data-client="Egern">导入 Egern</a>
+      <a class="button hd" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.sgmodule" data-module="腾讯视频 HD（iPad 端）" data-client="Surge">导入 Surge</a>
+      <a class="button hd" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTencentVideoHD-iPad.plugin" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TencentVideoHD-iPad.plugin" data-module="腾讯视频 HD（iPad 端）" data-client="Loon">导入 Loon</a>
     </section>
 
     <section class="module">
@@ -265,19 +279,19 @@
     </section>
 
     <section class="module">
+      <h3>淘宝 Global</h3>
+      <p>适配淘宝 10.69.16。使用前必须在淘宝「我的淘宝 - 设置 - 国家与地区/语言/货币」把地区改成「全球」。已集成淘宝闪购：首页顶栏多一个「闪购」频道。去广告设置在「我的淘宝」订单下面那排图标的第一个，也在「设置」最上面；在里面能一键跳到淘宝闪购的设置，淘宝和淘宝闪购一起管。闪购频道里的去广告要同时装下面的「淘宝闪购」，本模块放在它下面。</p>
+      <a class="button" href="egern:/modules/new?name=%E6%B7%98%E5%AE%9D%E5%9B%BD%E9%99%85%E7%89%88%E5%8A%A0%E9%97%AA%E8%B4%AD&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTaobaoGlobal%2FTaobaoGlobal.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoGlobal/TaobaoGlobal.sgmodule" data-module="淘宝 Global" data-client="Egern">导入 Egern</a>
+      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTaobaoGlobal%2FTaobaoGlobal.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoGlobal/TaobaoGlobal.sgmodule" data-module="淘宝 Global" data-client="Surge">导入 Surge</a>
+      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTaobaoGlobal%2FTaobaoGlobal.plugin" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoGlobal/TaobaoGlobal.plugin" data-module="淘宝 Global" data-client="Loon">导入 Loon</a>
+    </section>
+
+    <section class="module">
       <h3>淘宝闪购</h3>
       <p>适配淘宝闪购（饿了么 12.11+），可视化开关在「我的 - 更多功能 / 全部功能 - 去广告设置」；淘宝里的「闪购」频道同样生效，开关在「闪购 - 我的闪购 - 全部功能 - 去广告设置」。</p>
       <a class="button" href="egern:/modules/new?name=%E6%B7%98%E5%AE%9D%E9%97%AA%E8%B4%AD%E5%8E%BB%E5%B9%BF%E5%91%8A&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTaobaoFlash%2FTaobaoFlashPure.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlash/TaobaoFlashPure.sgmodule" data-module="淘宝闪购" data-client="Egern">导入 Egern</a>
       <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTaobaoFlash%2FTaobaoFlashPure.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlash/TaobaoFlashPure.sgmodule" data-module="淘宝闪购" data-client="Surge">导入 Surge</a>
       <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTaobaoFlash%2FTaobaoFlashPure.plugin" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoFlash/TaobaoFlashPure.plugin" data-module="淘宝闪购" data-client="Loon">导入 Loon</a>
-    </section>
-
-    <section class="module">
-      <h3>淘宝 Global</h3>
-      <p>适配淘宝 10.69.16。使用前必须在淘宝「我的淘宝 - 设置 - 国家与地区/语言/货币」把地区改成「全球」。已集成淘宝闪购：首页顶栏多一个「闪购」频道。去广告设置在「我的淘宝」订单下面那排图标的第一个，也在「设置」最上面；在里面能一键跳到淘宝闪购的设置，淘宝和淘宝闪购一起管。闪购频道里的去广告要同时装上面的「淘宝闪购」，本模块放在它下面。</p>
-      <a class="button" href="egern:/modules/new?name=%E6%B7%98%E5%AE%9D%E5%9B%BD%E9%99%85%E7%89%88%E5%8A%A0%E9%97%AA%E8%B4%AD&url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTaobaoGlobal%2FTaobaoGlobal.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoGlobal/TaobaoGlobal.sgmodule" data-module="淘宝 Global" data-client="Egern">导入 Egern</a>
-      <a class="button" href="surge:///install-module?url=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTaobaoGlobal%2FTaobaoGlobal.sgmodule" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoGlobal/TaobaoGlobal.sgmodule" data-module="淘宝 Global" data-client="Surge">导入 Surge</a>
-      <a class="button" href="loon://import?plugin=https%3A%2F%2Fraw.githubusercontent.com%2FHey-sayiwanna%2FSurge-Modules%2Fmain%2FTaobaoGlobal%2FTaobaoGlobal.plugin" data-raw="https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/TaobaoGlobal/TaobaoGlobal.plugin" data-module="淘宝 Global" data-client="Loon">导入 Loon</a>
     </section>
 
     <section class="module">
