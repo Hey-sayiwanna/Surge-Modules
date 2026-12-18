@@ -1,4 +1,4 @@
-// AppleNewsBilingual.v1.js — HeyAppleNews双语！原生 ANF 新闻稿与 News+ 杂志中英双语阅读脚本
+// AppleNewsBilingual.v1.js — Hey News！原生 ANF 新闻稿与 News+ 杂志中英双语阅读脚本
 // 实测架构：解密 c.apple.news 的 RFC-1950 zlib (0x78 0x9C) ANF JSON，保留原段落超链接 additions、首字下沉与深浅色 inlineTextStyles 范围，双层翻译（谷歌 gtx -> 微软 Edge 一步免鉴权）+ $persistentStore 本地缓存。
 (() => {
   "use strict";
