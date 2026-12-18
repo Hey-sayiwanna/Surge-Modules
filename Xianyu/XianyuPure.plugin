@@ -1,32 +1,32 @@
 #!name = Hey闲鱼！
-#!desc = v1：支持闲鱼 7.29.60。主要功能：去除开屏广告、各类弹窗浮层及信息流广告，精简首页、搜索页、消息页和我的页面。自定义：插件参数。
+#!desc = v2：支持闲鱼 7.29.60。主要功能：去除开屏、全局弹窗、顶部集市/圈子/回收栏目、首页金刚区及信息流广告，支持自定义首页保留标签，并彻底消除我的页面猜你喜欢大块空白。自定义：插件参数。
 #!author = Hey-sayiwanna
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
-#!system = iOS,iPadOS
-#!loon_version = 3.2.1(734)
-#!date = 2026-12-18
 #!tag = 去广告
+#!date = 2026-12-18
 
 [Argument]
-home_kk = switch,true,tag=去首页金刚区,desc=隐藏首页顶部「吃喝玩乐/手机数码/上门回收/租房/二手车」
-clean_search = switch,true,tag=精简搜索页,desc=清空搜索底纹、AI搜索入口、热搜榜与搜索发现
-clean_msg = switch,true,tag=精简消息页,desc=关闭买家AI助手、置顶推广会话与「闲鱼精选」，保留真实交易聊天与系统/留言消息
-clean_my = switch,true,tag=精简我的页面,desc=移除红包卡券、等级横幅、回收、借钱/擦亮、鱼塘游戏短剧及底部猜你喜欢
-clean_pub = switch,true,tag=精简发布面板,desc=点底部「+」去掉旧书/手机/卡券/废品回收等营销入口
+去顶部多余栏目 = switch, true, false, tag = 去顶部多余栏目, desc = 去除顶部「集市、圈子、回收」，仅保留「首页」
+首页保留标签 = input, "关注/推荐/新发", tag = 首页保留标签, desc = 用 / 分隔想保留的首页标签（如 关注/推荐/新发/数码），填 全部 则保留全部
+去首页金刚区 = switch, true, false, tag = 去首页金刚区, desc = 隐藏首页顶部大图标金刚区
+精简搜索页 = switch, true, false, tag = 精简搜索页, desc = 去除搜索框轮播广告词、搜索发现、闲鱼热榜与活动横幅
+精简消息页 = switch, true, false, tag = 精简消息页, desc = 去除 AI 帮买助手、置顶推广与闲鱼精选营销号
+精简我的页面 = switch, true, false, tag = 精简我的页面, desc = 彻底消除猜你喜欢大块空白，合并工具栏为单页，去除回收推广/闲鱼币卡片
+精简发布面板 = switch, true, false, tag = 精简发布面板, desc = 隐藏回收/废品/免费送/租房/扫码卖书等非二手入口
 
 [Rule]
-DOMAIN,amdc.m.taobao.com,REJECT-NO-DROP
-AND,((DOMAIN-SUFFIX,goofish.com),(PROTOCOL,QUIC)),REJECT-NO-DROP
-DOMAIN-SUFFIX,goofish.com,DIRECT
+DOMAIN, adashx.m.taobao.com, REJECT
+DOMAIN, adashxgc.ut.taobao.com, REJECT
+DOMAIN, h-adashx.ut.taobao.com, REJECT
+DOMAIN, fourier.taobao.com, REJECT
+DOMAIN, s-gm.mmstat.com, REJECT
+DOMAIN, gm.mmstat.com, REJECT
 
 [Rewrite]
-^https?:\/\/(?:g-)?acs\.m\.goofish\.com\/gw\/mtop\.idle\.(?:ad\.expose|idleadv\.(?:app\.launch\.report|scene\.restore))\/ mock-response-body data-type=text data="{\"api\":\"mtop.idle.ad\",\"data\":{},\"ret\":[\"SUCCESS::调用成功\"],\"v\":\"1.0\"}" status-code=200
-^https?:\/\/(?:g-)?acs\.m\.goofish\.com\/gw\/mtop\.idle\.recycle\.customer\.coupon\.pendant2?\/ mock-response-body data-type=text data="{\"api\":\"mtop.idle.recycle.customer.coupon.pendant\",\"data\":{\"isValid\":false},\"ret\":[\"SUCCESS::调用成功\"],\"v\":\"1.0\"}" status-code=200
-^https?:\/\/(?:g-)?acs\.m\.goofish\.com\/gw\/mtop\.idle\.mini\.game\.recommend\.(?:activity\.query|user\.profile)\/ mock-response-body data-type=text data="{\"api\":\"mtop.idle.mini.game.recommend\",\"data\":{\"items\":[]},\"ret\":[\"SUCCESS::调用成功\"],\"v\":\"1.0\"}" status-code=200
-^https?:\/\/(?:g-)?acs\.m\.goofish\.com\/gw\/mtop\.taobao\.idle\.market\.redpacket\.pop\.snapshot\.delete\/ mock-response-body data-type=text data="{\"api\":\"mtop.taobao.idle.market.redpacket.pop\",\"data\":{},\"ret\":[\"SUCCESS::调用成功\"],\"v\":\"1.0\"}" status-code=200
+^https?:\/\/(?:g-)?acs\.m\.goofish\.com\/gw\/mtop\.(?:idle\.idleadv\.scene\.restore|idle\.mini\.game\.recommend\.user\.profile)\/ mock-response-body data-type=text data="{\"api\":\"\",\"data\":{},\"ret\":[\"SUCCESS::调用成功\"],\"v\":\"1.0\"}" status-code=200
 
 [Script]
-http-response ^https?:\/\/(?:g-)?acs\.m\.goofish\.com\/gw\/(?:mtop\.taobao\.idlecommerce\.splash\.(?:async\.)?ads|mtop\.taobao\.idle\.user\.strategy\.(?:list|get)|mtop\.taobao\.idlehome\.home\.nextfresh|mtop\.taobao\.idle\.local\.home|mtop\.idle\.user\.page\.my\.adapter|mtop\.taobao\.idle\.item\.buy\.feeds|mtop\.taobao\.idlemtopsearch\.(?:search\.shade|item\.search\.activate|search\.activate\.(?:tablist|trendlist)|search\.discover)|mtop\.taobao\.idle\.ai\.apps\.(?:buyer\.agent\.gray|abtest\.buyer\.assistant\.hit\.check)|mtop\.taobao\.idlemessage\.(?:super\.top\.session\.query|session\.sync|profile\.notice\.list)|mtop\.taobao\.idle\.publish\.button\.list)\/ script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Xianyu/XianyuPure.v1.js, requires-body=true, timeout=10, argument=[{home_kk},{clean_search},{clean_msg},{clean_my},{clean_pub}], tag=闲鱼去广告与净化
+http-response ^https?:\/\/(?:g-)?acs\.m\.goofish\.com\/gw\/mtop\.(?:taobao\.idlecommerce\.splash\.(?:async\.)?ads|taobao\.idlehome\.home\.(?:nextfresh|circle\.list)|taobao\.idle\.local\.home|taobao\.idle\.user\.strategy\.(?:list|get)|idle\.user\.page\.my\.adapter|taobao\.idle\.item\.buy\.feeds|taobao\.idlemtopsearch\.(?:search\.shade|item\.search\.activate|search\.activate\.(?:tablist|trendlist)|search\.discover)|taobao\.idle\.ai\.apps\.(?:buyer\.agent\.gray|abtest\.buyer\.assistant\.hit\.check)|taobao\.idlemessage\.(?:super\.top\.session\.query|session\.sync|profile\.notice\.list)|taobao\.idle\.publish\.button\.list)\/ script-path = https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Xianyu/XianyuPure.v2.js, requires-body = true, timeout = 10, tag = Hey闲鱼！, argument = [{去顶部多余栏目},{首页保留标签},{去首页金刚区},{精简搜索页},{精简消息页},{精简我的页面},{精简发布面板}]
 
-[Mitm]
+[MitM]
 hostname = acs.m.goofish.com, g-acs.m.goofish.com
