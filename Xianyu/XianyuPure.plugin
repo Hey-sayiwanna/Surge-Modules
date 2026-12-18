@@ -1,18 +1,9 @@
 #!name = Hey闲鱼！
-#!desc = v2：支持闲鱼 7.29.60。主要功能：去除开屏、全局弹窗、顶部集市/圈子/回收栏目、首页金刚区及信息流广告，支持自定义首页保留标签，并彻底消除我的页面猜你喜欢大块空白。自定义：插件参数。
+#!desc = v3：支持闲鱼 7.29.60。主要功能：去除开屏、全局弹窗、首页金刚区、搜索与详情页 AI 浮窗及信息流广告，并在「我的」页闲鱼小法庭旁内嵌可视化去广告设置（支持顶栏四栏目与 27 个首页标签自由点选、详情页同类推荐开关）。自定义：我的 → 去广告设置。
 #!author = Hey-sayiwanna
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!tag = 去广告
 #!date = 2026-12-18
-
-[Argument]
-去顶部多余栏目 = switch, true, false, tag = 去顶部多余栏目, desc = 去除顶部「集市、圈子、回收」，仅保留「首页」
-首页保留标签 = input, "关注/推荐/新发", tag = 首页保留标签, desc = 用 / 分隔想保留的首页标签（如 关注/推荐/新发/数码），填 全部 则保留全部
-去首页金刚区 = switch, true, false, tag = 去首页金刚区, desc = 隐藏首页顶部大图标金刚区
-精简搜索页 = switch, true, false, tag = 精简搜索页, desc = 去除搜索框轮播广告词、搜索发现、闲鱼热榜与活动横幅
-精简消息页 = switch, true, false, tag = 精简消息页, desc = 去除 AI 帮买助手、置顶推广与闲鱼精选营销号
-精简我的页面 = switch, true, false, tag = 精简我的页面, desc = 彻底消除猜你喜欢大块空白，合并工具栏为单页，去除回收推广/闲鱼币卡片
-精简发布面板 = switch, true, false, tag = 精简发布面板, desc = 隐藏回收/废品/免费送/租房/扫码卖书等非二手入口
 
 [Rule]
 DOMAIN, adashx.m.taobao.com, REJECT
@@ -26,7 +17,8 @@ DOMAIN, gm.mmstat.com, REJECT
 ^https?:\/\/(?:g-)?acs\.m\.goofish\.com\/gw\/mtop\.(?:idle\.idleadv\.scene\.restore|idle\.mini\.game\.recommend\.user\.profile)\/ mock-response-body data-type=text data="{\"api\":\"\",\"data\":{},\"ret\":[\"SUCCESS::调用成功\"],\"v\":\"1.0\"}" status-code=200
 
 [Script]
-http-response ^https?:\/\/(?:g-)?acs\.m\.goofish\.com\/gw\/mtop\.(?:taobao\.idlecommerce\.splash\.(?:async\.)?ads|taobao\.idlehome\.home\.(?:nextfresh|circle\.list)|taobao\.idle\.local\.home|taobao\.idle\.user\.strategy\.(?:list|get)|idle\.user\.page\.my\.adapter|taobao\.idle\.item\.buy\.feeds|taobao\.idlemtopsearch\.(?:search\.shade|item\.search\.activate|search\.activate\.(?:tablist|trendlist)|search\.discover)|taobao\.idle\.ai\.apps\.(?:buyer\.agent\.gray|abtest\.buyer\.assistant\.hit\.check)|taobao\.idlemessage\.(?:super\.top\.session\.query|session\.sync|profile\.notice\.list)|taobao\.idle\.publish\.button\.list)\/ script-path = https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Xianyu/XianyuPure.v2.js, requires-body = true, timeout = 10, tag = Hey闲鱼！, argument = [{去顶部多余栏目},{首页保留标签},{去首页金刚区},{精简搜索页},{精简消息页},{精简我的页面},{精简发布面板}]
+http-request ^https?:\/\/(?:h5\.m\.goofish\.com\/hey-xianyu-settings|(?:g-)?acs\.m\.goofish\.com\/gw\/mtop\.taobao\.idle\.item\.recommend\.list\/) script-path = https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Xianyu/XianyuPure.v3.js, requires-body = true, timeout = 10, tag = Hey闲鱼设置页
+http-response ^https?:\/\/(?:g-)?acs\.m\.goofish\.com\/gw\/mtop\.(?:taobao\.idlecommerce\.splash\.(?:async\.)?ads|taobao\.idlehome\.home\.(?:nextfresh|circle\.list)|taobao\.idle\.local\.home|taobao\.idle\.user\.strategy\.(?:list|get)|idle\.user\.page\.my\.adapter|taobao\.idle\.item\.buy\.feeds|taobao\.idle\.awesome\.detail\.unit|taobao\.idle\.item\.recommend\.tab|taobao\.idlemtopsearch\.(?:search|search\.shade|item\.search\.activate|search\.activate\.(?:tablist|trendlist)|search\.discover)|taobao\.idle\.ai\.apps\.(?:buyer\.agent\.gray|abtest\.buyer\.assistant\.hit\.check)|taobao\.idlemessage\.(?:super\.top\.session\.query|session\.sync|profile\.notice\.list)|taobao\.idle\.publish\.button\.list)\/ script-path = https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Xianyu/XianyuPure.v3.js, requires-body = true, timeout = 10, tag = Hey闲鱼！
 
 [MitM]
-hostname = acs.m.goofish.com, g-acs.m.goofish.com
+hostname = acs.m.goofish.com, g-acs.m.goofish.com, h5.m.goofish.com
