@@ -19,6 +19,10 @@
       --tip-bg: #fef3c7;
       --tip-fg: #92400e;
       --tip-border: rgba(217, 119, 6, 0.34);
+      --tg-bg: rgba(34, 158, 217, 0.11);
+      --tg-bg-active: rgba(34, 158, 217, 0.2);
+      --tg-fg: #0b72b9;
+      --tg-border: rgba(34, 158, 217, 0.34);
       --sheet-bg: rgba(255, 255, 255, 0.88);
       --sheet-btn: rgba(0, 0, 0, 0.05);
       --sheet-btn-active: rgba(0, 0, 0, 0.1);
@@ -39,6 +43,10 @@
         --tip-bg: rgba(245, 158, 11, 0.16);
         --tip-fg: #fbbf24;
         --tip-border: rgba(245, 158, 11, 0.38);
+        --tg-bg: rgba(42, 171, 238, 0.16);
+        --tg-bg-active: rgba(42, 171, 238, 0.26);
+        --tg-fg: #58c4f6;
+        --tg-border: rgba(42, 171, 238, 0.38);
         --sheet-bg: rgba(28, 33, 40, 0.88);
         --sheet-btn: rgba(255, 255, 255, 0.08);
         --sheet-btn-active: rgba(255, 255, 255, 0.14);
@@ -90,6 +98,32 @@
       line-height: 1.35;
       white-space: nowrap;
     }
+    .h2-tg {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--tg-border);
+      background: var(--tg-bg);
+      color: var(--tg-fg);
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.35;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .h2-tg:hover,
+    .h2-tg:active {
+      background: var(--tg-bg-active);
+      text-decoration: none;
+    }
+    .h2-tg svg {
+      width: 13.5px;
+      height: 13.5px;
+      fill: currentColor;
+      flex-shrink: 0;
+    }
     @media (max-width: 480px) {
       h2 {
         gap: 6px;
@@ -98,6 +132,15 @@
       .h2-tip {
         padding: 2px 7px;
         font-size: 11.5px;
+      }
+      .h2-tg {
+        gap: 3.5px;
+        padding: 2px 8px;
+        font-size: 11.5px;
+      }
+      .h2-tg svg {
+        width: 12px;
+        height: 12px;
       }
     }
     p {
@@ -270,7 +313,7 @@
     <p>除微博/微博轻享版外，其他软件如遇BUG，比如去广告设置打不开，广告残留，请更新软件版本，底栏与上方能自定义的基本都已写进设置，没有就是不可更改～</p>
     <p>所有软件已适配四端主流代理，QuanX 由于缺少协议识别、端口条件、组合规则，部分软件无法适配。</p>
 
-    <h2>去广告与精简模块<span class="h2-tip">反馈问题请确认未装其他同名模块</span></h2>
+    <h2>去广告与精简模块<span class="h2-tip">反馈问题请确认未装其他同名模块</span><a class="h2-tg" href="https://t.me/HeySayIWanna" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.94 4.66c.33-1.39-.51-1.98-1.73-1.51L2.58 9.96c-1.2.47-1.18 1.14-.21 1.44l4.51 1.41 10.48-6.61c.49-.3.94-.14.57.19l-8.49 7.66-.32 4.63c.47 0 .68-.21.94-.47l2.26-2.2 4.69 3.47c.87.48 1.49.23 1.71-.8l3.22-14.02z"/></svg>更新与反馈</a></h2>
     <p class="repo">仓库地址：<a href="https://github.com/Hey-sayiwanna/Surge-Modules">https://github.com/Hey-sayiwanna/Surge-Modules</a></p>
 
     <section class="module">
