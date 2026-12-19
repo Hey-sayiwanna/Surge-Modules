@@ -1,5 +1,5 @@
 #!name = Hey小蚕霸王餐！
-#!desc = v5：支持小蚕霸王餐 3.23.8。修复：独立 3 秒开屏广告漏网。优化：加快冷启动与首页加载速度。自定义：插件参数「去掉首页金刚区」。
+#!desc = v6：支持小蚕霸王餐 3.23.8。新增：自定义顶部金刚区保留入口。优化：加快开屏进入速度。自定义：插件参数「去掉首页金刚区」「金刚区保留」。
 #!author = Hey-sayiwanna
 #!homepage = https://github.com/Hey-sayiwanna/Surge-Modules
 #!system = iOS,iPadOS
@@ -8,7 +8,8 @@
 #!tag = 去广告
 
 [Argument]
-kk = switch,true,tag=去掉首页金刚区,desc=开启时首页金刚区整块去掉；关闭后只留挑战赛、红包雨、开红包、购物返现、爆品好价
+kk = switch,true,tag=去掉首页金刚区,desc=开启时整块隐藏首页顶部金刚区；关闭后按下方「金刚区保留」显示
+jg = input,"美团红包/淘宝红包/京东红包",tag=金刚区保留,desc=关闭「去掉首页金刚区」时生效：用 / 或 、 分隔想留下的顶部图标（按填写顺序排），可填美团红包/淘宝红包/京东红包/抖音隐藏券/蚕豆挑战赛/天天红包雨/免费开红包/购物返现/大牌补贴/自家/全部
 
 [Rule]
 # 拒绝一律用 REJECT-NO-DROP：普通 REJECT 被频繁命中会自动升级成 REJECT-DROP，App 只能干等超时
@@ -18,7 +19,7 @@ DOMAIN-SUFFIX,baihemob.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,shunchangzhixing.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,bwton.com,REJECT-NO-DROP
 IP-CIDR,119.3.254.92/32,REJECT-NO-DROP,no-resolve
-# 开屏广告、跳支付宝与插屏弹窗第三方广告联盟 SDK（实测抓包全量收口）
+# 开屏竞价瀑布流、跳支付宝与插屏弹窗第三方广告 SDK（实测抓包全量收口）
 DOMAIN-SUFFIX,pangolin-sdk-toutiao.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,pangolin-sdk-toutiao1.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,pangolin-sdk-toutiao-b.com,REJECT-NO-DROP
@@ -27,15 +28,22 @@ DOMAIN,toblog.ctobsnssdk.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,gdt.qq.com,REJECT-NO-DROP
 DOMAIN,sdk.e.qq.com,REJECT-NO-DROP
 DOMAIN,sdkquic.e.qq.com,REJECT-NO-DROP
+DOMAIN,qzs.gdtimg.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,ugdtimg.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,beizi.biz,REJECT-NO-DROP
+DOMAIN-SUFFIX,ad-scope.com.cn,REJECT-NO-DROP
 DOMAIN,open.e.kuaishou.com,REJECT-NO-DROP
+DOMAIN,open.e.kuaishou.cn,REJECT-NO-DROP
 DOMAIN,gdfp.gifshow.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,adkwai.com,REJECT-NO-DROP
+DOMAIN-SUFFIX,adukwai.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,sigmob.cn,REJECT-NO-DROP
 DOMAIN-SUFFIX,tobidad.cn,REJECT-NO-DROP
 DOMAIN-SUFFIX,etoolads.cn,REJECT-NO-DROP
 DOMAIN,mobads.baidu.com,REJECT-NO-DROP
 DOMAIN,mobads-logs.baidu.com,REJECT-NO-DROP
 DOMAIN,mobads-pre-config.cdn.bcebos.com,REJECT-NO-DROP
+DOMAIN,als.baidu.com,REJECT-NO-DROP
 DOMAIN,wn.pos.baidu.com,REJECT-NO-DROP
 DOMAIN,bgg.baidu.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,ubixioe.com,REJECT-NO-DROP
@@ -47,12 +55,13 @@ DOMAIN,fancydsp.oss-cn-beijing.aliyuncs.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,richmob.cn,REJECT-NO-DROP
 DOMAIN-SUFFIX,ad.gameley.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,1rtb.net,REJECT-NO-DROP
+DOMAIN-SUFFIX,1rtb.com,REJECT-NO-DROP
 DOMAIN-SUFFIX,adn-plus.com.cn,REJECT-NO-DROP
 DOMAIN-SUFFIX,hubcloud.com.cn,REJECT-NO-DROP
 DOMAIN-SUFFIX,zhangyuyidong.cn,REJECT-NO-DROP
 DOMAIN,sd.zhltech.net,REJECT-NO-DROP
 DOMAIN,nexorax.datads.cn,REJECT-NO-DROP
-# 穿山甲 / 字节系伴生广告配置与行为统计（减少冷启动冗余握手）
+# 冷启动伴生广告配置、归因指纹与埋点
 DOMAIN,webcast-open.douyin.com,REJECT-NO-DROP
 DOMAIN,lf-cdn-tos.bytescm.com,REJECT-NO-DROP
 DOMAIN,vod-license-m.volccdn.com,REJECT-NO-DROP
@@ -60,12 +69,21 @@ DOMAIN,apmplus.volces.com,REJECT-NO-DROP
 DOMAIN,mssdk.volces.com,REJECT-NO-DROP
 DOMAIN,tnc3-alisc1.zijieapi.com,REJECT-NO-DROP
 DOMAIN,dig.bdurl.net,REJECT-NO-DROP
+DOMAIN,zxid-m.mobileservice.cn,REJECT-NO-DROP
+DOMAIN,tdid.m.qq.com,REJECT-NO-DROP
+DOMAIN,api-adservices.apple.com,REJECT-NO-DROP
+DOMAIN,ca.iadsdk.apple.com,REJECT-NO-DROP
+DOMAIN,adashxgc.ut.taobao.com,REJECT-NO-DROP
+DOMAIN,adashbc.ut.taobao.com,REJECT-NO-DROP
+DOMAIN,ios.bugly.qq.com,REJECT-NO-DROP
+DOMAIN,buryingapi.xiaocantech.com,REJECT-NO-DROP
 DOMAIN,sensorsdata.xiaocanapp.com,REJECT-NO-DROP
 DOMAIN,analytics.oceanengine.com,REJECT-NO-DROP
-# 小蚕自家接口、风控与定位直连
+# 小蚕自家接口、商家图片、风控与定位直连
 DOMAIN-SUFFIX,xiaocantech.com,DIRECT
 DOMAIN-SUFFIX,xinyifm.cn,DIRECT
 DOMAIN-SUFFIX,realtech-inc.com,DIRECT
+DOMAIN-SUFFIX,meituan.net,DIRECT
 DOMAIN,fp-it.fengkongcloud.com,DIRECT
 DOMAIN,lbs.map.qq.com,DIRECT
 
@@ -74,7 +92,7 @@ DOMAIN,lbs.map.qq.com,DIRECT
 ^https?:\/\/web\.xinyifm\.cn\/oss\/xc-app-assets\/images\/lynx\/shopping-rebate\/tab_shopping_rebate_guide\.svga reject
 
 [Script]
-http-response ^https?:\/\/gw\.xiaocantech\.com\/rpc(?:\?|$) script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Xiaocan/XiaocanPure.v5.js, requires-body=true, timeout=10, argument=[{kk}], tag=小蚕霸王餐净化
+http-response ^https?:\/\/gw\.xiaocantech\.com\/rpc(?:\?|$) script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Xiaocan/XiaocanPure.v6.js, requires-body=true, timeout=10, argument=[{kk},{jg}], tag=小蚕霸王餐净化
 
 [Mitm]
 hostname = gw.xiaocantech.com, web.xinyifm.cn

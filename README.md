@@ -39,6 +39,7 @@ https://hey-sayiwanna.github.io/Surge-Modules/
   
 ### 2026-12-19
 
+- **Hey小蚕霸王餐！v6**：模块/插件新增「金刚区保留」参数（关闭「去掉首页金刚区」后可自由选择并排序顶部保留入口，如「美团红包/淘宝红包/京东红包」）；全量 `REJECT-NO-DROP` 秒拒三份抓包检出的全部漏网开屏竞价、素材与冷启动指纹域名（`open.e.kuaishou.cn`、`adkwai`、`ad-scope`、`1rtb.com`、`ugdtimg`、`zxid`、`tdid` 等）、清空 `AdMobileService.MatchPlacement` 本地持久化开屏槽位 ID、商家图 `meituan.net` 改直连，并将 Surge 脚本 `max-size` 调至 256 KB 修复 78 KB 首页 `BatchMatchPlacement` 原始包被跳过的问题；
 - **Hey小蚕霸王餐！v5**：修复关闭外部「广告平台拦截器」时的独立 3 秒开屏广告漏网（补齐 `pangolin-sdk-toutiao-b.com`、`tobidad.cn`、`etoolads.cn`、`gdt.qq.com`、`gdfp.gifshow.com`），并优化冷启动与首页加载速度（脚本 `max-size` 收紧至 64 KB 让 120 KB 首页流零开销直通、拦截 7 个字节/穿山甲伴生域名、风控与定位改直连）；
 - **Hey小蚕霸王餐！v4**：适配小蚕霸王餐 3.23.8，内置拦截小蚕接入的 16 家第三方开屏/插屏广告联盟 SDK（根除不依赖外部「广告平台拦截器」时的开屏跳支付宝与各类插屏弹窗广告），关闭服务端程序化广告位开关（`AdMobileService.MatchPlacement`），并补齐促单 CPS 弹窗横幅、任务中心受邀弹窗、待领元宝/签到浮层、诚信分提醒弹窗与 `DOUYIN_BANNER` 拦截；
 
