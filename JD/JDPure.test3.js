@@ -1,4 +1,7 @@
-// 测试分支 jd-test（test2）：只比 main 的 v23 少一处——basicConfig 的 JDCronet 不再删 enc_switch / enc_businessTask
+// 测试分支 jd-test（test3）：
+// 1. 阻断 wsgw_bypass / wsgw_merge 下发 16 5f 58 私有通道会话密钥，并把 basicConfig.JDCronet 显式置关，消除外卖翻页先撞私有通道重试 4~5 秒及假死在「加载中」的问题；
+// 2. 秒拒 storage.jd.local（消除 154402 抓包里连续 4 次每次 5012ms 的系统 mDNS 超时）；
+// 3. Surge / Loon 未改动响应统一走无参 $done() 零拷贝放行（减少 435~483 KB 外卖列表回包桥接开销）。
 // JDPure.v23.js — 京东 16.2+ / 京东外卖 界面精简与去广告脚本 (Hey-sayiwanna)
 // v23：「我的」页资产栏（优惠券 / 京豆 / 红包 / E 卡）下面的「礼遇有你 · 超级18 · 12期免息」大促横幅去掉（资产楼层 tnData.bigSaleFloor，
 //      没有大促时服务器本来就不带这一项）；首页 welcomeHome 的 futureFloorList 清空：它让 App 在后台把以后要用的首页视频整段预下载
@@ -44,6 +47,7 @@ function jdpure() {
   const ARG_MAP = { "顶栏保留特价": "top_keep_tejia", "顶栏保留新品": "top_keep_new", top_keep_tejia: "top_keep_tejia", top_keep_new: "top_keep_new", "我的保留钱包": "keep_wallet", keep_wallet: "keep_wallet" };
   const IS_LOON = typeof $loon !== "undefined";
   const IS_QX = !IS_LOON && (typeof $task !== "undefined" || (typeof $prefs !== "undefined" && typeof $persistentStore === "undefined"));
+  const pass = () => (IS_QX ? $done({}) : $done());
   const store = typeof $persistentStore !== "undefined" ? {
     read: (k) => $persistentStore.read(k),
     write: (v, k) => $persistentStore.write(v === "" || v == null ? null : String(v), k)
@@ -112,13 +116,14 @@ function jdpure() {
       [/^searchBoxWord$/, '{"code":"0","data":[],"list":[]}'],
       [/^search_recommendRanking$/, '{"code":"0","result":[]}'],
       [/^cfc_traces$/, '{"result":"请求成功","resultCode":"1"}'],
+      [/^(?:wsgw_bypass|wsgw_merge)$/, '{"appidStatuscode":0,"code":0}'],
       [/^obtainBffGrowingInfo$/, '{"code":0,"data":{"floorList":[]},"success":true,"message":"success"}']
     ];
     for (const [re, b] of LOCAL) if (re.test(lfid)) return echo(200, { "Content-Type": "application/json" }, b);
-    return $done({});
+    return pass();
   }
   const body = $response && typeof $response.body === "string" ? $response.body : "";
-  if (body.length < 10) return $done({});
+  if (body.length < 10) return pass();
 
   // 3. H5 活动页（秒送「购物」页 / 新品页）
   if (/\/mall\/active\/(?:3qiRpDyYgnnYFbuzuTatBgbKdtFr|3ejBfFZtaQMQ4RYpBxHekmm9vyrs)\//.test(url)) return h5Page();
@@ -140,11 +145,11 @@ function jdpure() {
   if (/^uniformRecommend/.test(fid) && !/[?&]appid=MessageCenter(?:&|$)/i.test(url)) {
     const wanted = /^uniformRecommend(?:6|93|9[a-z]?)$/.test(fid) ||
       (fid === "uniformRecommend" && (body.indexOf("recommend_message_tab") >= 0 || (body.indexOf('"userFlagInfo"') >= 0 && body.indexOf('"isRetry"') >= 0)));
-    if (!wanted) return $done({});
+    if (!wanted) return pass();
   }
   const H = handlers();
   const handler = (Object.prototype.hasOwnProperty.call(H, fid) && H[fid]) || (/^uniformRecommend/.test(fid) ? recommend : /^hours_feeds_\d+$/.test(fid) ? hoursFeeds : /^queryMessages/.test(fid) ? queryMessages : /^(?:payFinish|getPayFinish)\w*$/.test(fid) ? payFinish : /^(?:dp|dianping)/.test(fid) ? dianping : null);
-  if (!handler) return $done({});
+  if (!handler) return pass();
   // 大响应先看一眼有没有要改的东西，没有就不解析
   const NEED = {
     queryWechatDomainActivity_jsf: /bubbleTextContent/,
@@ -152,12 +157,12 @@ function jdpure() {
     hours_feeds_page: /CMS_Banner|Retail_Hot_Products/
   };
   const need = NEED[fid] || (/^hours_feeds_\d+$/.test(fid) ? /Operation_Tags|HotProductFloor|CMS_Banner|Retail_Hot_Products|"floorStyle":"?92\b/ : null);
-  if (need && !need.test(body)) return $done({});
+  if (need && !need.test(body)) return pass();
   const c = body.charAt(0) === "{" ? "{" : body.trimStart().charAt(0);
-  if (c !== "{") return $done({});
+  if (c !== "{") return pass();
   let obj;
-  try { obj = JSON.parse(body); } catch (_) { return $done({}); }
-  if (!obj || typeof obj !== "object") return $done({});
+  try { obj = JSON.parse(body); } catch (_) { return pass(); }
+  if (!obj || typeof obj !== "object") return pass();
   let changed = false;
   try { changed = handler(obj) === true; } catch (_) { changed = false; }
   return $done(changed ? { body: JSON.stringify(obj) } : {});
@@ -167,7 +172,7 @@ function jdpure() {
   //   购物页：顶部两排图标（class=quickLinks）；新品页：除商品流（providerData 里带 tabList 的那层）以外的楼层（class=module_楼层号）。
   // 悬浮广告（「下单返现」「赢明星红包」）不在服务器渲染的页面里，可以安全地从数据里去掉
   function h5Page() {
-    if (body.includes("jdpure-h5")) return $done({});
+    if (body.includes("jdpure-h5")) return pass();
     const shop = url.includes("3qiRpDyYgnnYFbuzuTatBgbKdtFr");
     const hide = shop ? [".quickLinks"] : [];
     let out = body;
@@ -351,7 +356,7 @@ function jdpure() {
     if (d.JDXView && d.JDXView.xviewLaunchReqOptA2) d.JDXView.xviewLaunchReqOptA2.close = 1;
     // v12：私有加密通道（抓包里首字节 16 5f 58 的连接，模块一直在拦）的开关和走它的接口名单都在 JDCronet 里（加密的），删掉让请求直接走 HTTPS，
     //      省掉每次启动一百多次被拒的连接，也让秒送翻页不用先失败再等十来秒
-    // 测试分支 test2：JDCronet 原样放行（不删 enc_switch / enc_businessTask），看私有通道尝试会不会变少，也顺便看清服务器现在下发了什么
+    if (d.JDCronet) { del(d.JDCronet, ["enc_switch", "enc_businessTask"]); d.JDCronet.switch = "0"; d.JDCronet.enable = "0"; d.JDCronet.close = "1"; }
     return true;
   }
 
@@ -849,4 +854,4 @@ function jdpure() {
     return reply(200, "text/html; charset=utf-8", html);
   }
 }
-try { jdpure(); } catch (_) { $done({}); }
+try { jdpure(); } catch (_) { if (typeof $task !== 'undefined') $done({}); else $done(); }
