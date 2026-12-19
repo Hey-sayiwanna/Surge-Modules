@@ -40,7 +40,7 @@ https://hey-sayiwanna.github.io/Surge-Modules/
 
 - **Hey闲鱼！v4**：支持闲鱼 7.29.60（Egern / Surge / Loon / Quantumult X 四端通用），去除开屏、全局弹窗、信息流广告及搜索/详情/消息页 AI 入口；所有自定义迁入「**我的 → 去广告设置**」
 
-- **腾讯视频 v1.32 / 腾讯视频 HD v1.22**：同步封堵 `iacc.qq.com` 新版嵌套 tRPC（`0x01626c`）实时开屏与预下载排期、关闭 `0x01f9e9` 开屏总控开关，Loon 插件同步升级至最新脚本并补齐开屏素材 `REJECT-NO-DROP` 拦截；
+- **腾讯视频 v1.32 / 腾讯视频 HD v1.22**：Loon 插件同步升级至最新脚本并补齐开屏素材 `REJECT-NO-DROP` 拦截；
 - **Hey苹果直连！v9**：移除全部去广告与 iAd 拦截规则（统一交由 Hey News！接管），仅保留纯白名单直连与无解析记录的联邦学习空域名秒断；
 - **Hey News！（Apple News）v3**：修复 iPad 端正文参数差异导致脚本未命中翻译的问题（同步支持杂志目录标题去重双语），模块/插件参数新增「繁体中文」开关，并补齐 Egern / Loon / Quantumult X 四端一键导入适配；
 
