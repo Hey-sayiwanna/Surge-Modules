@@ -38,6 +38,7 @@ https://hey-sayiwanna.github.io/Surge-Modules/
 
 ### 2026-12-19
 
+- **Hey小蚕霸王餐！v11**：根治「仅开广告拦截器连续掉登录（401 清空登录态）」与「v10 仍闪 0.20s（4 帧）游客『登录领取』横幅」的共同根因——放行穿山甲 GroMore 开屏聚合加密初始化配置（`/mediation/config/` 与 `/sdk/settings/`，处于客户端 2.2s 固有休眠期内零额外耗时）防止开屏幕布早于 `x-vayne` 赋值提前崩溃撤场，子广告联盟（广点通 `gdt_mview` 美团开屏源、Sigmob、倍孜等）全部本地 0ms 秒空，并新增 `XiaocanPure-Splash` 开屏竞价闭环门控等双端 `GetClientUserInfo` 与首屏骨架渲染就绪后再返回官方原生 `20001 no ad` 收起幕布；同时将 3 份 Lynx 包清单 `version.json` 纳入 6 小时本地 1ms 缓存并修复 Surge 模块参数三层花括号兼容（请保持本模块在「广告平台拦截器」**下方**，两个模块同时开启即可零广告、零掉登录、零游客闪烁）；
 - **Hey小蚕霸王餐！v10**：修复 v9 单次锁把 Lynx 首页第 2 次 `GetClientUserInfo` 拦回线上，以及 Surge `http-response` 不暴露 `$request.body` 导致未定位首屏骨架 `BatchMatchPlacement` 从未落盘的两处漏网问题（彻底消除底栏已登录而上方 Lynx 首页仍闪「登录领取 → 外卖红包」两段跳变），补齐 `vip_configs`/`links`/`config_release`/`server_downtime` 等 Lynx 前置静态配置与 `SECOND_TAB` 缓存，并在请求阶段本地 1ms 秒回 11 类纯弹窗/空挂件 RPC；
 - **Hey小蚕霸王餐！v9**：新增冷启动配置与首屏登录态毫秒级本地预热（`version`/`native_order_config` 等静态配置、网关 `/g/pa` 及首波 `GetClientUserInfo` 均在本地 1ms 直出，后台并发实时同步余额），并将顶栏纯红占位底图改为本地 Base64 0ms 直出（替代跨洋拉取 GitHub Raw `head.gif`），消除开屏后首页先闪游客「登录领取」横幅及三段画面跳变，同时将 3 个广告 SDK 日志域名并入本地 HTTP 200 秒回并恢复透传 RPC 零拷贝直通；
 - **Hey小蚕霸王餐！v8**：修复父级广告域名 `pre-matching` 提前在 MITM 前断开连接导致 14 个开屏竞价 `Map Local` 全部失效、开屏干等 3.3 秒超时并抢在 `x-vayne` 登录态就绪前以游客态进首页触发二次「重新登录」整页重载的问题；将字节 `mssdk`/`tnc3` 与神策埋点改为本地 0ms 返回 HTTP 200 清空重试队列（消除 170+ 次后台重连风暴），放行阿里百川返利授权与直连域名，并加固冷启动登录态 401 保护（请将本模块放在「广告平台拦截器」**下方**，Surge 越靠下优先级越高）；
