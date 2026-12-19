@@ -1,91 +1,142 @@
 /*
- * 小蚕霸王餐去广告与界面精简 v3（适配小蚕霸王餐 3.23.5）
+ * 小蚕霸王餐去广告与界面精简 v7（适配小蚕霸王餐 3.23.8）
  * Surge / Egern / Loon / Quantumult X 通用
  *
  * 小蚕所有接口都走 https://gw.xiaocantech.com/rpc，靠请求头 methodname 区分。
  * 只处理下面列出的方法，其余请求原样放行（第一行就返回，不解析 JSON）。
  *
- * v3：
- *   1. 首页「你有一单可免单 · 邀请 1 人即得抽免单资格」弹窗：App 自己发的 UserBeenInvited 一律回「没受邀」（以前只改我的页那条）；
- *      免单活动网页本身不碰。
- *   2. 首页最底部「立即签到免费抽 1000 元京东 E 卡」横条：首页 / 我的页的 UserSignInDays 回「今天已签」；
- *      会员页签到（请求头带 env）原样放行。
- *
- * v2（第二次推送：首页顶部改成纯红底、整块金刚区和右侧「抽免单」悬浮窗去掉）：
- *   1. 修掉登录：冷启动时 App 先用「用户 ID = 0」发出 IsNewUserAndShowPopup，服务器回 401，
- *      App 一见 401 就清掉登录状态，只能重新微信登录。只在「请求头 x-vayne 为 0、令牌本身没过期」
- *      时把这个 401 换成正常的空结果；令牌真失效（x-vayne 正常还 401）照样放行，App 该退登录就退。
- *   2. 首页顶部红包横幅：顶部皮肤换成一张纯红底图（和状态栏同色），高度只留定位和搜索框那一截，也不能点。
- *      第一次推送用的透明图会透出灰底，定位那行白字看不清，已换掉。
- *   3. 我的页「邀好友可免单」横条（试）。
- *   4. 底栏「抖音补贴」恢复原样：清掉后 App 换成自带的「大额补贴 / 购物返利」，页面还打不开。
- *
- *   5. 首页右侧「可提现 · 抽免单 · 领取」悬浮窗（FusionService.GetHomeWidgets）。
+ * v7：
+ *   1. 剥离服务端 AB 实验里的 ToBid 聚合广告实验组（ExperimentService.IndexTracking / CheckUserInGroup
+ *      中的 exp_id 181/226 "tobid-1" 等广告分组直接置未命中），配合模块层核心竞价接口本地 0ms 返回 HTTP 200
+ *      「无广告填充」（消除 TCP RST 引发的 1s+2s 退避重试等待）。
+ *   2. 修复会员页 PlacementMatchService.BatchMatchPlacement 高达 316 KB 被 256 KB max-size 跳过的问题（调至 512 KB）。
  *
  * 开关（Surge 模块参数 / Loon 插件参数）：
- *   kk：去掉首页整块金刚区（默认开）；关掉则只留小蚕自家入口（挑战赛、红包雨、开红包、购物返现、爆品好价）
+ *   kk（去掉首页金刚区）：1=整块去掉（默认），0=按 jg 参数显示顶部图标
+ *   jg（金刚区保留）：当 kk=0 时生效，用 / 或 、 分隔想留下的图标名（默认「美团红包/淘宝红包/京东红包」）
  */
 const IS_QX = typeof $task !== "undefined";
 const HEAD = "https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/main/Xiaocan/head.gif"; // 750x150 纯色 #ff1633
 const HEAD_W = 750, HEAD_H = 150, HEAD_COLOR = "#ff1633";
+const DEFAULT_JG = "美团红包/淘宝红包/京东红包";
+const AD_EXP_IDS = new Set([181, 226]);
+const AD_EXP_NAME_RE = /(?:tobid|gromore|pangle|csj|sigmob|splash|open_ad|adn)/i;
 
 function opts() {
-  const o = { kk: 1 };
-  const MAP = { kk: "kk", "去掉首页金刚区": "kk" };
+  const o = { kk: 1, jg: DEFAULT_JG };
+  const MAP = { kk: "kk", "去掉首页金刚区": "kk", jg: "jg", "金刚区保留": "jg" };
   const put = (k, v) => {
     const key = MAP[k];
     if (!key || v === undefined || v === null) return;
-    if (typeof v === "boolean") { o[key] = v ? 1 : 0; return; }
-    const s = String(v).trim();
-    if (!s || s.startsWith("{{{")) return;
-    o[key] = (s === "true" || Number(s)) ? 1 : 0;
+    if (key === "kk") {
+      if (typeof v === "boolean") { o.kk = v ? 1 : 0; return; }
+      const s = String(v).trim().replace(/^["']+|["']+$/g, "");
+      if (!s || s.startsWith("{{{")) return;
+      o.kk = (s === "true" || (s !== "false" && Number(s))) ? 1 : 0;
+    } else if (key === "jg") {
+      const s = String(v).trim().replace(/^["']+|["']+$/g, "").trim();
+      if (s.startsWith("{{{")) return;
+      o.jg = s;
+    }
   };
   try {
-    const POS = ["kk"]; // Loon 的 argument=[{kk}] 可能按顺序传成数组或字符串
     if (Array.isArray($argument)) {
-      $argument.forEach((v, i) => put(POS[i], v));
+      if ($argument.length >= 1) put("kk", $argument[0]);
+      if ($argument.length >= 2) put("jg", $argument.slice(1).join("/"));
     } else if (typeof $argument === "object" && $argument !== null) {
       for (const k of Object.keys($argument)) put(k, $argument[k]);
-    } else if (typeof $argument === "string" && $argument && $argument.indexOf("=") < 0) {
-      $argument.replace(/^\[|\]$/g, "").split(",").forEach((v, i) => put(POS[i], v.replace(/^["'\s]+|["'\s]+$/g, "")));
     } else if (typeof $argument === "string" && $argument) {
-      for (const pair of $argument.split("&")) {
-        const i = pair.indexOf("=");
-        if (i <= 0) continue;
-        let k = pair.slice(0, i).trim(), v = pair.slice(i + 1).trim();
-        try { k = decodeURIComponent(k); v = decodeURIComponent(v); } catch (_) {}
-        put(k, v);
+      const raw = $argument.trim();
+      if (raw.indexOf("=") >= 0 && !raw.startsWith("[")) {
+        for (const pair of raw.split("&")) {
+          const i = pair.indexOf("=");
+          if (i <= 0) continue;
+          let k = pair.slice(0, i).trim(), v = pair.slice(i + 1).trim();
+          try { k = decodeURIComponent(k); v = decodeURIComponent(v); } catch (_) {}
+          put(k, v);
+        }
+      } else {
+        const inner = raw.replace(/^\[|\]$/g, "");
+        const comma = inner.indexOf(",");
+        if (comma < 0) {
+          put("kk", inner);
+        } else {
+          put("kk", inner.slice(0, comma));
+          put("jg", inner.slice(comma + 1));
+        }
       }
     }
   } catch (_) {}
   return o;
 }
 
-// 运营位：整组清空（value 置空数组，等于后台没配）
-// 首页：底部横条、搜索框广告词 / 右侧图标、安心保障横条、资讯轮播、各种跳小程序横幅、贴纸角标
-// 新人：新人视频、新人三单、新人教程
-// 我的：入驻横幅、悬浮窗、小游戏、电商返利、福利专区三块、快捷入口广告、左侧悬浮、SDK 广告位
-// 会员：悬浮窗、进页弹窗、商业权益（外卖红包 / 抖音券 / 打车券）、各类横幅
-// 弹窗：升级 / 运营 / 新弹窗
 const SLUG_DROP = new Set([
   "HOME_BOTTOM", "AGG_HOME_BOTTOM", "SEARCH_BG_WORD", "SEARCH_RIGHT",
   "SAFETY_GUARANTEE_NEW", "BESTSELLERS_TAG", "EVENT_TAG", "TD_THEME_STICKER", "KJ_THEME_STICKER",
   "MESSAGE_PLACE", "MESSAGE_PLACE_NEW", "BARGAIN_HOME_SEEDS", "MAIN_TO_DAODIAN_MINI", "MAIN_TO_TANDIAN_MINI",
-  "HOME_KJBANNER_TO_MINI", "UP_FRIST_PAGE_GIF",
+  "HOME_KJBANNER_TO_MINI", "UP_FRIST_PAGE_GIF", "DOUYIN_BANNER",
   "NEW_USER_VIDEO", "NEW_USER_THREE_ORDER", "NEWUSER_GUIDE_ABTEST",
   "USERCENTER_BWC", "USERCENTER_TD", "USERCENTER_NOTICE", "USERCENTER_FLOATING_WINDOW", "USERCENTER_AD",
   "MY_BOTTOM", "GAME_ENTRANCE", "USER_BAIDU_CPS", "MEITUAN_PERSONALTIPS", "FULI_MODEL", "FULI_MODEL_TWO",
   "FULI_MODEL_THREE", "MYPAGE_SHORTCUTS", "MYPAGE_LEFT_FLOATING",
   "MEMBER_FLOATING_WINDOW", "MEMBER_CENTER_POPUP", "MEMBER_COMMERCIAL_BENEFIT", "BQT_BANNER_AD",
   "VIP_BANNER", "MEMBER_CUBEBANNER", "VIP_LIMIT_TIME",
-  "UPGRADE_POPUP", "OPS_POPUP", "POPUP_NEW"
+  "UPGRADE_POPUP", "OPS_POPUP", "POPUP_NEW", "NEW_AGREEMENT_SING_POPUP"
 ]);
-// 金刚区保留：跳小蚕自家活动页的（挑战赛、红包雨、开红包、购物返现、爆品好价）；美团 / 淘宝 / 京东 / 抖音等外链、拉群一律去掉
 const OWN = /^https?:\/\/(?:[\w-]+\.)*(?:hzaiguojiang\.com|djtaoke\.cn|xiaocantech\.com|xinyifm\.cn)\//i;
 
 function pj(s) { try { return typeof s === "string" ? JSON.parse(s) : s; } catch (_) { return null; } }
 
-// 首页顶部皮肤：头图换成纯红底、高度只留定位和搜索框那一截，点了也不跳
+function isOwnJG(c) {
+  if (!c) return false;
+  const u = String((String(c.redirection) === "2" ? c.app_web_url : c.web_url) || "").trim();
+  return OWN.test(u) && !/groupqr/i.test(u);
+}
+
+function matchJGItem(c, kw) {
+  if (!c || !kw) return false;
+  const t = String(c.title_a || "").trim();
+  const pic = String((Array.isArray(c.jg_pic_list) && c.jg_pic_list[0] && c.jg_pic_list[0].name) || "").trim();
+  if (kw === "自家" || kw === "小蚕") return isOwnJG(c);
+  if (kw === "淘宝红包" || kw === "闪购红包" || kw === "饿了么红包" || kw === "淘宝闪购红包") {
+    return /^(?:闪购|淘宝|淘宝闪购|饿了么)红包$/.test(t) || (t.indexOf("红包") >= 0 && pic.indexOf("淘宝") >= 0);
+  }
+  if (kw === "淘宝" || kw === "淘宝闪购" || kw === "饿了么") {
+    return t === "闪购红包" || t === "闪购叠红包" || t.indexOf("淘宝") >= 0 || t.indexOf("饿了么") >= 0;
+  }
+  if (kw === "猫超" || kw === "天猫" || kw === "天猫超市") {
+    return t.indexOf("猫超") >= 0 || t.indexOf("天猫") >= 0 || pic.indexOf("天猫") >= 0;
+  }
+  if (kw === "抖音" || kw === "抖音券" || kw === "抖音红包") {
+    return t.indexOf("抖音") >= 0;
+  }
+  return t.indexOf(kw) >= 0;
+}
+
+function filterJG(list, o) {
+  if (o.kk) return list.length ? [] : null;
+  const raw = String(o.jg || "").trim();
+  const tokens = raw ? raw.split(/[\/、，,;；|\s]+/).map((s) => s.trim()).filter(Boolean) : [];
+  if (tokens.some((t) => t === "全部" || t.toLowerCase() === "all")) return null;
+  if (!tokens.length) {
+    const v = list.filter((it) => isOwnJG(pj(it && it.content)));
+    return v.length !== list.length ? v : null;
+  }
+  const parsed = list.map((it) => ({ it, c: pj(it && it.content) }));
+  const picked = [];
+  const used = new Set();
+  for (const kw of tokens) {
+    for (let i = 0; i < parsed.length; i++) {
+      if (used.has(i)) continue;
+      if (matchJGItem(parsed[i].c, kw)) {
+        used.add(i);
+        picked.push(Object.assign({}, parsed[i].it, { rank_id: picked.length }));
+      }
+    }
+  }
+  return picked;
+}
+
 function plainSkin(c) {
   const img = { name: "head.gif", url: HEAD, type: "image", id: 1, videoImg: "", width: HEAD_W, height: HEAD_H };
   const size = { width: HEAD_W, height: HEAD_H };
@@ -93,7 +144,6 @@ function plainSkin(c) {
     operational_theme: 1, hotspots: "1",
     redirection: 1, redirection1: 1, try_meituan_union: false, try_meituan_union1: false
   }, c || {});
-  // 颜色固定成和头图一样的红，状态栏、定位行、搜索按钮连成一片（服务器皮肤是粉色，会和红底接不上）
   s.titlebar_color = HEAD_COLOR; s.mini_head_color = HEAD_COLOR; s.search_button_color = HEAD_COLOR;
   for (const k of ["app_head_image_d", "h5_head_image", "mini_head_image"]) {
     s[k] = HEAD; s[k + "_list"] = [img]; s[k + "_size"] = size;
@@ -126,21 +176,12 @@ const H = {
       if (!r.value.length) continue;
       if (SLUG_DROP.has(s)) { r.value = []; ch = true; continue; }
       if (s === "HOME_TAB") {
-        // 首页列表上方的分类标签：只留小蚕原生的（tab_type 1，如「爆品好价」），去掉跳外部 H5 的（如「水果果切」）
         const v = r.value.filter((it) => { const c = pj(it && it.content); return !c || String(c.tab_type) === "1"; });
         if (v.length && v.length !== r.value.length) { r.value = v; ch = true; }
       } else if (s === "XC_JG") {
-        // 金刚区：默认整块去掉；开关关掉时只留跳小蚕自家活动页的入口
-        if (o.kk) { r.value = []; ch = true; continue; }
-        const v = r.value.filter((it) => {
-          const c = pj(it && it.content);
-          if (!c) return true;
-          const u = String((String(c.redirection) === "2" ? c.app_web_url : c.web_url) || "").trim();
-          return OWN.test(u) && !/groupqr/i.test(u);
-        });
-        if (v.length !== r.value.length) { r.value = v; ch = true; }
+        const next = filterJG(r.value, o);
+        if (next !== null) { r.value = next; ch = true; }
       } else if (s === "SIGNUP_AD_A") {
-        // 报名页原生广告：保持关闭（2）
         for (const it of r.value) {
           const c = pj(it && it.content);
           if (c && c.native_ad_open !== 2) { c.native_ad_open = 2; it.content = JSON.stringify(c); ch = true; }
@@ -150,8 +191,79 @@ const H = {
     return ch;
   },
 
-  // 首页「你有一单可免单 · 邀请 1 人抽免单」弹窗、我的页「邀好友可免单」横条：App 自己发的请求一律标成没受邀；
-  // 免单活动网页本身（UA 是 Mozilla 开头）不碰，主动点进去照常能用
+  // 剥离服务端 AB 实验里的 ToBid / 广告聚合实验分组（181 / 226 "tobid-1" 等）
+  "ExperimentService.CheckUserInGroup": (j) => {
+    const g = j.group;
+    if (!g || typeof g !== "object") return false;
+    if (AD_EXP_NAME_RE.test(String(g.name || "")) || g.id === 476 || g.id === 580) {
+      delete j.group;
+      return true;
+    }
+    return false;
+  },
+  "ExperimentService.IndexTracking": (j) => {
+    if (!Array.isArray(j.items)) return false;
+    let ch = false;
+    for (const it of j.items) {
+      const exp = it && it.experiment;
+      if (!exp || !exp.group) continue;
+      if (AD_EXP_IDS.has(Number(exp.experiment_id)) || AD_EXP_NAME_RE.test(String(exp.group.name || ""))) {
+        delete exp.group;
+        ch = true;
+      }
+    }
+    return ch;
+  },
+
+  // 服务端程序化广告位开关与缓存槽位全清空
+  "AdMobileService.MatchPlacement": (j) => {
+    const d = j.data;
+    if (!d || typeof d !== "object") return false;
+    let ch = false;
+    if (d.ad_open !== 0) { d.ad_open = 0; ch = true; }
+    if (Array.isArray(d.ad_type) && d.ad_type.length) { d.ad_type = []; ch = true; }
+    if (Array.isArray(d.ad_source) && d.ad_source.length) { d.ad_source = []; ch = true; }
+    for (const k of ["ios_ad_id", "ios_slot_id", "android_ad_id", "android_slot_id", "harmony_ad_id", "harmony_slot_id", "ad_photo"]) {
+      if (typeof d[k] === "string" && d[k] !== "") { d[k] = ""; ch = true; }
+    }
+    return ch;
+  },
+
+  "NudgeMarketingApiService.GetActivities": (j) => emptyList(j, "items"),
+  "NudgeMarketingApiService.GetIndexTabActivity": (j) => {
+    let ch = emptyList(j, "items");
+    for (const k of ["item", "activity", "data"]) {
+      if (j[k] != null) { j[k] = null; ch = true; }
+    }
+    return ch;
+  },
+
+  "TaskCenterMobile.IsInvited": (j) => {
+    let ch = false;
+    for (const k of ["is_invited", "has_stock", "has_ongoing"]) {
+      if (j[k] === true) { j[k] = false; ch = true; }
+    }
+    return ch;
+  },
+
+  "ActivityTaskMobileService.WaitClaimedPoints": (j) => {
+    const d = j.data;
+    if (!d || typeof d !== "object") return false;
+    let ch = false;
+    if (d.unreceived_point) { d.unreceived_point = 0; ch = true; }
+    if (d.task_detail != null) { d.task_detail = null; ch = true; }
+    return ch;
+  },
+
+  "SilkwormRiskMobile.HonestyPopup": (j) => {
+    const d = j.data;
+    if (!d || typeof d !== "object") return false;
+    let ch = false;
+    if (d.is_showed !== true) { d.is_showed = true; ch = true; }
+    if (Array.isArray(d.warnings) && d.warnings.length) { d.warnings = []; ch = true; }
+    return ch;
+  },
+
   "SilkwormFreeOrderClient.UserBeenInvited": (j, o, hd) => {
     if (!/^XC;/i.test(header(hd, "user-agent"))) return false;
     let ch = false;
@@ -160,22 +272,17 @@ const H = {
     return ch;
   },
 
-  // 首页最底部「立即签到免费抽 1000 元京东 E 卡 · 去签到」横条：首页 / 我的页问「今天签了没」时回答已签；
-  // 会员页签到（请求头带 env）原样放行，签到、抽奖照常
   "VipRightsService.UserSignInDays": (j, o, hd) => {
     if (header(hd, "env") !== "" || j.is_today_signed !== false) return false;
     j.is_today_signed = true; return true;
   },
 
-  // 首页右侧「可提现 · 抽免单 · 领取」悬浮窗
   "FusionService.GetHomeWidgets": (j) => emptyList(j, "widgets"),
 
-  // 启动后的「勋章点亮」全屏动画弹窗（勋章墙照常能看）
   "SilkwormVipAchievements.GetBadgeOverview": (j) => {
     if (!("notice" in j) || j.notice == null) return false;
     delete j.notice; return true;
   },
-  // 会员相关弹窗：标成「已经弹过」
   "SilkwormVipMobile.VipPopup": (j) => {
     if (!Array.isArray(j.list)) return false;
     let ch = false;
@@ -186,7 +293,6 @@ const H = {
     if (!j.data || j.data.is_showed === true) return false;
     j.data.is_showed = true; return true;
   },
-  // 新人 / 开通会员 / 下单奖励弹窗
   "NewUserMobileService.IsShowActiveVipPopup": hideShow,
   "NewUserMobileService.IsShowOrderAwardPopup": hideShow,
   "NewUserMobileService.IsNewUserAndShowPopup": (j) => {
@@ -195,13 +301,11 @@ const H = {
     return ch;
   },
   "NewUserMobileService.NewMemberPopup": hideShow,
-  // 挑战赛弹窗
   "ChallengeService.MAChallengePopUp": (j) => {
     const d = j.data;
     if (!d || (d.pop_up == null && d.vip_pop_up == null)) return false;
     d.pop_up = null; d.vip_pop_up = null; return true;
   },
-  // 首页红包引导、红包雨弹窗、免费抽奖弹窗、首页新手引导
   "SilkwormShareSupportService.CheckActivityEligibility": (j) => {
     let ch = false;
     for (const k of ["show_red_packet_guide", "show_red_packet_rain_popup", "show_free_lottery_popup", "show_home_guide_v2"]) {
@@ -209,7 +313,6 @@ const H = {
     }
     return ch;
   },
-  // 启动强制全屏页、庆祝动画、页面礼包、免费抽奖入口提示、App Store 评分弹窗
   "SilkwormMobileMarketingService.GetUserMarketingInfoV2": (j) => {
     let ch = false;
     const off = (obj, k) => { if (obj && obj[k] === true) { obj[k] = false; ch = true; } };
@@ -219,7 +322,6 @@ const H = {
     if (j.user_marketing) { off(j.user_marketing, "if_in_app_review"); off(j.user_marketing, "if_show_course"); off(j.user_marketing, "if_order_show_course"); }
     return ch;
   },
-  // 首页「xx 获得全额返」滚动条、会员页各种「xx 刚领了红包」滚动条
   "NewUserMobileService.GetFullRewardBanner": (j) => emptyList(j, "users"),
   "SilkwormFreeOrderClient.RollingInfo": (j) => emptyList(j, "list"),
   "VipRightsService.TencentVipUsersBanner": (j) => emptyList(j, "users"),
@@ -255,7 +357,6 @@ function b64urlDecode(s) {
   }
   return out;
 }
-// 令牌（x-sivir，JWT）里有用户 ID 且没过期
 function tokenAlive(hd) {
   const t = header(hd, "x-sivir");
   const p = t.split(".");
@@ -274,7 +375,6 @@ function tokenAlive(hd) {
   const method = header(hd, "methodname");
   const status = Number($response.status || $response.statusCode || String($response.status || "").replace(/^\S+\s+(\d+).*$/, "$1") || 0);
 
-  // 冷启动掉登录：用户 ID 还没读出来（x-vayne=0）就发了请求、被 401，令牌其实有效 → 换成正常空结果
   if (status === 401 && header(hd, "x-vayne") === "0" && tokenAlive(hd)) {
     const body = method === "NewUserMobileService.IsNewUserAndShowPopup"
       ? '{"status":{"code":0},"activity":{"show":false,"users":null,"is_new_user":false,"source":0}}'
