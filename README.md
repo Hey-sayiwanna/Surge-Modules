@@ -38,6 +38,7 @@ https://hey-sayiwanna.github.io/Surge-Modules/
 
 ### 2026-12-19
 
+- **Hey小蚕霸王餐！v9**：新增冷启动配置与首屏登录态毫秒级本地预热（`version`/`native_order_config` 等静态配置、网关 `/g/pa` 及首波 `GetClientUserInfo` 均在本地 1ms 直出，后台并发实时同步余额），并将顶栏纯红占位底图改为本地 Base64 0ms 直出（替代跨洋拉取 GitHub Raw `head.gif`），消除开屏后首页先闪游客「登录领取」横幅及三段画面跳变，同时将 3 个广告 SDK 日志域名并入本地 HTTP 200 秒回并恢复透传 RPC 零拷贝直通；
 - **Hey小蚕霸王餐！v8**：修复父级广告域名 `pre-matching` 提前在 MITM 前断开连接导致 14 个开屏竞价 `Map Local` 全部失效、开屏干等 3.3 秒超时并抢在 `x-vayne` 登录态就绪前以游客态进首页触发二次「重新登录」整页重载的问题；将字节 `mssdk`/`tnc3` 与神策埋点改为本地 0ms 返回 HTTP 200 清空重试队列（消除 170+ 次后台重连风暴），放行阿里百川返利授权与直连域名，并加固冷启动登录态 401 保护（请将本模块放在「广告平台拦截器」**下方**，Surge 越靠下优先级越高）；
 
 - **腾讯视频 v1.34 / 腾讯视频 HD v1.24**：修复 `GetSplashPreload` 直接删除 `schedule_info` 字段导致客户端未遍历覆盖本地旧日期开屏缓存的问题（改为写入带空时段的日期表主动清空落盘排期，无需卸载重装），并精准拦截第三次冷启动轮转出的阿里 Tanx 程序化 DSP 开屏素材（`ossgw.alicdn.com/creatives-assets/`）、`wa.gtimg.com` 互动手势浮层与 `shiply` 冷启动互动开屏动态模板包；
