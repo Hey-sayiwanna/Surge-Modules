@@ -38,6 +38,7 @@ https://hey-sayiwanna.github.io/Surge-Modules/
 
 ### 2026-12-20
 
+- **腾讯视频 v1.35 / 腾讯视频 HD v1.25**：修复腾讯视频通过 `config.ab.qq.com/tab/GetTabToggle` 下发开屏 PB 通道与裸 IP QUIC 旁路实验（`iqad_splash_use_pb_request` + `iqad_splash_use_pb_quic_default_ip`）绕过域名拦截拉回 Mosaic 互动开屏广告的问题——新增接管 `GetTabToggle` 强制开启 `iqad_splash_forbid_splash` 并关闭全部开屏 QUIC/PB/Mosaic/热启动开关，同步清零 `GetTabRemoteConfig` 开屏超时与摇一摇灵敏度，封堵 `pbaccess.video.qq.com` 及开屏单点裸 IP（`61.181.203.226/32`、`113.108.28.233/32`）的 QUIC 旁路并补拦 AMS 闪屏动态模板包；
 - **Hey小蚕霸王餐！v12**：修复 v11 合并穿山甲统计与广告日志 `Map Local` 时多写空字符串 `"data":""` 触发倍孜 SDK（`sdk-report.beizi.biz/v2/api/sdk/log`）字典取值类型异常闪退的问题，并将 `XiaocanPure-Splash` 开屏竞价闭环门控从 `webview` 切回 `jsc` 引擎（消除 3 并发池排队延迟）、拆分 11 份纯 GET 静态配置与 Lynx 包清单至独立 `requires-body=0` 快车道 1ms 直出；完整保留放行穿山甲 GroMore 加密初始化配置（覆盖广告平台拦截器第 24 行 `pangolin` 拦截，杜绝早撤开屏幕布引发的 401 掉登录与 0.2s 游客闪烁，请保持本模块在「广告平台拦截器」**下方**）；
 
 ### 2026-12-19

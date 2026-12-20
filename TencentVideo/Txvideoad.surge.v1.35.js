@@ -1,3 +1,6 @@
+/* Txvideoad.surge.v1.35.js — 接管 config.ab.qq.com/tab/GetTabToggle 开启 iqad_splash_forbid_splash 并关闭开屏 PB 裸 IP QUIC 旁路与 Mosaic 互动引擎，补齐 pbaccess.video.qq.com 开屏/弹窗拦截 */
+/* Txvideoad.surge.v1.34.js — 修复 splashPreloadTimeout=0 阻断本地旧开屏缓存自动清空的问题，并新增拦截 9.05.06 随心看激励广告挂件 */
+/* Txvideoad.surge.v1.32.js — 修复新版 iacc.qq.com 嵌套 tRPC 开屏广告与预下载排期 (0x01626c) 及 0x01f9e9 开屏总控关闭，Loon 与 Surge 同脚本 */
 /*
  * Txvideoad.surge.v1.31.js（Hey腾讯视频！v1.30 的第二版脚本：设置入口只叫「界面功能设置」；模块里响应脚本改用 jsc 引擎、拦截规则改 REJECT-NO-DROP 提速，脚本逻辑不变）
  * v1.30：把 tabbar 分支的底栏功能并回主线，按 App 版本自动选（看请求头里的版本号），模块参数 tabbar 可以改：
@@ -15,6 +18,10 @@
 (() => {
   function parseArgs(raw) {
     const out = {};
+    if (raw && typeof raw === "object") {
+      for (const k of Object.keys(raw)) if (raw[k] !== undefined && raw[k] !== null && !String(raw[k]).includes("{{")) out[k] = String(raw[k]).trim();
+      return out;
+    }
     if (typeof raw !== "string" || !raw) return out;
     for (const part of raw.split("&")) {
       const eq = part.indexOf("=");
@@ -90,7 +97,7 @@
   const FEED_MODULE_TAGS = ["waterfall_feeds_module_mergeid"];
   const MARKERS = ["AdFeedInfo", "AdResponseInfo", "InnerAd", "LoadingConfig", "PreloadResourceInfo", "GetTabListRsp", "_ad", "teenager_popup_ctrl"].concat(DROP_MODULES);
   const BLOCK_FUNCS = [
-    "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload",
+    // GetSplashPreload 改由响应层清空排期字段回写以覆盖清空客户端本地开屏缓存
     "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll",
     "/trpc.business_inside_video.ad_ssp_time_point.push_ad_point/GetPushAd",
     "/trpc.business_inside_video.ad_ssp_time_point.push_ad_point/GetPushAdPoint",
@@ -105,7 +112,13 @@
     "/trpc.video_pay_ffgn.vipcenter.VCUpgradeDialogService/getUpgradeDialogData",
     "/trpc.activity.memberExperience.ActivityTcp/getHomeGrowPopupUrl",
     "/trpc.reward_ad_ssp.reward_judgment.pendant/GetRewardPendant",
-    "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData"
+    "/trpc.reward_ad_ssp.reward_ad_ssp_service.adService/GetFollowHeartRewardAdInfo",
+    "/trpc.reward_ad_ssp.reward_judgment.reward_free_mode/GetRewardEntranceInfo",
+    "/trpc.business_feeds.video_ad_ssp_feeds.ServerAdFeedsVideo/GetPersonalCenterAdData",
+    "/trpc.promotion.adapter.adapter/GetFloatActivity",
+    "/trpc.growth_raptor.generic_task.GenericTask/BatchQueryBizAdInfos",
+    "/trpc.growth_raptor.generic_task.GenericTask/BatchPullDynamicVideoAdInfos",
+    "/trpc.growth_raptor.generic_task.GenericTask/BatchPullBizAdInfosForWeb"
   ];
   const JCE_TEEN_CONFIG = 89738;
   const JCE_PLAY_TIPS = 126577;
@@ -739,6 +752,8 @@
   function onTrpcResponse(raw) {
     let u8 = raw, gz = false;
     if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+    const spClean = cleanSplashTrpc(u8);
+    if (spClean) return gz ? gzip(spClean) : spClean;
     const fr = trpcFrame(u8);
     if (!fr) return null;
     if (ENABLE_CUT_TABS && fr.he === u8.length && find(u8, UIPATH_EMPTY, fr.hs, fr.he) >= 0) {
@@ -954,23 +969,228 @@
     }
     return edits.size ? jRebuild(b, s, e, fs, edits) : null;
   }
-  function onJce(raw) {
+
+  const JCE_AD_SDK_CONFIG = 129513;
+
+  function hasAscii(b, s, e, str) {
+    return find(b, utf8(str), s, e) >= 0;
+  }
+
+  function jStrEnc(tag, d) {
+    if (d.length < 256) return concat([new Uint8Array(jHeadEnc(tag, 6).concat([d.length])), d]);
+    const h = new Uint8Array(jHeadEnc(tag, 7).concat([0, 0, 0, 0]));
+    put32(h, h.length - 4, d.length);
+    return concat([h, d]);
+  }
+
+  function jUtf8Str(b, x) {
+    if (x.t === 6) return text(b, x.vs + 1, x.e);
+    if (x.t === 7) return text(b, x.vs + 4, x.e);
+    return null;
+  }
+
+  function fixAdSdkConfig(b, s, e) {
+    const fs = jFields(b, s, e);
+    const jf = fs.find(x => x.tag === 1 && (x.t === 6 || x.t === 7));
+    if (!jf) return null;
+    const js = jUtf8Str(b, jf);
+    if (!js) return null;
+    let o;
+    try { o = JSON.parse(js); } catch (_) { return null; }
+    if (!o || typeof o !== "object" || !o.splashConfig) return null;
+    const sp = o.splashConfig;
+    sp.splashAdClose = true;
+    sp.coldLaunchAdTotalTimeoutIntervalMS = 0;
+    sp.hotLaunchAdTotalTimeoutIntervalMS = 0;
+    sp.splashRealtimePollTimeout = 0;
+    sp.hotSplashRealtimePollTimeout = 0;
+    sp.splashPreloadTimeout = 15;
+    sp.splashPreloadDelay = 0;
+    sp.splashPreloadInterval = 15;
+    sp.splashShakeFactorX = "999";
+    sp.splashShakeFactorY = "999";
+    sp.splashShakeFactorZ = "999";
+    sp.splashCpmMaxRetrytimes = 0;
+    sp.splashRealtimePollMaxRetryTimes = 0;
+    sp.splashPreloadRetryTimes = 0;
+    sp.enableLocalSelectionOptimize = false;
+    sp.isLocalOptimizing = false;
+    sp.videoDownloadStrategy = 0;
+    sp.enableColdLaunchContinueSelectSpa = false;
+    sp.enableHotLaunchContinueSelectSpa = false;
+    sp.enableHotLaunchSplashAd = false;
+    sp.enableParallelSelectLocalCPM = false;
+    sp.isLandscapeHotStartSplashOpen = false;
+    sp.isRealTimeLocalOptimizing = false;
+    sp.isRealtimeBestOrderEnable = false;
+    sp.enableNoCacheOnlineSelect = false;
+    sp.isSupportOnlineSelectCPD = false;
+    sp.isSupportMergeLongTermSplashAd = false;
+    sp.mergeLongTermSplashAdMaxSize = 0;
+    sp.disableLocalOrderSelection = true;
+    sp.isQuicNetworkFrame = false;
+    sp.splashQuicStrategy = 0;
+    if (o.richMediaConfig && typeof o.richMediaConfig === "object") o.richMediaConfig.splashRichAdTimeoutInterval = 0;
+    if (o.pendantAdConfig && typeof o.pendantAdConfig === "object") {
+      o.pendantAdConfig.openStatus = false;
+      o.pendantAdConfig.showTimesPerDay = 0;
+      o.pendantAdConfig.openPage = [];
+    }
+    if (o.feedAdConfig && typeof o.feedAdConfig === "object") {
+      o.feedAdConfig.enableFilterCachedFeedsAd = true;
+      o.feedAdConfig.enableImmersiveAdFloatButton = false;
+    }
+    if (o.focusAdConfig && typeof o.focusAdConfig === "object") {
+      o.focusAdConfig.focusShakeFactorX = 999;
+      o.focusAdConfig.focusShakeFactorY = 999;
+      o.focusAdConfig.focusShakeFactorZ = 999;
+    }
+    if (o.insideVideoAdConfig && typeof o.insideVideoAdConfig === "object") {
+      o.insideVideoAdConfig.enableVideoCache = false;
+      o.insideVideoAdConfig.maxVideoCacheCount = 0;
+      o.insideVideoAdConfig.maxRewardAdCacheCount = 0;
+      o.insideVideoAdConfig.insideShakeFactorX = "999";
+      o.insideVideoAdConfig.insideShakeFactorY = "999";
+      o.insideVideoAdConfig.insideShakeFactorZ = "999";
+    }
+    if (o.wvpConfig && typeof o.wvpConfig === "object") o.wvpConfig.enableLandingPagePreload = false;
+    if (o.templateConfig && typeof o.templateConfig === "object") o.templateConfig.enableSplashTemplate = false;
+    const edits = new Map();
+    edits.set(jf, jStrEnc(1, utf8(JSON.stringify(o))));
+    return jRebuild(b, s, e, fs, edits);
+  }
+
+  // Clean 0x09 0x30 tRPC GetSplashPreload & GetSplashRealtimePoll frames (works on both iacc.qq.com inner tRPC and i.video.qq.com raw tRPC)
+  function cleanSplashTrpc(u8) {
+    if (!u8 || u8.length < 60 || u8[0] !== 0x09 || u8[1] !== 0x30) return null;
+    const total = u32(u8, 4);
+    const he = 16 + ((u8[8] << 8) | u8[9]);
+    if (total !== u8.length || he >= total) return null;
+
+    const isPreload =
+      hasAscii(u8, 16, he, "GetSplashPreload") ||
+      (u8.length > 300 && hasAscii(u8, he, Math.min(total, he + 6000), "ad_report_params") && (hasAscii(u8, he, total, "0-1440") || hasAscii(u8, he, total, "#aid:")));
+
+    const isRealtime = !isPreload && (
+      hasAscii(u8, 16, he, "GetSplashRealtimePoll") ||
+      (hasAscii(u8, he, Math.min(total, he + 1200), "lv_material_group=") && (hasAscii(u8, he, total, "AdOpenAppAction") || hasAscii(u8, he, total, "pgdt.gtimg.cn") || hasAscii(u8, he, total, "adsmind.")))
+    );
+
+    const isFollowHeart = !isPreload && !isRealtime && (
+      hasAscii(u8, he, total, "follow-heart/center.html") ||
+      hasAscii(u8, he, total, "pendant_animation_frequency_exposure")
+    );
+
+    if (!isPreload && !isRealtime && !isFollowHeart) return null;
+
+    const top = parse(u8, he, total);
+    if (!top) return null;
+    const f2 = top.find(x => x.f === 2 && x.w === 2);
+    if (!f2) return null;
+    const l2 = parse(u8, f2.vs, f2.e);
+    if (!l2 || isFollowHeart) {
+      const edits = new Map();
+      edits.set(f2, lenField(2, new Uint8Array(0)));
+      const body = rebuild(u8, he, total, top, edits);
+      if (!body) return null;
+      const out = concat([u8.subarray(0, he), body]);
+      put32(out, 4, out.length);
+      return out;
+    }
+
+    if (isPreload) {
+      // Keep every daily schedule date string (l3.f=1 -> l4.f=1 YYYY-MM-DD) with 0 slots & 0 orders, and strip cached order IDs (l2.f=4), forcing QAdSDK to overwrite local disk cache
+      const f6 = l2.find(x => x.f === 6 && x.w === 2);
+      const dayParts = [];
+      const seenDates = new Set();
+      if (f6 && f6.e > f6.vs) {
+        const l3 = parse(u8, f6.vs, f6.e);
+        if (l3) {
+          for (const d of l3) {
+            if (d.f !== 1 || d.w !== 2) continue;
+            const l4 = parse(u8, d.vs, d.e);
+            const dt = l4 && l4.find(z => z.f === 1 && z.w === 2);
+            if (dt && dt.e > dt.vs) {
+              const ds = ascii(u8, dt.vs, dt.e);
+              if (ds && !seenDates.has(ds)) {
+                seenDates.add(ds);
+                dayParts.push(lenField(1, u8.subarray(dt.s, dt.e)));
+              }
+            }
+          }
+        }
+      }
+      const baseMs = Date.now() + 8 * 3600 * 1000;
+      for (let off = -1; off <= 5; off++) {
+        const iso = new Date(baseMs + off * 86400000).toISOString().slice(0, 10);
+        if (!seenDates.has(iso)) {
+          seenDates.add(iso);
+          dayParts.push(lenField(1, lenField(1, utf8(iso))));
+        }
+      }
+      const emptySchedule = lenField(6, concat(dayParts));
+      const kept = l2.filter(x => x.f !== 4 && x.f !== 6).map(x => u8.subarray(x.s, x.e));
+      kept.push(emptySchedule);
+      const edits = new Map();
+      edits.set(f2, lenField(2, concat(kept)));
+      const body = rebuild(u8, he, total, top, edits);
+      if (!body) return null;
+      const out = concat([u8.subarray(0, he), body]);
+      put32(out, 4, out.length);
+      return out;
+    }
+
+    // isRealtime: strip sub-fields 5, 6, 7 (realtime primary & backup ad orders), preserving trace/cookie metadata 1, 2, 4
+    if (!l2.some(x => (x.f === 5 || x.f === 6 || x.f === 7) && x.e > x.vs)) return null;
+    const kept = l2.filter(x => x.f !== 5 && x.f !== 6 && x.f !== 7).map(x => u8.subarray(x.s, x.e));
+    const edits = new Map();
+    edits.set(f2, lenField(2, concat(kept)));
+    const body = rebuild(u8, he, total, top, edits);
+    if (!body) return null;
+    const out = concat([u8.subarray(0, he), body]);
+    put32(out, 4, out.length);
+    return out;
+  }
+
+  function onIacc(raw) {
     const b = raw, n = b.length;
     if (n < 100 || b[0] !== 0x13 || u32(b, 1) !== n || b[n - 1] !== 0x03) return null;
-    const cmd = (b[8] << 16) | (b[9] << 8) | b[10];
-    const fix = cmd === JCE_TEEN_CONFIG ? fixTeenConfig : cmd === JCE_PLAY_TIPS ? fixPlayTips : JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds : cmd === JCE_PAUSE_AD ? fixPauseAd : cmd === JCE_SPLASH ? fixSplash : null;
-    if (!fix) return null;
     const gz = find(b, new Uint8Array([0x1f, 0x8b, 0x08]), 60, Math.min(n, 140));
     if (gz < 4) return null;
+
+    const cmd = (b[8] << 16) | (b[9] << 8) | b[10];
+    const jceFix =
+      cmd === JCE_TEEN_CONFIG ? fixTeenConfig :
+      cmd === JCE_PLAY_TIPS ? fixPlayTips :
+      JCE_ROLL_ADS.indexOf(cmd) >= 0 ? fixRollAds :
+      cmd === JCE_PAUSE_AD ? fixPauseAd :
+      cmd === JCE_AD_SDK_CONFIG ? fixAdSdkConfig :
+      cmd === JCE_SPLASH ? fixSplash : null;
+
     const inner = gunzip(b.subarray(gz, n - 1));
     const m = inner.length;
-    if (u32(b, gz - 4) !== m || m < 18 || inner[0] !== 0x26 || u32(inner, 1) !== m || inner[m - 1] !== 0x28) return null;
-    const top = jFields(inner, 16, m - 1), body = top.find(x => x.tag === 1 && x.t === 13);
+    if (u32(b, gz - 4) !== m || m < 18) return null;
+
+    // Branch 1: New QAdSDK (220269+) 0x09 0x30 tRPC tunnelled inside iacc.qq.com 0x13...0x03 envelope (e.g. cmd 0x01626c = 90732)
+    if (inner[0] === 0x09 && inner[1] === 0x30) {
+      const ni = cleanSplashTrpc(inner);
+      if (!ni) return null;
+      const head = b.slice(0, gz);
+      put32(head, gz - 4, ni.length);
+      const out = concat([head, gzip(ni), new Uint8Array([0x03])]);
+      put32(out, 1, out.length);
+      return out;
+    }
+
+    // Branch 2: Classic 0x26...0x28 JCE envelope (splashConfig 129513, pause ad 129196, roll ads 129278/130273, teen 89738, splash 129279)
+    if (!jceFix || inner[0] !== 0x26 || u32(inner, 1) !== m || inner[m - 1] !== 0x28) return null;
+    const top = jFields(inner, 16, m - 1);
+    const body = top.find(x => x.tag === 1 && x.t === 13);
     if (!body) return null;
     jHead(inner, body.vs);
     const bl = jInt(inner, VP), bs = VP;
     if (bs + bl !== body.e) return null;
-    const nb = fix(inner, bs, bs + bl);
+    const nb = jceFix(inner, bs, bs + bl);
     if (!nb) return null;
     const ni = concat([inner.subarray(0, body.s), jSimpleList(1, nb), inner.subarray(body.e, m)]);
     put32(ni, 1, ni.length);
@@ -1001,7 +1221,51 @@
     return JSON.stringify(o);
   }
   const AB_PATCH = { ios_nx_netframework_compatible: patchNoQuic, ios_nx_netframework_compatible_bbtf: patchNoQuic, network_resolve_config: patchNoPreResolve };
-  const AB_NEEDLES = [utf8("ios_nx_netframework_compatible"), utf8("network_resolve_config")];
+  // QAdSDK 在 GetTabRemoteConfig 中的开屏超时、Mosaic 互动开屏引擎、QUIC 裸 IP 与摇一摇阈值覆写表
+  const AB_RAW_OVERRIDES = {
+    iqad_splash_cold_launch_total_timeout_interval_ms: "0",
+    iqad_splash_hot_launch_total_timeout_interval_ms: "0",
+    iqad_splash_real_time_pull_cold_hold_time: "0",
+    iqad_splash_real_time_pull_hot_hold_time: "0",
+    iqad_splash_local_logic_cold_reserve_time: "0",
+    iqad_splash_local_logic_hot_reserve_time: "0",
+    iqad_splash_enable_mosaic_engine: "0",
+    iqad_splash_dynamic_native_render_template_id_list: '{"cold":[],"hot":[]}',
+    iqad_splash_out_launch_from_match_rules: "[]",
+    iqad_splash_pip_hot_splash_config: '{"forbid_pip_hot_splash":1,"min_background_time":99999999}',
+    iqad_splash_best_order_download: "0",
+    iqad_splash_longterm_order_max_size_normal: "0",
+    iqad_splash_longterm_order_max_size_lower: "0",
+    iqad_common_try_to_use_quic: "0",
+    iqad_splash_enable_save_quic_cert: "0",
+    iqad_splash_quic_default_ip: "",
+    iqad_splash_quic_connect_timeout: "0",
+    iqad_splash_quic_total_timeout: "0",
+    iqad_splash_quic_idle_timeout: "0",
+    iqad_common_can_use_quic_with_302_redirect_domains: "[]",
+    iqad_common_can_use_quic_without_302_redirect_domains: "[]",
+    qad_feed_focus_shake_factor_config: '{"shakeFactorX":999,"shakeFactorY":999,"shakeFactorZ":999}',
+    iqad_feed_immersive_pendant_show_times_per_day: "0",
+    iqad_feed_immersive_pendant_open_page: "[]"
+  };
+  // QAdSDK 在 GetTabToggle 中的布尔枚举开关覆写表（1 = "0"/false 关闭，2 = "1"/true 开启）
+  const AB_TOGGLE_OVERRIDES = {
+    iqad_splash_forbid_splash: 2,
+    iqad_common_enable_clean_ad_cache: 2,
+    iqad_splash_use_pb_request: 1,
+    iqad_splash_pb_request_force_quic: 1,
+    iqad_splash_pb_quic_use_cached_ip: 1,
+    iqad_splash_use_pb_quic_default_ip: 1,
+    iqad_splash_enable_quic_preconnect: 1,
+    iqad_common_delay_cgi_quic_register_after_splash: 1,
+    iqad_splash_enable_use_mosaic_custom_player: 1,
+    iqad_splash_enable_preload_splash_container_view: 1,
+    iqad_splash_enable_pre_set_splash_window_level: 1,
+    iqad_splash_hot_splash_show_when_enter_foreground: 1,
+    iqad_reward_enable_show_pendant_in_immersive_list: 1,
+    iqad_feed_detail_page_enable_kmm_ad: 1,
+    iqad_feed_detail_page_enable_kmm_pad_ad: 1
+  };
   // App 远程开关里的「简洁模式」带一个底栏裁剪功能：开关列表里没有就补一条，有就改成我们的白名单。
   const TAB_CUT_KEY = "simple_mode_config";
   function tabCutJson(js) {
@@ -1049,26 +1313,124 @@
     if (!top) return null;
     const edits = new Map();
     for (const x of top) {
-      if (x.f !== 3 || x.w !== 2 || !AB_NEEDLES.some(kb => find(u8, kb, x.vs, x.e) >= 0)) continue;
+      if (x.f !== 3 || x.w !== 2) continue;
       const ef = parse(u8, x.vs, x.e);
       const k = ef && ef.find(z => z.f === 1 && z.w === 2), v = ef && ef.find(z => z.f === 2 && z.w === 2);
       const key = k && v ? ascii(u8, k.vs, k.e) : null;
-      if (!key || !Object.prototype.hasOwnProperty.call(AB_PATCH, key)) continue;
+      if (!key) continue;
+      const isPatch = Object.prototype.hasOwnProperty.call(AB_PATCH, key);
+      const isRaw = !isPatch && Object.prototype.hasOwnProperty.call(AB_RAW_OVERRIDES, key);
+      if (!isPatch && !isRaw) continue;
       const vf = parse(u8, v.vs, v.e), j = vf && vf.find(z => z.f === 1 && z.w === 2);
-      if (!j) continue;
-      const js = text(u8, j.vs, j.e), nj = js ? AB_PATCH[key](js) : null;
-      if (!nj) continue;
-      const vm = new Map();
-      vm.set(j, lenField(1, utf8(nj)));
-      const nv = rebuild(u8, v.vs, v.e, vf, vm);
-      const em = new Map();
-      em.set(v, lenField(2, nv));
-      edits.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
+      if (isPatch) {
+        if (!j) continue;
+        const js = text(u8, j.vs, j.e), nj = js ? AB_PATCH[key](js) : null;
+        if (!nj) continue;
+        const vm = new Map();
+        vm.set(j, lenField(1, utf8(nj)));
+        const em = new Map();
+        em.set(v, lenField(2, rebuild(u8, v.vs, v.e, vf, vm)));
+        edits.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
+      } else {
+        const wantStr = AB_RAW_OVERRIDES[key];
+        const curStr = j ? text(u8, j.vs, j.e) : null;
+        if (curStr === wantStr) continue;
+        const wb = utf8(wantStr);
+        let nv;
+        if (j && vf) {
+          const vm = new Map();
+          vm.set(j, lenField(1, wb));
+          nv = rebuild(u8, v.vs, v.e, vf, vm);
+        } else {
+          nv = concat([lenField(1, wb), u8.subarray(v.vs, v.e)]);
+        }
+        const em = new Map();
+        em.set(v, lenField(2, nv));
+        edits.set(x, lenField(3, rebuild(u8, x.vs, x.e, ef, em)));
+      }
     }
     let out = rebuild(u8, 0, u8.length, top, edits);
-    if (ENABLE_CUT_TABS && top.some(x => x.f === 1 && x.w === 0)) out = addTabCut(out || u8);
+    if (ENABLE_CUT_TABS && top.some(x => x.f === 1 && x.w === 0)) out = addTabCut(out || u8) || out;
     if (!out) return null;
     return gz ? gzip(out) : out;
+  }
+  function encodeToggleEntry(keyB, boolVal) {
+    return lenField(3, concat([
+      lenField(1, keyB),
+      lenField(2, concat([lenField(1, keyB), ev(16), ev(boolVal), ev(32), ev(48)]))
+    ]));
+  }
+  function onAbToggle(raw) {
+    let u8 = raw, gz = false;
+    if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+    if (!hasAscii(u8, 0, u8.length, "iqad_")) return null;
+    const top = parse(u8, 0, u8.length);
+    if (!top || !top.some(x => x.f === 1 && x.w === 0 && x.v === 100)) return null;
+    const edits = new Map();
+    let sawForbidSplash = false;
+    for (const x of top) {
+      if (x.f !== 3 || x.w !== 2) continue;
+      const ef = parse(u8, x.vs, x.e);
+      const k = ef && ef.find(z => z.f === 1 && z.w === 2), v = ef && ef.find(z => z.f === 2 && z.w === 2);
+      const key = k && v ? ascii(u8, k.vs, k.e) : null;
+      if (!key || !Object.prototype.hasOwnProperty.call(AB_TOGGLE_OVERRIDES, key)) continue;
+      if (key === "iqad_splash_forbid_splash") sawForbidSplash = true;
+      const want = AB_TOGGLE_OVERRIDES[key];
+      const vf = parse(u8, v.vs, v.e);
+      const f2 = vf && vf.find(z => z.f === 2 && z.w === 0);
+      const f3 = vf && vf.find(z => z.f === 3 && z.w === 2);
+      if (f2 && f2.v === want && !f3) continue;
+      edits.set(x, encodeToggleEntry(u8.subarray(k.vs, k.e), want));
+    }
+    let out = rebuild(u8, 0, u8.length, top, edits);
+    if (!sawForbidSplash) {
+      out = concat([out || u8, encodeToggleEntry(utf8("iqad_splash_forbid_splash"), 2)]);
+    }
+    if (!out) return null;
+    return gz ? gzip(out) : out;
+  }
+  function cleanRawSplashPb(u8, path) {
+    const isPreload = /\/GetSplashPreload$/i.test(path) ||
+      (u8.length > 200 && hasAscii(u8, 0, Math.min(u8.length, 6000), "ad_report_params") && (hasAscii(u8, 0, u8.length, "0-1440") || hasAscii(u8, 0, u8.length, "#aid:")));
+    const isRealtime = !isPreload && (/\/GetSplashRealtimePoll$/i.test(path) ||
+      (hasAscii(u8, 0, Math.min(u8.length, 1200), "lv_material_group=") && (hasAscii(u8, 0, u8.length, "AdOpenAppAction") || hasAscii(u8, 0, u8.length, "pgdt.gtimg.cn") || hasAscii(u8, 0, u8.length, "adsmind."))));
+    if (!isPreload && !isRealtime) return null;
+    // Wrap in temporary 16-byte 0x09 0x30 frame if raw PB is GetSplashRsp body, or direct l2 message
+    const top = parse(u8, 0, u8.length);
+    if (!top) return isRealtime ? new Uint8Array(0) : null;
+    const hasTopF2 = top.length <= 4 && top.some(x => x.f === 2 && x.w === 2) && !top.some(x => x.f === 6 && x.w === 2);
+    const wrapped = hasTopF2 ? u8 : lenField(2, u8);
+    const hdr = new Uint8Array(16);
+    hdr[0] = 0x09; hdr[1] = 0x30;
+    const fakeName = lenField(7, utf8(isPreload ? "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashPreload" : "/trpc.business_splash.ad_ssp_splash.splashService/GetSplashRealtimePoll"));
+    const frame = concat([hdr, fakeName, wrapped]);
+    put32(frame, 4, frame.length);
+    frame[8] = (fakeName.length >> 8) & 255; frame[9] = fakeName.length & 255;
+    const cleaned = cleanSplashTrpc(frame);
+    if (!cleaned) return isRealtime ? new Uint8Array(0) : null;
+    const che = 16 + ((cleaned[8] << 8) | cleaned[9]);
+    const cbody = cleaned.subarray(che);
+    if (hasTopF2) return cbody;
+    const ctop = parse(cbody, 0, cbody.length);
+    const cf2 = ctop && ctop.find(x => x.f === 2 && x.w === 2);
+    return cf2 ? cbody.subarray(cf2.vs, cf2.e) : new Uint8Array(0);
+  }
+  function onPbAccessResponse(raw, path) {
+    let u8 = raw, gz = false;
+    if (u8[0] === 0x1f && u8[1] === 0x8b) { u8 = gunzip(u8); gz = true; }
+    if (u8.length >= 16 && u8[0] === 0x09 && u8[1] === 0x30) return onTrpcResponse(raw);
+    const sp = cleanRawSplashPb(u8, path);
+    if (sp) return gz ? gzip(sp) : sp;
+    if (path && BLOCK_FUNCS.indexOf(path) >= 0) {
+      const empty = new Uint8Array(0);
+      return gz ? gzip(empty) : empty;
+    }
+    if (u8.length >= 64) {
+      indexMarkers(u8, 0, u8.length);
+      const body = transform(u8, 0, u8.length);
+      if (body) return gz ? gzip(body) : body;
+    }
+    return null;
   }
 
   function getHeaderCaseInsensitive(headers, target) {
@@ -1086,11 +1448,13 @@
   }
   function main() {
     const url = ($request && $request.url) || "", host = (url.split("/")[2] || "").split(":")[0];
+    const cleanPath = url.replace(/^https?:\/\/[^\/]+/, "").split("?")[0] || "/";
+    const isPbHost = host === "pbaccess.video.qq.com" || host === "tpbaccess.video.qq.com";
     const isResp = typeof $response !== "undefined" && $response !== null;
     try {
       if (!isResp) {
         const rawBody = $request ? ($request.bodyBytes !== undefined ? $request.bodyBytes : $request.body) : null;
-        const b = host === "i.video.qq.com" ? toU8(rawBody) : null;
+        const b = (host === "i.video.qq.com" || isPbHost) ? toU8(rawBody) : null;
         const r = b && b.length ? onTrpcRequest(b) : null;
         doneBinary(r);
         return;
@@ -1112,10 +1476,14 @@
       let r = null;
       if (b && b.length) {
         if (host === "i.video.qq.com") r = onTrpcResponse(b);
-        else if (host === "iacc.qq.com") r = onJce(b);
-        else if (host === "config.ab.qq.com" && url.split("?")[0].endsWith("/tab/GetTabRemoteConfig")) {
+        else if (isPbHost) r = onPbAccessResponse(b, cleanPath);
+        else if (host === "iacc.qq.com") r = onIacc(b);
+        else if (host === "config.ab.qq.com") {
           const ua = getHeaderCaseInsensitive($request && $request.headers, "user-agent");
-          if (!ua || /live4iphone|qqlive/i.test(ua)) r = onAbConfig(b);
+          if (!ua || /live4iphone|qqlive/i.test(ua)) {
+            if (cleanPath.endsWith("/tab/GetTabRemoteConfig")) r = onAbConfig(b);
+            else if (cleanPath.endsWith("/tab/GetTabToggle")) r = onAbToggle(b);
+          }
         }
       }
       doneBinary(r);
