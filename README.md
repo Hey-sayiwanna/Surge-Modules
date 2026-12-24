@@ -38,6 +38,7 @@ https://hey-sayiwanna.github.io/Surge-Modules/
 
 ### 2026-12-24
 
+- **Hey News！（Apple News）v7**：修复 Surge 事件里反复出现「Response body size exceeded」警告的问题（脚本响应上限 128KB 调到 1MB，图片照样原样放行）；
 - **Hey News！（Apple News）v5**：Surge 默认改用 jsc 引擎，文章里的图片不再排队等翻译脚本，打开更快、翻译照旧（模块参数里可切回 webview）；顺带修复 Surge 模块参数（繁体中文、翻译引擎等）一直没生效；
 
 ### 2026-12-21
