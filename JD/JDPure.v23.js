@@ -39,7 +39,7 @@ function jdpure() {
   const ua = (() => { const h = ($request && $request.headers) || {}; for (const k of Object.keys(h)) if (k.toLowerCase() === "user-agent") return String(h[k]); return ""; })();
 
   // 1. 开关：Surge 参数 → 京东「设置 → 去广告设置」里保存的值（优先）
-  const args = { top_keep_tejia: 1, top_keep_new: 0, keep_wallet: 0, ms_keep_ziti: 0, ms_keep_butie: 0 };
+  const args = { keep_home_nav: 0, top_keep_tejia: 1, top_keep_new: 0, keep_wallet: 0, ms_keep_ziti: 0, ms_keep_butie: 0 };
   const ARG_MAP = { "顶栏保留特价": "top_keep_tejia", "顶栏保留新品": "top_keep_new", top_keep_tejia: "top_keep_tejia", top_keep_new: "top_keep_new", "我的保留钱包": "keep_wallet", keep_wallet: "keep_wallet" };
   const IS_LOON = typeof $loon !== "undefined";
   const IS_QX = !IS_LOON && (typeof $task !== "undefined" || (typeof $prefs !== "undefined" && typeof $persistentStore === "undefined"));
@@ -501,6 +501,7 @@ function jdpure() {
     if (Array.isArray(obj.futureFloorList) && obj.futureFloorList.length) { obj.futureFloorList = []; ch = true; }
     // 楼层：活动卡片（hybrid）、图标（dynamicIcon，v11 整排去掉）、各种浮层，只留搜索框和商品流
     const DROP = new Set(["hybrid", "dynamicIcon", "bottomXview", "float", "photoCeiling", "ruleFloat", "searchIcon", "topRotate", "tabBarAtmosphere", "xview", "popWindow", "appcenter", "kingkong", "categoryTab", "category", "subTab", "navTab", "topTab", "headTab", "multiTab"]);
+    if (args.keep_home_nav) for (const type of ["dynamicIcon", "appcenter", "kingkong", "categoryTab", "category", "subTab", "navTab", "topTab", "headTab", "multiTab"]) DROP.delete(type);
     if (filt(obj, "floorList", (fl) => fl && !DROP.has(String(fl.type || "")) && !isAd(fl))) ch = true;
     return ch;
   }
@@ -773,6 +774,7 @@ function jdpure() {
   // 保存 POST /jdpure/save 写进 Surge 本地存储 JDPure_settings，/jdpure/reset 删掉它，回到模块参数
   function settingsPage() {
     const ITEMS = [
+      { k: "keep_home_nav", n: "显示首页分类栏和快捷图标", d: "搜索框下的分类栏及秒杀、京东超市、领券中心等入口" },
       { k: "top_keep_tejia", n: "首页顶栏保留「特价」", d: "关掉就没有特价页" },
       { k: "top_keep_new", n: "首页顶栏保留「新品」" },
       { k: "keep_wallet", n: "「我的」页保留钱包", d: "白条、金条、银行卡、钱包那一栏，京东和京东外卖都算" },
