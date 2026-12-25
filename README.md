@@ -36,6 +36,11 @@ https://hey-sayiwanna.github.io/Surge-Modules/
 - **拼多多广告又出现了**：「目前已知，盲目扩大封锁 IP 可能会导致某些软件的域名出错，因此不再支持添加 IP 名单。若发现拼多多有广告，可以借助 AI 排查没被拦截的加密域名，把仓库 Fork 到自己名下，自己增减 IP」
   
 
+### 2026-12-25
+
+- **Hey高德地图！v6**：修复 Loon 上部分页面内容可能加载失败的问题；
+- **Hey闲鱼！v8**：修复 QuanX 打不开「去广告设置」、Loon 设置页可能空白的问题；
+
 ### 2026-12-24
 
 - **Hey News！（Apple News）v7**：修复 Surge 事件里反复出现「Response body size exceeded」警告的问题（脚本响应上限 128KB 调到 1MB，图片照样原样放行）；
