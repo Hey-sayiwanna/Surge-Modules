@@ -38,6 +38,7 @@ https://hey-sayiwanna.github.io/Surge-Modules/
 
 ### 2026-12-25
 
+- **Hey腾讯体育！v1.7.0**：加入一键安装页，支持 Egern / Surge / Loon / Quantumult X 四端导入；
 - **Hey高德地图！v6**：修复 Loon 上部分页面内容可能加载失败的问题；
 - **Hey闲鱼！v8**：修复 QuanX 打不开「去广告设置」、Loon 设置页可能空白的问题；
 
