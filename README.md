@@ -6,20 +6,13 @@
 > 首次启用本模块时，请先 **卸载并重新安装腾讯视频 / 腾讯视频 HD、京东、淘宝、淘宝闪购、小蚕霸王餐、闲鱼 App**，以确保清除 App 本地缓存的开屏与广告素材。
 > 完成后，请安装并信任 Surge MITM 证书，开启 HTTPS 解密，并开启屏蔽 QUIC。
 
-## 一、安装
+## 一、安装 <a href="https://t.me/HeySayIWanna"><img src="https://hey-sayiwanna.github.io/Surge-Modules/icons/feedback.png" height="26" align="absmiddle" alt="更新与反馈"></a>
 
-一键安装页面（支持 Egern <img src="icons/egern.svg" width="22" height="22" align="middle" alt="Egern"> / Surge <img src="icons/surge.svg" width="22" height="22" align="middle" alt="Surge"> / Loon <img src="icons/loon.svg" width="22" height="22" align="middle" alt="Loon"> / QuanX <img src="icons/quanx.svg" width="22" height="22" align="middle" alt="QuanX"> 一键导入跳转与复制订阅地址）：
+一键安装页面（支持 Egern <img src="https://hey-sayiwanna.github.io/Surge-Modules/icons/egern.svg" width="22" height="22" align="absmiddle" alt="Egern"> / Surge <img src="https://hey-sayiwanna.github.io/Surge-Modules/icons/surge.svg" width="22" height="22" align="absmiddle" alt="Surge"> / Loon <img src="https://hey-sayiwanna.github.io/Surge-Modules/icons/loon.svg" width="22" height="22" align="absmiddle" alt="Loon"> / QuanX <img src="https://hey-sayiwanna.github.io/Surge-Modules/icons/quanx.svg" width="22" height="22" align="absmiddle" alt="QuanX"> 一键导入跳转与复制订阅地址）：
 
 https://hey-sayiwanna.github.io/Surge-Modules/
 
 已适配的 App 版本均截至2026年12月7日的最新版，非必要不更新软件版本，以免失效，切记切记，刚用模块的小伙伴一般就下载新版就行，模块介绍已写明版本！
-
-
-## 更新与反馈
-
-### [<img src="icons/telegram.svg" width="26" height="26" align="middle" alt="Telegram"> 点击加入 Telegram 飞机群](https://t.me/HeySayIWanna)
-
-更新通知与问题反馈：**https://t.me/HeySayIWanna**
 
 
 ## 二、Surge 更新方式
