@@ -8,11 +8,18 @@
 
 ## 一、安装
 
-一键安装页面（支持 Egern <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/egern_color.png" width="22" height="22" align="middle" alt="Egern"> / Surge <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/surge_color.png" width="22" height="22" align="middle" alt="Surge"> / Loon <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/loon_color.png" width="22" height="22" align="middle" alt="Loon"> / QuanX <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/quanx_color.png" width="22" height="22" align="middle" alt="QuanX"> 一键导入跳转与复制订阅地址）：
+一键安装页面（支持 Egern <img src="icons/egern.svg" width="22" height="22" align="middle" alt="Egern"> / Surge <img src="icons/surge.svg" width="22" height="22" align="middle" alt="Surge"> / Loon <img src="icons/loon.svg" width="22" height="22" align="middle" alt="Loon"> / QuanX <img src="icons/quanx.svg" width="22" height="22" align="middle" alt="QuanX"> 一键导入跳转与复制订阅地址）：
 
 https://hey-sayiwanna.github.io/Surge-Modules/
 
 已适配的 App 版本均截至2026年12月7日的最新版，非必要不更新软件版本，以免失效，切记切记，刚用模块的小伙伴一般就下载新版就行，模块介绍已写明版本！
+
+
+## 更新与反馈
+
+### [<img src="icons/telegram.svg" width="26" height="26" align="middle" alt="Telegram"> 点击加入 Telegram 飞机群](https://t.me/HeySayIWanna)
+
+更新通知与问题反馈：**https://t.me/HeySayIWanna**
 
 
 ## 二、Surge 更新方式
