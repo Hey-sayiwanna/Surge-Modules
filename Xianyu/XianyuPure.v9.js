@@ -114,7 +114,7 @@ document.getElementById("btnSave").onclick=async()=>{
   try{
     const r=await fetch("https://h5.m.goofish.com/hey-xianyu-settings/api/save?data="+encodeURIComponent(JSON.stringify(out)),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(out)});
     if(r.ok) showToast("\u5DF2\u4FDD\u5B58\uFF01\u5212\u6389\u95F2\u9C7C\u540E\u53F0\u91CD\u5F00\u5373\u53EF\u751F\u6548");
-    else showToast("\u4FDD\u5B58\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u6A21\u5757\u662F\u542F\u7528");
+    else showToast("\u4FDD\u5B58\u5931\u8D25\uFF0C\u8BF7\u68C0\u67E5\u6A21\u5757\u662F\u5426\u542F\u7528");
   }catch(e){showToast("\u4FDD\u5B58\u5931\u8D25\uFF1A"+e);}
 };
 render();
