@@ -1,11 +1,9 @@
-#!name=Hey京东！（测试分支）
-#!desc=v22（测试分支 test3）：支持京东 16.2.0、京东外卖 16.1.83。修复：外卖翻页私有通道（wsgw/JDCronet）重试卡顿与假死、storage.jd.local 每次 5 秒 DNS 超时。优化：435-483KB 外卖流无广告时零拷贝直通。自定义：模块参数与「我的 → 设置 → 去广告设置」。
+#!name=Hey京东！ v24
+#!desc=v24：支持京东 16.2.0、京东外卖 16.1.83。修复：秒送页往下滑一直停在「加载中」。用之前先关掉其它版本的 Hey京东！。自定义：京东「我的 → 设置 → 去广告设置」，这次最上面多一块测试结果。
 #!author=Hey-sayiwanna
 #!category=Surge去广告
-#!date=2026-12-19
-#!version=22
-#!arguments=顶栏保留特价:1,顶栏保留新品:0,我的保留钱包:0
-#!arguments-desc=1. 顶栏保留特价：1=首页顶栏保留「特价」（默认），0=去掉，就没有特价页\n2. 顶栏保留新品：1=首页顶栏加上「新品」，0=不要（默认）\n3. 我的保留钱包：1=京东和京东外卖「我的」页保留钱包栏（白条 / 金条 / 银行卡 / 钱包），0=去掉（默认）\n「首页」「秒送」一直保留；也可以在京东「我的 → 设置 → 去广告设置」里改
+#!date=2026-12-30
+#!version=24
 
 [Rule]
 # v9：api-ai.jd.com 不再拦（搜索要用，且它从不退回普通 HTTPS）。仅在已纳入 MITM 的核心 API 网关上阻断 443 私有非 TLS 长连接（Surge 未解密的普通子域在日常关抓包时协议均为 TCP，严禁扩大到整个 jd.com，否则会误杀 h5.m / item.m / u.jd / waapdg 等 155+ 正常网页与加购风控子域）
@@ -31,6 +29,7 @@ URL-REGEX,^https?:\/\/dns\.jd\.com\/,REJECT-NO-DROP
 
 # 纯广告 DSP 投放、商业曝光追踪与诊断域名秒断（保留 kepler / du.jd.com / mapi.m.jd.com 确保微信与外部优惠口令正常唤起落地页）
 DOMAIN-SUFFIX,jddebug.com,REJECT-NO-DROP,pre-matching
+# v23：京东启动时会去找内网地址 storage.jd.local，手机上根本不存在，每次都要干等；直接让它立刻失败
 DOMAIN-SUFFIX,jd.local,REJECT-NO-DROP,pre-matching
 DOMAIN-SUFFIX,jzt.jd.com,REJECT-NO-DROP,pre-matching
 DOMAIN-SUFFIX,img-x.jd.com,REJECT-NO-DROP,pre-matching
@@ -66,8 +65,6 @@ DOMAIN-SUFFIX,jingxi.com,DIRECT
 ^https?:\/\/(?:api\.m\.jd\.com|beta-api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/ header-del Available-Dictionary
 
 [Map Local]
-# 阻断 wsgw 私有二进制通道（16 5f 58）会话密钥下发，让外卖翻页（hours_feeds_page）直接走 HTTPS H2 复用，不再先撞墙重试 4-5 秒卡在「加载中」
-^https?:\/\/(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com)\/client\.action\?(?:.*&)?functionId=(?:wsgw_bypass|wsgw_merge)(?:&|$) data-type=text data="{\"appidStatuscode\":0,\"code\":0}" status-code=200 header="Content-Type:application/json"
 # v14：商品曝光上报（sh.jd.com/j/…，每分钟二十来次）和广告点击计数（ccc-x.jd.com/dsp/）本地回成功，不连网
 ^https?:\/\/sh\.jd\.com\/j\/ data-type=text data="{\"code\":\"0\",\"state\":\"1\"}" status-code=200 header="Content-Type:application/json"
 ^https?:\/\/ccc-x\.jd\.com\/dsp\/ data-type=text data="{\"state\":\"1\"}" status-code=200 header="Content-Type:application/json"
@@ -99,11 +96,11 @@ DOMAIN-SUFFIX,jingxi.com,DIRECT
 
 [Script]
 # v11：只认 URL 里带 functionId 的目标接口（京东主接口、api-ai、秒送的 color.jddj.com 都算），startup / strategy 这类不带 functionId 的请求不再进脚本
-JDPure-Core = type=http-response,pattern=^https?:\/\/(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/(?:client\.action|api)?\?(?:[^#]*&)?functionId=(?:basicConfig|start|welcomeHome|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|hours_feeds_\d+|hours_feeds_page|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*|queryMessages\w*|accountButtonV714|msgConfig|cart|qryAppBabelFloors|queryUpgradeMultiTab|myjdSetBusiness|jdDiscoveryFloorWithList|videoHb_newCustomerHbLayer|hotSearchTerms|wareBusiness|queryWechatDomainActivity_jsf|queryListAsyncInfo)(?:&|$),requires-body=1,max-size=2097152,timeout=8,engine=jsc,argument="顶栏保留特价={{{顶栏保留特价}}}&顶栏保留新品={{{顶栏保留新品}}}&我的保留钱包={{{我的保留钱包}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/jd-test/JD/JDPure.test3.js,script-update-interval=86400
+JDPure-Core = type=http-response,pattern=^https?:\/\/(?:(?:beta-)?api\.m\.jd\.com|api-ai\.jd\.com|color\.jddj\.com)\/(?:client\.action|api)?\?(?:[^#]*&)?functionId=(?:basicConfig|start|welcomeHome|personinfoBusiness|myOrderInfo|deliverLayer|orderTrackBusiness|getTabHomeInfo|queryFloorDataForColor|hours_home|hours_feeds_\d+|hours_feeds_page|wmHome|dp\w*|dianping\w*|uniformRecommend\w*|payFinish\w*|getPayFinish\w*|queryMessages\w*|accountButtonV714|msgConfig|cart|qryAppBabelFloors|queryUpgradeMultiTab|myjdSetBusiness|jdDiscoveryFloorWithList|videoHb_newCustomerHbLayer|hotSearchTerms|wareBusiness|queryWechatDomainActivity_jsf|queryListAsyncInfo)(?:&|$),requires-body=1,max-size=2097152,timeout=8,engine=jsc,script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/jd-test/JD/JDPure.v25.js,script-update-interval=86400
 # v10：京东「设置 → 去广告设置」打开的本地开关页面（不连京东服务器，脚本直接返回网页；保存写进 Surge 本地存储）
-JDPure-Settings = type=http-request,pattern=^https?:\/\/pro\.m\.jd\.com\/jdpure\/,requires-body=1,max-size=65536,timeout=10,engine=webview,argument="顶栏保留特价={{{顶栏保留特价}}}&顶栏保留新品={{{顶栏保留新品}}}&我的保留钱包={{{我的保留钱包}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/jd-test/JD/JDPure.test3.js,script-update-interval=86400
+JDPure-Settings = type=http-request,pattern=^https?:\/\/pro\.m\.jd\.com\/jdpure\/,requires-body=1,max-size=65536,timeout=10,engine=webview,script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/jd-test/JD/JDPure.v25.js,script-update-interval=86400
 # v12：H5 活动页——秒送「购物」页藏顶部两排图标；新品页只留商品流
-JDPure-H5 = type=http-response,pattern=^https?:\/\/(?:pro|h5static)\.m\.jd\.com\/mall\/active\/(?:3qiRpDyYgnnYFbuzuTatBgbKdtFr|3ejBfFZtaQMQ4RYpBxHekmm9vyrs)\/,requires-body=1,max-size=2097152,timeout=8,engine=jsc,argument="顶栏保留特价={{{顶栏保留特价}}}&顶栏保留新品={{{顶栏保留新品}}}&我的保留钱包={{{我的保留钱包}}}",script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/jd-test/JD/JDPure.test3.js,script-update-interval=86400
+JDPure-H5 = type=http-response,pattern=^https?:\/\/(?:pro|h5static)\.m\.jd\.com\/mall\/active\/(?:3qiRpDyYgnnYFbuzuTatBgbKdtFr|3ejBfFZtaQMQ4RYpBxHekmm9vyrs)\/,requires-body=1,max-size=2097152,timeout=8,engine=jsc,script-path=https://raw.githubusercontent.com/Hey-sayiwanna/Surge-Modules/jd-test/JD/JDPure.v25.js,script-update-interval=86400
 
 [Host]
 # v14：京东随机子域名的调试探测（xxxx.jddebug.com），日志里常见 DNS 超时；直接给 0.0.0.0，App 立刻失败，不用等

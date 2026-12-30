@@ -2,19 +2,17 @@
 
 感谢 **Gemini4 Carbon & Clauded Opus5.5**，终于把烦人的腾讯视频广告清空了。同时补充一些其他软件的去广告与精简模块，例如：微博/微博轻享版、京东/京东外卖、拼多多等。更新日志会详细说明～～～
 
-腾讯视频 iPhone / iPad HD 的 Surge 去广告模块（底层协议解析逻辑参考自 @ZenmoFeiShi，并针对双端深度重构适配），iOS 和 iPad 模块不要装混，二者逻辑不一样。
-
 > [!IMPORTANT]
-> 首次启用本模块时，请先 **卸载并重新安装腾讯视频 / 腾讯视频 HD、京东、淘宝闪购 App**，以确保清除 App 本地缓存的广告视频。
+> 首次启用本模块时，请先 **卸载并重新安装腾讯视频 / 腾讯视频 HD、京东、淘宝、淘宝闪购、小蚕霸王餐、闲鱼 App**，以确保清除 App 本地缓存的开屏与广告素材。
 > 完成后，请安装并信任 Surge MITM 证书，开启 HTTPS 解密，并开启屏蔽 QUIC。
 
-## 一、安装
+## 一、安装 <a href="https://t.me/HeySayIWanna"><img src="https://hey-sayiwanna.github.io/Surge-Modules/icons/feedback.png" height="26" align="absmiddle" alt="更新与反馈"></a>
 
-一键安装页面（支持 Egern <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/egern_color.png" width="22" height="22" align="middle" alt="Egern"> / Surge <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/surge_color.png" width="22" height="22" align="middle" alt="Surge"> / Loon <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/loon_color.png" width="22" height="22" align="middle" alt="Loon"> / QuanX <img src="https://raw.githubusercontent.com/sub-store-org/Sub-Store-Front-End/master/src/assets/icons/quanx_color.png" width="22" height="22" align="middle" alt="QuanX"> 一键导入跳转与复制订阅地址）：
+一键安装页面（支持 Egern <img src="https://hey-sayiwanna.github.io/Surge-Modules/icons/egern.svg" width="22" height="22" align="absmiddle" alt="Egern"> / Surge <img src="https://hey-sayiwanna.github.io/Surge-Modules/icons/surge.svg" width="22" height="22" align="absmiddle" alt="Surge"> / Loon <img src="https://hey-sayiwanna.github.io/Surge-Modules/icons/loon.svg" width="22" height="22" align="absmiddle" alt="Loon"> / QuanX <img src="https://hey-sayiwanna.github.io/Surge-Modules/icons/quanx.svg" width="22" height="22" align="absmiddle" alt="QuanX"> 一键导入跳转与复制订阅地址）：
 
 https://hey-sayiwanna.github.io/Surge-Modules/
 
-已适配的 App 版本：腾讯视频 iPhone 9.04.90、腾讯视频 HD 9.04.90、微博轻享版 7.2.7、京东 16.2.0、京东外卖 16.1.83、拼多多 8.36.0、淘宝闪购（饿了么 12.11+）、淘宝 10.69.16（淘宝 Global 模块须在淘宝设置里把地区改成「全球」）。其余软件均截至2026年12月7日的最新版，非必要不更新软件版本，以免失效，切记切记！
+已适配的 App 版本均截至2026年12月7日的最新版，非必要不更新软件版本，以免失效，切记切记，刚用模块的小伙伴一般就下载新版就行，模块介绍已写明版本！
 
 
 ## 二、Surge 更新方式
@@ -37,14 +35,59 @@ https://hey-sayiwanna.github.io/Surge-Modules/
   
 - **拼多多广告又出现了**：「目前已知，盲目扩大封锁 IP 可能会导致某些软件的域名出错，因此不再支持添加 IP 名单。若发现拼多多有广告，可以借助 AI 排查没被拦截的加密域名，把仓库 Fork 到自己名下，自己增减 IP」
   
+
+### 2026-12-30
+
+- **淘宝闪购 v36**：修复下单后灵动岛和锁屏进度不出来的问题，更新后把淘宝闪购划掉重开，在首页停几秒就生效；
+
+### 2026-12-29
+
+- **京东 v23**：Surge 版启动时不再干等一个不存在的地址；编辑参数全部去掉，开关统一在京东「**我的 → 设置 → 去广告设置**」，以前在参数里改过的，进去重新选一次；
+
+### 2026-12-26
+
+- **Hey高德地图！v7**：去掉「我的」页水豚噜噜这类活动横幅；
+- **Hey闲鱼！v10**：去掉消息页底部「你感兴趣」推荐玩家；
+- **Hey小蚕霸王餐！v17**：新增小蚕霸王餐模块并加入一键安装页，支持 Egern / Surge / Loon / Quantumult X 四端导入，去除开屏、弹窗、悬浮窗及首页、我的、会员页广告；
+- **Hey闲鱼！v9**：修复「去广告设置」可能命中私有协议或 302 缓存导致跳 404 打不开的问题；
+
+### 2026-12-25
+
+- **Hey腾讯体育！v1.7.0**：加入一键安装页，支持 Egern / Surge / Loon / Quantumult X 四端导入；
+- **Hey高德地图！v6**：修复 Loon 上部分页面内容可能加载失败的问题；
+- **Hey闲鱼！v8**：修复 QuanX 打不开「去广告设置」、Loon 设置页可能空白的问题；
+
+### 2026-12-24
+
+- **Hey News！（Apple News）v7**：修复 Surge 事件里反复出现「Response body size exceeded」警告的问题（脚本响应上限 128KB 调到 1MB，图片照样原样放行）；
+- **Hey News！（Apple News）v5**：Surge 默认改用 jsc 引擎，文章里的图片不再排队等翻译脚本，打开更快、翻译照旧（模块参数里可切回 webview）；顺带修复 Surge 模块参数（繁体中文、翻译引擎等）一直没生效；
+
+### 2026-12-21
+
+- **Hey News！（Apple News）v4**：修复 Loon 插件漏传脚本参数导致繁体中文、翻译引擎、出口策略与译文样式设置未生效的问题；
+
+### 2026-12-20
+
+- **腾讯视频 v1.35 / 腾讯视频 HD v1.25**：修复腾讯视频开屏广告又出现的问题
+### 2026-12-19
+
+- **Hey小蚕霸王餐！v11**：根治仅开广告拦截器连续掉登录
+
+- **腾讯视频 v1.33 / 腾讯视频 HD v1.23**：修复开屏预下载超时导致本地旧开屏缓存未自动覆盖清空的问题；
+
+- **Hey淘宝Global！v14**：撤除 v13 国内大网段拦截，恢复克制单点策略
+
+### 2026-12-18
+
+- **Hey闲鱼！v4**：支持闲鱼 7.29.60（Egern / Surge / Loon / Quantumult X 四端通用），去除开屏、全局弹窗、信息流广告及搜索/详情/消息页 AI 入口；所有自定义迁入「**我的 → 去广告设置**」
+
+- **腾讯视频 v1.32 / 腾讯视频 HD v1.22**：Loon 插件同步升级至最新脚本并补齐开屏素材 `REJECT-NO-DROP` 拦截；
+- **Hey News！（Apple News）v3**：修复 iPad 端正文参数差异导致脚本未命中翻译的问题（同步支持杂志目录标题去重双语），模块/插件参数新增「繁体中文」开关，并补齐 Egern / Loon / Quantumult X 四端一键导入适配；
+
 ### 2026-12-17
 
-- **拼多多 v19**：适配拼多多 8.36.0：去广告设置里打开「百亿补贴」后首页还是不显示（新版百亿补贴和多多买菜并排成一张卡，只留一半整张都不画），现在打开开关时两个一起显示；
-- **淘宝闪购 v28**：首页店铺列表里带「广告」小标的店不再删（都是能正常点外卖的真店，删了以后广告多的地区每页只剩一两家，滑不动也加载不出下一页）；横幅、轮播这类广告卡片照旧去掉；
-- **淘宝闪购 v27**：修复有的地区首页店铺列表刷不出来、一直「加载中」（某一页全是广告店，删空后 App 就不往下翻了），这种页会补一家正常店让列表接着翻，广告照样不放出来；
+- **淘宝Global v12**：缩小 v11 的拦截范围
 - **京东 v22**：「我的」页去掉资产栏下面的「礼遇有你 · 超级18 · 12期免息」大促横幅；首页不再在后台整段预下载以后要用的视频（实测一打开就后台下 20 多 MB，和刷商品流抢网速）；
-- **淘宝Global v9**：去广告设置新增「搜索」：点搜索框进去后的「猜你想搜」可以关掉，默认照常显示；
-- **淘宝Global v8**：修复「我的淘宝」那排图标点了打开别的（点「去广告设置」却打开飞猪），自选换顺序后也能点对；
 - **淘宝Global v7**：为淘宝全球版配置的去广告模块，旨在减少淘宝和淘宝闪购模块冲突。去广告设置入口：「设置 → 去广告设置」。
 
 ### 2026-12-16

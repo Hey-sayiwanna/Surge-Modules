@@ -1,8 +1,6 @@
-// 测试分支 jd-test（test3）：
-// 1. 阻断 wsgw_bypass / wsgw_merge 下发 16 5f 58 私有通道会话密钥，并把 basicConfig.JDCronet 显式置关，消除外卖翻页先撞私有通道重试 4~5 秒及假死在「加载中」的问题；
-// 2. 秒拒 storage.jd.local（消除 154402 抓包里连续 4 次每次 5012ms 的系统 mDNS 超时）；
-// 3. Surge / Loon 未改动响应统一走无参 $done() 零拷贝放行（减少 435~483 KB 外卖列表回包桥接开销）。
-// JDPure.v23.js — 京东 16.2+ / 京东外卖 界面精简与去广告脚本 (Hey-sayiwanna)
+// JDPure.v24.js — 京东 16.2+ / 京东外卖 界面精简与去广告脚本 (Hey-sayiwanna)
+// v24（模块 v23）：编辑参数全部去掉，开关只认 App 里「我的 → 设置 → 去广告设置」保存的值，没保存过就用默认值（和以前参数的默认值一样）；
+//      页面处理和 v23 完全一样，一处没动
 // v23：「我的」页资产栏（优惠券 / 京豆 / 红包 / E 卡）下面的「礼遇有你 · 超级18 · 12期免息」大促横幅去掉（资产楼层 tnData.bigSaleFloor，
 //      没有大促时服务器本来就不带这一项）；首页 welcomeHome 的 futureFloorList 清空：它让 App 在后台把以后要用的首页视频整段预下载
 //      （实测一打开首页就后台下了 21.7 MB、持续 24 秒，正好和刷商品流抢网速），清空后到时候用到再现拉
@@ -42,12 +40,10 @@ function jdpure() {
   const url = ($request && $request.url) || "";
   const ua = (() => { const h = ($request && $request.headers) || {}; for (const k of Object.keys(h)) if (k.toLowerCase() === "user-agent") return String(h[k]); return ""; })();
 
-  // 1. 开关：Surge 参数 → 京东「设置 → 去广告设置」里保存的值（优先）
+  // 1. 开关：默认值 → 京东「我的 → 设置 → 去广告设置」里保存的值
   const args = { top_keep_tejia: 1, top_keep_new: 0, keep_wallet: 0, ms_keep_ziti: 0, ms_keep_butie: 0 };
-  const ARG_MAP = { "顶栏保留特价": "top_keep_tejia", "顶栏保留新品": "top_keep_new", top_keep_tejia: "top_keep_tejia", top_keep_new: "top_keep_new", "我的保留钱包": "keep_wallet", keep_wallet: "keep_wallet" };
   const IS_LOON = typeof $loon !== "undefined";
   const IS_QX = !IS_LOON && (typeof $task !== "undefined" || (typeof $prefs !== "undefined" && typeof $persistentStore === "undefined"));
-  const pass = () => (IS_QX ? $done({}) : $done());
   const store = typeof $persistentStore !== "undefined" ? {
     read: (k) => $persistentStore.read(k),
     write: (v, k) => $persistentStore.write(v === "" || v == null ? null : String(v), k)
@@ -68,37 +64,6 @@ function jdpure() {
     : $done({ response: { status, headers, body: b } });
   const readStore = (k) => { try { return store ? store.read(k) : null; } catch (_) { return null; } };
   const writeStore = (v, k) => { try { if (store) store.write(v, k); } catch (_) {} };
-  const applyArgVal = (rawK, rawV) => {
-    const key = ARG_MAP[rawK];
-    if (!key || rawV === undefined || rawV === null || rawV === "") return;
-    if (typeof rawV === "boolean") { args[key] = rawV ? 1 : 0; return; }
-    const s = String(rawV).trim();
-    if (!s || s.startsWith("{{{")) return;
-    if (s === "true") { args[key] = 1; return; }
-    if (s === "false") { args[key] = 0; return; }
-    args[key] = Number(s) ? 1 : 0;
-  };
-  if (typeof $argument === "object" && $argument !== null) {
-    for (const k of Object.keys($argument)) applyArgVal(k, $argument[k]);
-  } else if (typeof $argument === "string" && $argument) {
-    const trimmed = $argument.trim();
-    if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
-      try {
-        const parsedArg = JSON.parse(trimmed);
-        if (parsedArg && typeof parsedArg === "object") {
-          for (const k of Object.keys(parsedArg)) applyArgVal(k, parsedArg[k]);
-        }
-      } catch (_) {}
-    } else {
-      for (const pair of $argument.split("&")) {
-        const eq = pair.indexOf("=");
-        if (eq <= 0) continue;
-        let k = pair.slice(0, eq).trim(), v = pair.slice(eq + 1).trim();
-        try { k = decodeURIComponent(k); v = decodeURIComponent(v); } catch (_) {}
-        applyArgVal(k, v);
-      }
-    }
-  }
   const SETTINGS_KEY = "JDPure_settings";
   let saved = null;
   try { const raw = readStore(SETTINGS_KEY); if (raw) saved = JSON.parse(raw); } catch (_) { saved = null; }
@@ -116,14 +81,13 @@ function jdpure() {
       [/^searchBoxWord$/, '{"code":"0","data":[],"list":[]}'],
       [/^search_recommendRanking$/, '{"code":"0","result":[]}'],
       [/^cfc_traces$/, '{"result":"请求成功","resultCode":"1"}'],
-      [/^(?:wsgw_bypass|wsgw_merge)$/, '{"appidStatuscode":0,"code":0}'],
       [/^obtainBffGrowingInfo$/, '{"code":0,"data":{"floorList":[]},"success":true,"message":"success"}']
     ];
     for (const [re, b] of LOCAL) if (re.test(lfid)) return echo(200, { "Content-Type": "application/json" }, b);
-    return pass();
+    return $done({});
   }
   const body = $response && typeof $response.body === "string" ? $response.body : "";
-  if (body.length < 10) return pass();
+  if (body.length < 10) return $done({});
 
   // 3. H5 活动页（秒送「购物」页 / 新品页）
   if (/\/mall\/active\/(?:3qiRpDyYgnnYFbuzuTatBgbKdtFr|3ejBfFZtaQMQ4RYpBxHekmm9vyrs)\//.test(url)) return h5Page();
@@ -145,11 +109,11 @@ function jdpure() {
   if (/^uniformRecommend/.test(fid) && !/[?&]appid=MessageCenter(?:&|$)/i.test(url)) {
     const wanted = /^uniformRecommend(?:6|93|9[a-z]?)$/.test(fid) ||
       (fid === "uniformRecommend" && (body.indexOf("recommend_message_tab") >= 0 || (body.indexOf('"userFlagInfo"') >= 0 && body.indexOf('"isRetry"') >= 0)));
-    if (!wanted) return pass();
+    if (!wanted) return $done({});
   }
   const H = handlers();
   const handler = (Object.prototype.hasOwnProperty.call(H, fid) && H[fid]) || (/^uniformRecommend/.test(fid) ? recommend : /^hours_feeds_\d+$/.test(fid) ? hoursFeeds : /^queryMessages/.test(fid) ? queryMessages : /^(?:payFinish|getPayFinish)\w*$/.test(fid) ? payFinish : /^(?:dp|dianping)/.test(fid) ? dianping : null);
-  if (!handler) return pass();
+  if (!handler) return $done({});
   // 大响应先看一眼有没有要改的东西，没有就不解析
   const NEED = {
     queryWechatDomainActivity_jsf: /bubbleTextContent/,
@@ -157,12 +121,12 @@ function jdpure() {
     hours_feeds_page: /CMS_Banner|Retail_Hot_Products/
   };
   const need = NEED[fid] || (/^hours_feeds_\d+$/.test(fid) ? /Operation_Tags|HotProductFloor|CMS_Banner|Retail_Hot_Products|"floorStyle":"?92\b/ : null);
-  if (need && !need.test(body)) return pass();
+  if (need && !need.test(body)) return $done({});
   const c = body.charAt(0) === "{" ? "{" : body.trimStart().charAt(0);
-  if (c !== "{") return pass();
+  if (c !== "{") return $done({});
   let obj;
-  try { obj = JSON.parse(body); } catch (_) { return pass(); }
-  if (!obj || typeof obj !== "object") return pass();
+  try { obj = JSON.parse(body); } catch (_) { return $done({}); }
+  if (!obj || typeof obj !== "object") return $done({});
   let changed = false;
   try { changed = handler(obj) === true; } catch (_) { changed = false; }
   return $done(changed ? { body: JSON.stringify(obj) } : {});
@@ -172,7 +136,7 @@ function jdpure() {
   //   购物页：顶部两排图标（class=quickLinks）；新品页：除商品流（providerData 里带 tabList 的那层）以外的楼层（class=module_楼层号）。
   // 悬浮广告（「下单返现」「赢明星红包」）不在服务器渲染的页面里，可以安全地从数据里去掉
   function h5Page() {
-    if (body.includes("jdpure-h5")) return pass();
+    if (body.includes("jdpure-h5")) return $done({});
     const shop = url.includes("3qiRpDyYgnnYFbuzuTatBgbKdtFr");
     const hide = shop ? [".quickLinks"] : [];
     let out = body;
@@ -356,7 +320,7 @@ function jdpure() {
     if (d.JDXView && d.JDXView.xviewLaunchReqOptA2) d.JDXView.xviewLaunchReqOptA2.close = 1;
     // v12：私有加密通道（抓包里首字节 16 5f 58 的连接，模块一直在拦）的开关和走它的接口名单都在 JDCronet 里（加密的），删掉让请求直接走 HTTPS，
     //      省掉每次启动一百多次被拒的连接，也让秒送翻页不用先失败再等十来秒
-    if (d.JDCronet) { del(d.JDCronet, ["enc_switch", "enc_businessTask"]); d.JDCronet.switch = "0"; d.JDCronet.enable = "0"; d.JDCronet.close = "1"; }
+    if (d.JDCronet) del(d.JDCronet, ["enc_switch", "enc_businessTask"]);
     return true;
   }
 
@@ -826,7 +790,7 @@ function jdpure() {
       return reply(ok ? 200 : 400, "application/json", JSON.stringify({ ok, cur: clean }));
     }
     if (/\/jdpure\/reset(?:\?|$)/.test(url)) { writeStore(null, SETTINGS_KEY); return reply(200, "application/json", '{"ok":true}'); }
-    const data = JSON.stringify({ items: ITEMS, cur: args, saved: !!saved, qx: IS_QX, loon: IS_LOON }).replace(/</g, "\\u003c");
+    const data = JSON.stringify({ items: ITEMS, cur: args, saved: !!saved }).replace(/</g, "\\u003c");
     const html = '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>去广告设置</title><style>' +
       ':root{--bg:#f2f2f7;--card:#fff;--fg:#1c1c1e;--sub:#8e8e93;--line:#e5e5ea;--acc:#ff3b30}' +
       '@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--fg:#f2f2f7;--line:#38383a}}' +
@@ -839,10 +803,10 @@ function jdpure() {
       '.bar button{flex:1;height:46px;border:0;border-radius:12px;font-size:16px;font-weight:600;white-space:nowrap}.save{background:var(--acc);color:#fff}.reset{background:var(--card);color:var(--fg)}' +
       '.note{font-size:12px;color:var(--sub);margin:8px 4px}#toast{position:fixed;left:50%;top:40%;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:10px 18px;border-radius:10px;font-size:14px;display:none}' +
       '</style></head><body><div class="note" id="src"></div><div class="card" id="app"></div>' +
-      '<div class="note">首页底栏左边的 AI 助手「东东」：在京东「我的 → 设置 → 通用」里关掉「APP底部AI入口」就没了（模块改不了它）。<br>其余去广告功能一直开着。保存后把京东划掉重新打开生效；这里的设置优先于 Surge / Loon 里的参数，点「恢复默认」回到模块或插件参数（Quantumult X 没有模块参数，回到默认）。</div>' +
+      '<div class="note">首页底栏左边的 AI 助手「东东」：在京东「我的 → 设置 → 通用」里关掉「APP底部AI入口」就没了（模块改不了它）。<br>其余去广告功能一直开着。保存后把京东划掉重新打开生效；点「恢复默认」全部回到默认。</div>' +
       '<div class="bar"><button class="reset" id="reset">恢复默认</button><button class="save" id="save">保存</button></div><div id="toast"></div>' +
       '<script>var D=' + data + ';var V={};var CBS={};D.items.forEach(function(it){V[it.k]=D.cur[it.k]?1:0});' +
-      'var src=document.getElementById("src");src.textContent=D.saved?"当前用的是这里保存过的设置":(D.qx?"当前用的是默认设置":(D.loon?"当前用的是 Loon 插件参数":"当前用的是 Surge 模块参数"));' +
+      'var src=document.getElementById("src");src.textContent=D.saved?"当前用的是这里保存过的设置":"当前用的是默认设置";' +
       'var app=document.getElementById("app");D.items.forEach(function(it){var r=document.createElement("div");r.className="row";' +
       'var t=document.createElement("div");t.textContent=it.n;if(it.d){var s=document.createElement("div");s.className="d";s.textContent=it.d;t.appendChild(s)}r.appendChild(t);' +
       'var l=document.createElement("label");l.className="sw";var cb=document.createElement("input");cb.type="checkbox";cb.checked=!!V[it.k];CBS[it.k]=cb;cb.onchange=function(){V[it.k]=cb.checked?1:0};' +
@@ -854,4 +818,4 @@ function jdpure() {
     return reply(200, "text/html; charset=utf-8", html);
   }
 }
-try { jdpure(); } catch (_) { if (typeof $task !== 'undefined') $done({}); else $done(); }
+try { jdpure(); } catch (_) { $done({}); }
